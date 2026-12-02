@@ -20,6 +20,7 @@ import io
 import re
 import sys
 from pathlib import Path
+from urllib.parse import urljoin
 
 ENGINEER = "engineer.two@example.com"
 MANAGER = "manager.one@example.com"
@@ -41,6 +42,20 @@ async def sign_in(browser, base, uid, **ctx):
     return context, page
 
 
+async def save_csv_response(page, path: Path) -> None:
+    """Check the linked CSV response; browser download handling varies by engine."""
+    href = await page.get_by_role("link", name="Download CSV").get_attribute("href")
+    if not href or not href.startswith("/export/queue.csv"):
+        raise AssertionError(f"Unexpected CSV link: {href!r}")
+    response = await page.request.get(urljoin(page.url, href))
+    if not response.ok:
+        raise AssertionError(f"CSV export returned HTTP {response.status}")
+    disposition = response.headers.get("content-disposition", "").lower()
+    if "attachment" not in disposition or not disposition.endswith('.csv"'):
+        raise AssertionError(f"Unexpected CSV Content-Disposition: {disposition!r}")
+    path.write_bytes(await response.body())
+
+
 async def engineer_journeys(browser, base, out: Path):
     print("\nEngineer: working through the list")
     context, page = await sign_in(browser, base, ENGINEER, viewport={"width": 1280, "height": 900})
@@ -57,7 +72,6 @@ async def engineer_journeys(browser, base, out: Path):
     )
     rows = await page.locator("table.grid tbody tr").count()
     check("the filtered list has something to walk through", rows >= 2, f"{rows} rows")
-    first = await page.locator("a.jid").first.get_attribute("href")
     await page.locator("a.jid").first.click()
     await page.wait_for_load_state("networkidle")
     check(
@@ -77,11 +91,16 @@ async def engineer_journeys(browser, base, out: Path):
         "Next opens the second job in that list",
         f"Job 2 of {rows}" in await page.inner_text("body"),
     )
+    previous = await page.get_attribute('a[rel="prev"]', "href")
+    previous_url = f"{base.rstrip('/')}{previous}"
     await page.keyboard.press("k")
+    await page.wait_for_url(previous_url)
     await page.wait_for_load_state("networkidle")
+    job_body = await page.inner_text("body")
     check(
         "pressing k goes to the previous job",
-        f"Job 1 of {rows}" in await page.inner_text("body") and first.split("?")[0] in page.url,
+        f"Job 1 of {rows}" in job_body and page.url == previous_url,
+        f"url={page.url}; expected={previous_url}",
     )
     await page.click(".crumb a")
     await page.wait_for_load_state("networkidle")
@@ -127,13 +146,10 @@ async def engineer_journeys(browser, base, out: Path):
 
     # 4. take the list into a spreadsheet
     await page.goto(f"{base}/?tab=actions")
-    async with page.expect_download() as dl:
-        await page.click("text=Download CSV")
-    download = await dl.value
     path = out / "journey-engineer.csv"
-    await download.save_as(path)
-    rows_csv = list(csv.reader(io.StringIO(path.read_text(encoding="utf-8-sig"))))
     listed = await page.locator("table.grid tbody tr").count()
+    await save_csv_response(page, path)
+    rows_csv = list(csv.reader(io.StringIO(path.read_text(encoding="utf-8-sig"))))
     check(
         "the CSV has one row per job in the list",
         len(rows_csv) - 1 == listed,
@@ -203,10 +219,8 @@ async def manager_journeys(browser, base, out: Path):
     )
 
     # 4. export what is on screen
-    async with page.expect_download() as dl:
-        await page.click("text=Download CSV")
     path = out / "journey-manager.csv"
-    await (await dl.value).save_as(path)
+    await save_csv_response(page, path)
     rows_csv = list(csv.reader(io.StringIO(path.read_text(encoding="utf-8-sig"))))
     check(
         "the manager's CSV matches the vendor list",

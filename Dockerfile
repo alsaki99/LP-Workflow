@@ -35,7 +35,7 @@ CMD ["--help"]
 
 FROM runtime AS test
 USER 0
-COPY requirements-dev.txt .
+COPY requirements-dev.txt requirements.txt ./
 RUN pip install --no-cache-dir -r requirements-dev.txt
 COPY --chown=cadence:cadence tests ./tests
 COPY --chown=cadence:cadence Makefile ./Makefile
