@@ -229,6 +229,49 @@ async def manager_journeys(browser, base, out: Path):
     await context.close()
 
 
+async def workflow_journeys(browser, base, out: Path):
+    print("\nDeciding in LP-Workflow")
+    context, page = await sign_in(browser, base, ENGINEER, viewport={"width": 1280, "height": 900})
+    await page.goto(f"{base}/?action=Review+submission")
+    before = await page.locator("table.grid tbody tr").count()
+    if before == 0:
+        check("there is a submission to review in the demo data", False, "none left")
+        await context.close()
+        return
+    job = await page.locator("a.jid").first.get_attribute("href")
+    await page.locator("a.jid").first.click()
+    await page.wait_for_load_state("networkidle")
+    check("the job page offers Approve and Send back", await page.locator("form.act-card").count() >= 2)
+    await page.select_option("#r-send_back", index=1)
+    await page.click("form.act-card:has(#r-send_back) button[type=submit]")
+    await page.wait_for_load_state("networkidle")
+    body = await page.inner_text("body")
+    check("a send-back shows as decided and waiting for Light Plan", "Sent back in LP-Workflow" in body)
+    check("the redline due date is on the job page", "Redline due back" in body)
+    await page.goto(f"{base}/?action=Review+submission")
+    after = await page.locator("table.grid tbody tr").count()
+    check("the job leaves the engineer's list at once", after == before - 1, f"{before} -> {after}")
+    await page.goto(f"{base}{job}")
+    check(
+        "the decision is in the job's record",
+        "Recorded in LP-Workflow" in await page.inner_text("body"),
+    )
+    await context.close()
+
+    context, page = await sign_in(browser, base, MANAGER, viewport={"width": 1280, "height": 900})
+    await page.goto(f"{base}/coverage")
+    await page.select_option("#cv-market", "MKTA1")
+    await page.select_option("#cv-engineer", ENGINEER)
+    await page.click("button:has-text(\"Add cover\")")
+    await page.wait_for_load_state("networkidle")
+    ends = page.locator("form[action$='/end'] button")
+    check("a manager adds cover to a market", await ends.count() >= 1)
+    await ends.first.click()
+    await page.wait_for_load_state("networkidle")
+    check("and ends it again", await page.locator("form[action$='/end'] button").count() == 0)
+    await context.close()
+
+
 async def phone_journeys(browser, base, out: Path):
     mobile = BROWSER != "firefox"
     print("\nEngineer on a phone")
@@ -271,7 +314,7 @@ async def main(args) -> int:
     out.mkdir(parents=True, exist_ok=True)
     async with async_playwright() as p:
         browser = await getattr(p, args.browser).launch()
-        for journey in (engineer_journeys, manager_journeys, phone_journeys):
+        for journey in (engineer_journeys, manager_journeys, workflow_journeys, phone_journeys):
             try:
                 await journey(browser, args.base_url.rstrip("/"), out)
             except Exception as e:  # a journey that cannot finish is itself a failure

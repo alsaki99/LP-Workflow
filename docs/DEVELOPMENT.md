@@ -13,8 +13,8 @@ access-control, or privacy boundaries. For setup and daily operation, see the [r
 
 ## Product boundary
 
-Cadence is a local, read-only work-queue view over exported Light Plan data. Data enters through a
-file upload or a file in `data/incoming/`; Cadence does not log in to Light Plan, call its API, or
+LP-Workflow is a local, read-only work-queue view over exported Light Plan data. Data enters through a
+file upload or a file in `data/incoming/`; LP-Workflow does not log in to Light Plan, call its API, or
 write changes back. The app can send email only when the SMTP backend is explicitly configured.
 There are no AI calls, analytics, telemetry, or remotely hosted assets.
 
@@ -61,7 +61,9 @@ report so that totals agree.
 | `cadence/normalize/` | Field mapping, date parsing, quality checks, and duplicate handling; no I/O |
 | `cadence/store/` | SQLAlchemy schema, Alembic-backed database setup, snapshots, events, import transactions, and current state |
 | `cadence/rules/` | YAML validation, first-match classification, assignment, age calculations, and queue membership |
-| `cadence/services.py` | Cached shared view of database state plus current config |
+| `cadence/workflow/` | Pure logic for what LP-Workflow records itself: the decision overlay and its sync with Light Plan, the hash chain, coverage, vendor forecasts, re-engineering stages |
+| `cadence/store/workflow.py` | Reading and appending those records (decisions under a lock, with the hash chain) |
+| `cadence/services.py` | Cached shared view of database state, workflow records and current config |
 | `cadence/web/queries.py` | Shared filtering, access checks, summaries, find, and item detail logic |
 | `cadence/web/api/`, `cadence/web/views/` | HTTP endpoints and server-rendered pages; authorization is checked on the server |
 | `cadence/digest/`, `cadence/reports/` | Digest construction and transport, and reconciliation/profile reports |
@@ -110,6 +112,8 @@ report so that totals agree.
 - Preserve unclassified and unassigned rows as visible exceptions; do not silently discard them.
 - Keep all static assets local and all page behavior/styles in the static files. The CSP blocks
   inline scripts and styles.
+- Workflow records are append-only and enforced by database triggers; decisions also carry a hash chain.
+  Never update or delete them; corrections are new rows.
 - Imports must remain serialized across workers. Digest sends must claim a recipient/date before
   sending. See `tests/test_concurrency.py` before changing either transaction.
 

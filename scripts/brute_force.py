@@ -280,6 +280,38 @@ def run(base: str, max_pages: int, quick: bool = False) -> list[str]:
         for p in looks_broken("/lessons", r):
             report(f"[admin] tag lesson {lid}: {p}")
 
+    # ---- 3b. the workflow forms (decisions, forecasts, notes, coverage, re-engineering)
+    mgr = signin(base, USERS["manager"])
+    job = next(iter(mgr.get("/api/queue?court=any&limit=1").json()["items"]), None)
+    if job:
+        key = quote(job["job_key"], safe="")
+        mtok = re.search(r'name="csrf" value="([^"]+)"', mgr.get(f"/items/{key}").text).group(1)
+        odd = ["", "x", "<b>", "1' OR '1'='1", "a" * 3000, "../", "\x00", "2026-02-30", "-1", "😀"]
+        for bad in odd:
+            for path, data in (
+                (f"/items/{key}/decide", {"action": bad}),
+                (f"/items/{key}/decide", {"action": "approve", "reason_code": bad, "seen_decision": "x"}),
+                (f"/items/{key}/forecast", {"forecast_on": bad}),
+                (f"/items/{key}/note", {"reason_code": bad}),
+                ("/coverage/add", {"market": bad, "engineer": bad, "starts_on": bad}),
+                (f"/coverage/{quote(bad, safe='') or '0'}/end", {}),
+                (f"/reengineering/{quote(bad, safe='') or '0'}/triage", {"owner": bad}),
+                (f"/reengineering/{quote(bad, safe='') or '0'}/close", {"note_text": bad}),
+            ):
+                r = mgr.post(path, data={"csrf": mtok, **data})
+                for p in looks_broken(path, r):
+                    report(f"[manager] POST {path[:40]} {bad[:12]!r}: {p}")
+                if r.status_code >= 500:
+                    report(f"[manager] POST {path[:40]} {bad[:12]!r}: server error {r.status_code}")
+        r = mgr.post(f"/items/{key}/note", data={"csrf": mtok, "reason_code": "other",
+                                                  "reason_text": "<script>alert(1)</script>"})
+        if "<script>alert(1)</script>" in mgr.get(f"/items/{key}").text:
+            report("[manager] a note's text reached the page unescaped")
+        eng = signin(base, USERS["engineer"])
+        for path in ("/coverage", "/admin/lp-updates.csv"):
+            if eng.get(path).status_code != 403:
+                report(f"[engineer] {path} should be managers only")
+
     # ---- 4. who can see what
     anon = httpx.Client(base_url=base, follow_redirects=False, timeout=30)
     for path in [

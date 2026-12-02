@@ -5,10 +5,28 @@ D2, D15, D17, D18, D19, D22) into code. Answers are recorded in `docs/QUESTIONS.
 December 2026 review") and the resulting choices in `docs/DECISIONS.md`. Item numbers (E1, D2...) refer to
 the workbook.
 
-The big change in direction: **Cadence will keep its own immutable decision log, and an approval made in
-Cadence is the official engineering record (D2, D19).** Light Plan will later be brought in line by a
+The big change in direction: **LP-Workflow will keep its own immutable decision log, and an approval made in
+LP-Workflow is the official engineering record (D2, D19).** Light Plan will later be brought in line by a
 separate bot (`docs/LP_BOT.md`). Until that bot is approved and built, AGENTS.md rule 1 (no writes to Light
 Plan) still holds for this application.
+
+## Status (2 Dec 2026): Phases 0 to 4 built, except real sign-in
+
+| Phase | Item | State | Where |
+|---|---|---|---|
+| 0 | Dependency advisories | **Done.** `pip-audit` clean | `requirements*.txt`, `docs/DECISIONS.md` |
+| 0 | Real sign-in (SSO) | **Not built.** Needs IT to name the identity provider | `docs/NEXT_STEPS.md` |
+| 1 | Late after 2 business days (engineer items, redlines), the word "Late" | Done | `config/rules.yaml`, `rules/aging.py` |
+| 1 | Waiting on whom; job ID part filters | Done | `rules/workitems.py`, `web/queries.py` |
+| 1 | Holidays | Weekends only, as decided; `holidays` in `rules.yaml` stays empty | |
+| 1 | Route and rules disagree for Redline or In Progress with Permit Submitted | **Open**: needs a decision | `rules/stages.py` |
+| 2 | Coverage page | Done | `/coverage`, `store/workflow.py` |
+| 3 | Immutable decision log, overlay, confirmation, `DECISION_NOT_IN_EXPORT`, Light Plan update file | Done | `workflow/`, `store/workflow.py`, `web/views/workflow.py`, migration `0002_workflow` |
+| 4 | Reasons list with custom words; notes; re-engineering with stages and detection | Done | `config/reasons.yaml`, `/reengineering` |
+| new | Vendor forecasts entered in LP-Workflow (answer to the forecast question) | Done | job page |
+| new | Product renamed LP-Workflow | Done (visible names; package and settings keep `cadence`) | |
+| 5 | Light Plan bot | Planned only | `docs/LP_BOT.md` |
+| | Mail and notifications | Deferred by the team | |
 
 ## Stages a project can be in
 
@@ -55,13 +73,13 @@ Plan) still holds for this application.
 Loops: the **redline loop** (Received, Redline, back to Received when the vendor resubmits) and the
 **permit-rejection loop** (Approved with Permit Rejected, Redline, Received, Approved, Submitted).
 
-### New states this plan adds (Cadence only, not Light Plan statuses)
+### New states this plan adds (LP-Workflow only, not Light Plan statuses)
 
-* **Decided in Cadence, waiting for Light Plan** (Phase 3): approved or sent back in Cadence; the next export
+* **Decided in LP-Workflow, waiting for Light Plan** (Phase 3): approved or sent back in LP-Workflow; the next export
   has not shown it yet.
 * **Decision contradicted by Light Plan** (Phase 3): the export shows something different from the decision.
   Becomes an exception.
-* **Re-engineering** (Phase 4): an approved job sent back for more engineering. Cadence tracks it with its
+* **Re-engineering** (Phase 4): an approved job sent back for more engineering. LP-Workflow tracks it with its
   own stages: Raised, Triaged, With the vendor, Engineering review, Re-approved or Closed. In Light Plan the
   engineering approved date is cleared and Engineering in Progress is populated (D17, answer 8).
 * **Late**: an engineer item not resolved within 2 business days, and a redline not returned within 2
@@ -134,10 +152,10 @@ business-day and calendar-day ages compare fairly, and every business-day age sa
   "why it is on my list", "why sent back" and "why reopened". Every form offers the list plus "Other",
   which takes custom text. Managers see how often each custom reason is used and can add the common ones to
   the file. `lesson_tags.yaml` is folded into the same list.
-* **Re-engineering (E14, D17, answer 8):** an engineer or manager reopens an approved job with a reason. Cadence
+* **Re-engineering (E14, D17, answer 8):** an engineer or manager reopens an approved job with a reason. LP-Workflow
   tracks it through its own stages (above), shows it on a "Re-engineering" tab and in the Team page counts.
   The Light Plan update is: clear `engineering_approved`, set `status` to Engineering in Progress and
-  populate `engineering_in_progress`. Cadence also **detects** it when an export clears the approved date on
+  populate `engineering_in_progress`. LP-Workflow also **detects** it when an export clears the approved date on
   its own and raises the escalation automatically.
 
 ## Phase 5: the Light Plan bot (later, separate project)
@@ -154,7 +172,8 @@ See `docs/LP_BOT.md`. Needs IT approval, a deliberate change to AGENTS.md rule 1
 
 ## Still open
 
-* Holiday list for business days (1.7).
-* Where the vendor's own forecast will come from (answer 3): a Light Plan field, or entered in Cadence.
-* Should the word on screen change from "Stale" to "Late"? The team used "late" in the review.
-* Mail: sender mailbox, which events send email, and how often (answer 9, deferred).
+* Real sign-in, so a decision names a real person (needs IT).
+* The route and rules disagreement above.
+* Mail: sender mailbox, which events send email, and how often (deferred by the team).
+* `lesson_tags.yaml` was kept separate from `reasons.yaml` rather than folded in, so existing lesson tags keep
+  working. Fold them together if the team wants one list.

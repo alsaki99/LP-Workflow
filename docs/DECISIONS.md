@@ -121,7 +121,7 @@ One line of reasoning each. Dates are 25 Nov 2026 unless noted. "Deviation" mean
 
 ## December 2026 review (see docs/PLAN.md)
 
-* **2026-12-02 — Cadence will keep an immutable decision log that is the official engineering record.** Team
+* **2026-12-02 — LP-Workflow will keep an immutable decision log that is the official engineering record.** Team
   answer to D2 and D19. Append-only table, database triggers against changes, hash chain. Not built yet.
 * **2026-12-02 — The Light Plan bot is planned, not built.** Its brief is `docs/LP_BOT.md`. AGENTS.md rule 1
   stays as written until IT approves the bot and a person changes the rule in its own pull request.
@@ -143,3 +143,37 @@ One line of reasoning each. Dates are 25 Nov 2026 unless noted. "Deviation" mean
   included. **fastapi is held at 0.141.1** because every later release depends on `opentelemetry-api`, a telemetry
   library; it sends nothing by itself, but AGENTS.md rule 4 says no telemetry, so it is kept out. Starlette 1.x
   needs `TemplateResponse(request, name, context)`; the one call was updated. Typer 0.9 and Click 8.1.7 unchanged.
+
+## Decision log, forecasts, coverage and re-engineering (2 Dec 2026, see docs/PLAN.md)
+
+* **Workflow records live in six append-only tables** (`decisions`, `vendor_forecasts`, `item_notes`,
+  `coverage_changes`, `escalations`, `escalation_steps`). Triggers refuse UPDATE and DELETE on SQLite and
+  Postgres (TRUNCATE too on Postgres); `create_all` and migration `0002_workflow` install the same triggers.
+  Corrections are new rows: ending cover is an `end` row, triage and closing are steps.
+* **Decisions are hash-chained.** Each row stores the SHA-256 of its own fields plus the previous row's hash;
+  `cadence decisions verify` recomputes the chain. Writes take a lock (BEGIN IMMEDIATE / advisory lock) so the
+  chain stays linear across workers, and a form carries the latest decision the person saw so two people
+  cannot decide the same job twice.
+* **Sync with Light Plan is worked out, never stored**, so decision rows stay immutable: confirmed when an
+  export after the decision shows the target status; contradicted (exception `DECISION_NOT_IN_EXPORT`) when a
+  newer export shows neither the target nor the state the decision was based on; otherwise pending.
+* **A pending decision is applied on top of the export** (the "overlay") before the rules run, with the date
+  fields the bot would set, so queues, digests and counts move at once and the redline clock starts on the
+  decision day. The Light Plan status block on the job page still shows what Light Plan says.
+* **Allowed decisions:** approve or send back from Engineering Received; reopen from Engineering Approved; send
+  back also when the permit was rejected. Never from cancelled, on-hold, closed or cancelled-permit jobs.
+* **A vendor forecast belongs to the state it was entered in** (status and permit status). When the job moves
+  on, the old forecast stops counting. Late means today is after the forecast date.
+* **Coverage is added to `markets.yaml`, not stored in it.** The file stays the permanent assignment; cover rows
+  add engineers for their dates. Access checks, queues and digests use the combined map (`DataView.markets`).
+* **Re-engineering is raised by a reopen decision, or by an import** when an export clears a job's engineering
+  approved date (team answer 8), unless a reopen decided since the previous export already explains it. Its
+  stage is derived from the job's state; "re-approved" when Light Plan or a later decision approves it again.
+* **Who may record:** engineers on the job's market (including cover) and managers for decisions, forecasts and
+  notes (team answer 7); managers and admins for coverage, triage and closing.
+* **Reasons:** `config/reasons.yaml` is optional so existing installs keep starting. The reason text is
+  stored as chosen; "Other" stores the person's words (trimmed, NUL removed, 1,000 characters at most).
+* **The navigation gets its own row below 1440 px.** With Re-engineering and Coverage added, an admin's bar
+  needs about 1,450 px; the links used to scroll out of sight. Found by screenshot.
+* **Python 3.13 still unsupported:** with the new pins it installs, but SQLAlchemy 2.0.23 fails at import on
+  3.13. Moving SQLAlchemy is a separate change.

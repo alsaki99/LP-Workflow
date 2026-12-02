@@ -37,7 +37,13 @@ PLAN = [
     (None, [("login", "/login")]),
     (
         "engineer.two@example.com",
-        [("list", "/"), ("waiting", "/?tab=waiting"), ("item", "ITEM"), ("find", "/find?q=A0")],
+        [
+            ("list", "/"),
+            ("waiting", "/?tab=waiting"),
+            ("item", "ITEM"),
+            ("find", "/find?q=A0"),
+            ("reengineering", "/reengineering?show=all"),
+        ],
     ),
     (
         "manager.one@example.com",
@@ -48,6 +54,7 @@ PLAN = [
             ("exceptions", "/exceptions"),
             ("exceptions-filtered", "/exceptions?code=BAD_DATE"),
             ("lessons", "/lessons"),
+            ("coverage", "/coverage"),
         ],
     ),
     ("admin.one@example.com", [("imports", "/admin/imports")]),

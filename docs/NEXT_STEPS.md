@@ -26,13 +26,14 @@ go through it with the team, then move the answers into `docs/QUESTIONS.md` and 
 
 ## 2. Highest-value engineering work, in order
 
-1. **Real sign-in (SSO).** Blocks any use beyond one person's laptop. Implement an `AuthProvider`
+1. **Real sign-in (SSO).** Blocks any use beyond one person's laptop, and the decision log is only an
+   official record once it names real people. Implement an `AuthProvider`
    (probably OpenID Connect against the company's identity provider; ask IT which), map the signed-in
    email to `users.yaml`, allow `CADENCE_AUTH_MODE=sso` in `web/app.py:check_startup`, and add tests.
    Remove the dev login from any production configuration. Needs IT input.
-2. **Upgrade the pinned web dependencies.** `starlette`, `fastapi`, `python-multipart` and `jinja2` have
-   published advisories (`docs/AUDIT.md`). Upgrade them together in one change, check the Typer and Click
-   pins still hold, and run the full check and the three user-level tools. Do this before any shared use.
+2. ~~Upgrade the pinned web dependencies~~ **Done 2 Dec 2026** (`pip-audit` clean). fastapi is held at
+   0.141.1 because later releases pull in a telemetry library (`docs/DECISIONS.md`). Re-run `pip-audit`
+   before any release.
 3. **Hosting and the container.** Get the image building in CI, then deploy to whatever container host
    IT approves. Persistent storage for the SQLite file (or move to Postgres, below) and scheduled jobs
    for `import-latest` and `digest run`.
@@ -54,17 +55,17 @@ Each has a seam already; none should need changes to the rule engine or UI.
   tooling and a decision about the shared inbox; do not build before the team agrees.
 * **Lessons learned.** v0 captures and tags rejection reasons (no AI). Later: summarising or clustering
   the free-text notes, **only with company-approved tools**.
-* **LP write-back.** Read events, produce a bulk-upload file. Needs a decision on whether the app keeps
-  its own approve/reject decisions (the brief and the kickoff notes disagree).
-* **Redline due dates / vendor return clocks**, **SharePoint links and folder creation**, **a manager
-  digest**, deeper **permitting workflows**.
+* **LP write-back.** Decided (December 2026): LP-Workflow keeps its own decision log and produces the Light
+  Plan update file (built). The bot that applies it is planned in `docs/LP_BOT.md`.
+* ~~Redline due dates / vendor return clocks~~ (built: 2 business days, vendor forecasts).
+  **SharePoint links and folder creation**, **a manager digest**, deeper **permitting workflows**.
 
 ## 3b. Interface follow-ups
 
 * Enable the design-review plugins found in the catalog (see `docs/UI.md`) and run their lenses on these pages.
 * Test with a real screen reader and with keyboard only; axe cannot judge reading order or announcements.
 * Show the list page to two engineers and ask whether the oldest item is obvious; adjust from that, not from taste.
-* Decide whether Cadence should adopt company brand colours and type (`static/tokens.css` is the only file to change).
+* Decide whether LP-Workflow should adopt company brand colours and type (`static/tokens.css` is the only file to change).
 * Restyle the email digest to match (inline styles; test in the company's mail client).
 * Add a visual-regression baseline if the team wants automatic screenshot comparison in CI.
 

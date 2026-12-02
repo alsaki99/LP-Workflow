@@ -85,3 +85,10 @@ A whole-repository audit is recorded in `docs/AUDIT.md`. The imported MVP's hist
   only). Not upgraded; tracked in `docs/NEXT_STEPS.md`.
 * Docs brought in line with the code (layout, settings reference, timings) and the user-stories workbook added.
   Full list in `docs/AUDIT.md`.
+
+## Review changes built (2026-12-02)
+
+Everything in `docs/PLAN.md` Phases 0 to 4 except real sign-in: dependency upgrade, "Late" wording, the
+LP-Workflow name, 2-business-day clocks, waiting-on and job ID filters, the immutable decision log with the Light
+Plan update file, vendor forecasts, notes and reasons, market coverage and re-engineering. Python 3.12: 495 tests
+passed on SQLite and 496 on Postgres 16; brute force 0 problems; journeys 32 of 32; UI audit 0 findings.

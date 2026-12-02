@@ -2,15 +2,15 @@
 
 Source: `Engineering Process Swimlanes.vsdx` (the process owner's updated copy, 24 Nov 2026). Lanes in the
 diagram: Permitting, Engineering, Vendor, GIS Team, Finance. Every box below is quoted or closely
-paraphrased from the diagram. "Visible?" means Cadence can see it in the Light Plan export.
+paraphrased from the diagram. "Visible?" means LP-Workflow can see it in the Light Plan export.
 
-Cadence only reads the engineering layer export, so it sees the **Light Plan field changes**, not the
+LP-Workflow only reads the engineering layer export, so it sees the **Light Plan field changes**, not the
 emails, SharePoint uploads, GIS work or Finance steps around them. The rules in `config/rules.yaml`
 turn those field changes into "whose move is it".
 
 ## Flow, step by step
 
-| # | Diagram step | Lane | Light Plan signal | Visible? | Cadence rule / court |
+| # | Diagram step | Lane | Light Plan signal | Visible? | LP-Workflow rule / court |
 |---|---|---|---|---|---|
 | 1 | Data management. Added to sections layer only. Forecasting etc. | GIS / data | none | No | n/a |
 | 2 | KMZ shared with vendor for assigned sections | Engineering | none | No | n/a |
@@ -46,12 +46,12 @@ The handover's draft rules R01 to R14 already matched steps 3, 12 to 17. The swi
    marks GDB receipt. Delete R13A from `rules.yaml` if that is wrong; R13 then handles every issued permit.
 2. **R08 covers more than "vendor designing".** "Engineering in Progress" is set at step 3 (KMZ shared,
    due diligence starts), so it spans due diligence, the PO, polygons and the first plan submission.
-   Cadence cannot tell those apart. The action label stays "Vendor designing" (from the handover); rename
+   LP-Workflow cannot tell those apart. The action label stays "Vendor designing" (from the handover); rename
    it to something like "Vendor pre-design and design" in `rules.yaml` if that reads better.
 3. **The "Engineering received" step is the only entry point into the engineer's queue** (R04), and it is
    set by hand after QC (step 12). If nobody populates it, the item never reaches the engineer. See below.
 
-## Things in the diagram Cadence cannot see
+## Things in the diagram LP-Workflow cannot see
 
 * **Step 10 is an email.** The vendor emails the plans and engineering then does QC and sets Engineering
   received. Between the email and the field update, work exists that no export shows. Closing that gap

@@ -68,11 +68,11 @@
 </div>
 {% endif %}
 <main id="main" class="page">
-{% if user and has_data %}<p class="print-only">LP-Workflow list printed from the app. Data as of {{ data_as_of|datetime }}. Light Plan is the source of truth.</p>{% endif %}
+{% if user and has_data %}<p class="print-only">LP-Workflow list printed from the app. Data as of {{ data_as_of|datetime }}, plus decisions made in LP-Workflow.</p>{% endif %}
 {% block content %}{% endblock %}
 </main>
 <footer class="foot">
-  LP-Workflow {{ version }}. Light Plan stays the source of truth; LP-Workflow only reads it.
+  LP-Workflow {{ version }}. LP-Workflow never writes to Light Plan; decisions made here are its own record.
   {% if user %}<a href="/api/docs">API documentation</a>. <button class="btn btn-ghost btn-sm" type="button" data-open-dialog="shortcuts">{{ icon('keyboard') }}Keyboard shortcuts</button>{% endif %}
 </footer>
 {% if user %}

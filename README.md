@@ -1,24 +1,37 @@
-# Cadence
+# LP-Workflow
 
-An internal work-queue tool for OSP (outside plant) engineering. It reads a daily export of the
+(Formerly called Cadence. The Python package, the `cadence` command and the `CADENCE_*` settings keep that
+name so existing setups keep working; `lp-workflow` is the same command.)
+
+An internal work-queue and decision tool for OSP (outside plant) engineering. It reads a daily export of the
 engineering layer from Light Plan (LP), works out **what each item is waiting on and whose move it
 is**, and shows:
 
 * each engineer their own list of items needing action, **oldest first**;
 * managers a rollup of who has what and where work is stuck;
 * each engineer a daily email digest of their list;
-* a **Find a job** box on every page (any job you may see, by ID, town, vendor or permit number), previous/next
-  through a list, and a CSV download of any list.
+* a **Find a job** box on every page (any job you may see, by ID, town, vendor or permit number), filters by
+  job ID part (project, segment, section, permit letter), previous/next through a list, and a CSV download;
+* who each waiting item is waiting on, and **Late** flags: engineer items after 2 business days, redlines
+  2 business days after they go back, vendor work after the vendor's own forecast date.
 
-It also keeps every daily snapshot and records **changes as events**, which LP does not do. That history
-is the base for later features (cycle times, redline clocks, lessons learned from permit rejections).
+It also keeps records Light Plan does not:
 
-**It is read-only toward Light Plan.** It never writes to LP, logs in to it, calls an API or drives a
-browser. Data comes in only as exported files (`.json`, `.csv` or `.xlsx`). LP stays the source of truth.
+* **an immutable decision log.** Engineers on a market and managers **approve**, **send back with a
+  redline** or **reopen for re-engineering** on the job page. That decision is the official engineering record
+  (team decision, December 2026). It cannot be edited or deleted (database triggers and a hash chain), the job
+  moves on at once, and later exports confirm it or raise an exception if Light Plan disagrees;
+* **vendor forecasts**, **notes** on why a job is on a list, **market coverage** that managers add with dates,
+  and **re-engineering** tracking with its own stages;
+* every daily snapshot, with **changes as events**.
 
-> **Status: working MVP, built and tested on synthetic data only.** Not yet run against a real export,
-> and has no real sign-in (dev login only). Read `docs/RUNBOOK.md` section 1 before letting anyone use
-> it, and `docs/NEXT_STEPS.md` for what to do next.
+**It never writes to Light Plan.** It does not log in to LP, call an API or drive a browser. Data comes in only
+as exported files (`.json`, `.csv` or `.xlsx`). Decisions go out as a **Light Plan update file**
+(`cadence lp-updates`) for a person, or a future bot (`docs/LP_BOT.md`), to apply.
+
+> **Status: built and tested on synthetic data only.** Not yet run against a real export, and has no real
+> sign-in (dev login only), so a decision does not yet prove who made it. Read `docs/RUNBOOK.md` section 1
+> before letting anyone use it, `docs/PLAN.md` for what was built from the review, and `docs/NEXT_STEPS.md`.
 
 ## Quick start
 
@@ -69,6 +82,8 @@ Runs on SQLite (default) or Postgres 16 (`requirements-postgres.txt`, see `docs/
 | `cadence reconcile [--out FILE.csv]` | Counts by court, action, market, rule, exceptions; compare with the daily report |
 | `cadence digest run [--preview] [--date D] [--user ID] [--force]` | Build and send (or preview) digests |
 | `cadence profile FILE [--shareable]` | Describe an export (formats, statuses, expected exceptions) without importing it |
+| `cadence lp-updates [--out FILE.csv]` | Decisions Light Plan does not show yet, with the exact field changes |
+| `cadence decisions verify` | Check that no decision was changed or removed (hash chain) |
 | `cadence fixtures make / evolve` | Synthetic exports for testing |
 
 `make` targets: `install`, `check`, `test`, `fmt`, `run`, `db`, `fixtures`, `demo`, `ui-audit`, `brute-force`,
@@ -105,6 +120,7 @@ cadence/
   normalize/   normalizer, quality checks, dedupe      (pure functions)
   store/       tables, importer, differ, current state
   rules/       config loader, engine, assignment, aging, work items   (pure functions)
+  workflow/    decisions, forecasts, notes, coverage, re-engineering   (pure functions)
   lessons/     picks rejection records worth keeping
   reports/     reconcile report, export profile
   digest/      builder, backends (file, SMTP, disabled), runner
@@ -113,7 +129,7 @@ cadence/
   format.py    date and age formatting shared by pages, CLI and email
   fixtures_gen.py  the synthetic export generator
   cli.py       the command line
-config/        rules.yaml, markets.yaml, users.yaml, lesson_tags.yaml (placeholders only)
+config/        rules.yaml, markets.yaml, users.yaml, lesson_tags.yaml, reasons.yaml (placeholders only)
 migrations/    Alembic
 tests/         pytest; synthetic data only
 scripts/       demo, browser journeys, UI audit, brute-force crawler, scale and image checks
@@ -129,7 +145,9 @@ Dockerfile, docker-compose.yml   the container image and its scheduled jobs
 * Access is checked on the server for every page and endpoint; engineers only ever get their own markets.
 * CSRF tokens on every form, a strict same-origin Content-Security-Policy (no inline script or style),
   security headers, no external assets (fonts and icons are vendored), no telemetry.
-* Logs contain job IDs and counts only, never note text. Secrets come only from environment variables.
+* Logs contain job IDs and counts only, never note or reason text. Secrets come only from environment variables.
+* Everything LP-Workflow records itself (decisions, forecasts, notes, coverage, re-engineering) is append-only:
+  the database refuses changes and deletions, and `cadence decisions verify` checks the decision chain.
 
 ## Documentation
 
@@ -149,7 +167,7 @@ Dockerfile, docker-compose.yml   the container image and its scheduled jobs
 | `docs/WORKFLOWS.md` | What was found by using the app as an engineer and a manager, and what changed |
 | `docs/UI.md` | Design system, rules for the interface, how to audit it and how to rebrand it |
 | `docs/Cadence_MVP_Build_Handover.md` | The original build brief |
-| `docs/Cadence_user_stories_review.xlsx` | Who uses Cadence and what they need, with 27 open decisions, for the team review (names replaced with roles) |
+| `docs/Cadence_user_stories_review.xlsx` | Who uses LP-Workflow and what they need, with 27 open decisions, for the team review (names replaced with roles) |
 
 ## Licence
 

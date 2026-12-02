@@ -291,6 +291,14 @@ dialog h2 { margin-bottom: 1rem; }
 kbd { font: 600 var(--fs-sm) var(--font); border: 1px solid var(--rule-strong); border-bottom-width: 2px; border-radius: 4px; padding: 0.05rem 0.45rem; background: var(--sheet-2); }
 
 /* ---- Responsive ---------------------------------------------------------------------- */
+/* Below 1440px the top bar cannot hold every link next to Find and the person's name, so the links
+   get their own row instead of scrolling out of sight. Placed before the narrower blocks so they win. */
+@media (max-width: 1440px) {
+  .topbar-inner { flex-wrap: wrap; row-gap: 0; }
+  .mainnav { order: 4; flex: 1 1 100%; min-height: 2.75rem; border-top: 1px solid var(--rule); }
+  .findbox { margin-left: auto; }
+  .brand, .findbox, .who { min-height: 3.5rem; }
+}
 @media (max-width: 960px) {
   .two-col, .split { grid-template-columns: 1fr; gap: 1.5rem; }
   .rail { position: static; }
@@ -305,10 +313,12 @@ kbd { font: 600 var(--fs-sm) var(--font); border: 1px solid var(--rule-strong); 
 }
 @media (max-width: 720px) {
   .topbar-inner { flex-wrap: wrap; }
-  .findbox { order: 3; flex: 1 1 100%; padding-bottom: 0.6rem; }
+  .findbox { order: 3; flex: 1 1 100%; padding-bottom: 0.6rem; min-height: 0; }
+  .brand, .who { min-height: 3.25rem; }
   .findbox input { width: 100%; }
   .who-name { display: none; }
-  .mainnav a { padding: 0 0.6rem; }
+  .mainnav a { padding: 0 0.6rem; min-height: 2.5rem; }
+  .mainnav { flex-wrap: wrap; overflow-x: visible; }
   details.filter-fold > summary { display: flex; align-items: center; gap: 0.5rem; cursor: pointer; font-weight: 700; padding: 0.75rem 0; border-bottom: 1px solid var(--rule); }
   details.filter-fold:not([open]) > .filters { display: none; }
   .page { padding: 1.25rem 1rem 3rem; }

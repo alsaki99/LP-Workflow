@@ -12,10 +12,10 @@ for the team review, covering scope, ownership, vendors, sign-in and rollout. Se
 
 The plan that follows from these is `docs/PLAN.md`.
 
-* **D2 (read-only or own log):** Cadence keeps its own decision log.
-* **D19 (official record):** an approval made in Cadence by engineering is the official record. The log must be
+* **D2 (read-only or own log):** LP-Workflow keeps its own decision log.
+* **D19 (official record):** an approval made in LP-Workflow by engineering is the official record. The log must be
   immutable.
-* **E10 (Light Plan updates):** a bot will later update Light Plan from Cadence's decisions. Not built now;
+* **E10 (Light Plan updates):** a bot will later update Light Plan from LP-Workflow's decisions. Not built now;
   its brief is `docs/LP_BOT.md`. AGENTS.md rule 1 still applies until then.
 * **E2 (stale):** an engineer item is late if not resolved within 2 business days. Engineer items only; vendors
   will set their own forecast when they pick up work.
@@ -25,17 +25,25 @@ The plan that follows from these is `docs/PLAN.md`.
 * **D15, E13 (coverage):** every engineer on a market sees all of its items; managers can assign a market to
   more than one engineer.
 * **Who decides:** engineers and managers can both approve or send back.
-* **D17, E14 (re-engineering):** only Cadence tracks it. In Light Plan the engineering approved date is
+* **D17, E14 (re-engineering):** only LP-Workflow tracks it. In Light Plan the engineering approved date is
   cleared and Engineering in Progress is populated.
 * **D22, E8, E11 (mail):** deferred; mailbox and notifications will be worked out later.
 * **Job ID parts (E5):** stored separately for filtering, named Market, Project, Segment, Section and
   Permit letter.
 
-## Still open after the review
+* **Holidays:** business days skip Saturday and Sunday only.
+* **Vendor forecast:** entered in LP-Workflow (built on the job page).
+* **Wording:** the screen says "Late", not "Stale".
+* **Name:** the product is called LP-Workflow.
 
-* The holiday list for business-day ages.
-* Where the vendor's forecast comes from: a Light Plan field, or entered in Cadence.
-* Whether the screen should say "Late" instead of "Stale".
+## Still open
+
+* **Real sign-in.** Which identity provider (IT)? Until it exists the decision log cannot prove who decided.
+* **Route or rules?** For Engineering Redline or Engineering in Progress with Permit Submitted, the route shows
+  "Authority review" but the rules give the job to the vendor. Which is right?
+* **Light Plan bot:** IT approval, mechanism and service account (`docs/LP_BOT.md`).
+* **Mail:** sender mailbox, which events email people, and how often (deferred by the team).
+* **Should send-back reasons go into Light Plan's internal-redline notes** when the bot applies them?
 
 ## Decisions for the team (handover §12)
 
@@ -72,7 +80,7 @@ The plan that follows from these is `docs/PLAN.md`.
 15. Is "Engineering in Progress" really one status for due diligence, PO and polygons? Do engineers
     need those split out?
 16. What does a cancelled row followed by a new row with the same job ID mean: a replacement?
-    (Cadence keeps the live row and shows the cancelled one as "superseded".)
+    (LP-Workflow keeps the live row and shows the cancelled one as "superseded".)
 
 ## Things this build does not do (by design, from the handover)
 

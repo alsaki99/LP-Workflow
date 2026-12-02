@@ -1,10 +1,10 @@
 # Runbook
 
-How to set Cadence up, feed it real exports, check its numbers and run it day to day.
+How to set LP-Workflow up, feed it real exports, check its numbers and run it day to day.
 
 ## 1. Before real users: the sign-in caveat
 
-Cadence has **no real sign-in yet**. The only provider is the dev login: a page where anyone picks a
+LP-Workflow has **no real sign-in yet**. The only provider is the dev login: a page where anyone picks a
 user from `config/users.yaml`, with no password. That is on purpose for the MVP (single sign-on is a
 later `AuthProvider`), and it has two consequences:
 
@@ -15,12 +15,15 @@ later `AuthProvider`), and it has two consequences:
   * do **not** put it on a shared server or share a link to it while real data is loaded;
   * `docker-compose.yml` publishes the port on `127.0.0.1` only for this reason.
 
+* **Decisions name whoever is signed in.** With the dev login that proves nothing, so the decision log is
+  only an official record once real sign-in exists. Until then treat decisions as a trial.
+
 Treat the whole thing as a local tool until SSO exists. IT will also need to approve anything that
 stores or serves real Light Plan data.
 
 ## 2. Setup
 
-Use **Python 3.12**. The pinned dependencies do not install on 3.13 (`pydantic-core` fails to build).
+Use **Python 3.12**. On 3.13 the dependencies install but the pinned SQLAlchemy (2.0.23) fails at import.
 
 ```bash
 make install                 # installs pinned dependencies and the cadence command
@@ -52,6 +55,7 @@ Everything the team has not decided yet lives in `config/`, never in code. After
 | `users.yaml` | Real people and roles: `engineer`, `manager`, `permitting`, `admin`. The `id` is the email address used by the digest. |
 | `rules.yaml` | Whose move each status combination is. **Provisional.** Rules are checked top to bottom; the first match wins. Change `court`, `action`, `age_basis` and `stale_days` freely. |
 | `lesson_tags.yaml` | The reason tags managers can put on permit rejections. |
+| `reasons.yaml` | Built-in reasons for notes (`on_list`), `approve`, `send_back` and `reopen`. Every form also offers "Other" for the person's own words; the Coverage page lists the custom reasons typed in the last 90 days so common ones can be added. Optional file. |
 
 Courts: `engineer`, `vendor`, `permitting`, `authority`, `on_hold`, `done`, `excluded`, `needs_look`.
 Age bases: `field:<date field>`, `first_seen_in_state` or `none`. `age_unit` can be `business_days`
@@ -125,7 +129,7 @@ the daily Engineering Export Report.
   reason it is there, its dates and its history.
 * **Managers:** `/manager` shows who has what and where work sits; `/exceptions` shows everything that
   could not be placed cleanly.
-* **Everyone:** `/lessons` keeps rejection reasons. Managers can tag them (kept in Cadence only).
+* **Everyone:** `/lessons` keeps rejection reasons. Managers can tag them (kept in LP-Workflow only).
 * **Find a job:** the box at the top of every page (press `/`) searches every job you may see, including
   finished and on-hold ones, by ID (any case; dashes or spaces for dots), town, vendor or permit number.
   One match opens the job; several list them.
@@ -137,12 +141,45 @@ the daily Engineering Export Report.
 * **Moving through a queue:** open a job from a list, then use Previous and Next (or `j` and `k`). Back returns
   to the same tab, filters and page.
 * **Download CSV** on any list gives every row of the current filters, for a spreadsheet or a meeting.
-* **A settings problem:** if someone breaks a file in `config/` while Cadence is running, it keeps using the last
+* **A settings problem:** if someone breaks a file in `config/` while LP-Workflow is running, it keeps using the last
   working settings and admins see a red banner with the first problem. `/health` shows `"config_ok": false`.
   Fix the file; the banner clears on its own.
 * **A banner means stale data.** If the latest export is more than `CADENCE_STALE_DATA_HOURS` old
   (default 30), every page and digest says so. Check Light Plan before acting.
 * JSON for every list is at `/api/...` (docs at `/api/docs`). The API is read-only.
+
+### Recording decisions and updates (the job page)
+
+* **Approve / Send back with a redline** on a job in Engineering Received; **Reopen for re-engineering** on an
+  approved job (and **Send back** when the permit was rejected). Engineers on the job's market (including
+  covering engineers) and managers can decide. A reason is needed to send back or reopen: pick one from the
+  list or choose Other and write it.
+* A decision takes effect in LP-Workflow at once (the job moves to the next person) and is marked "Waiting for
+  Light Plan". The next export that shows it confirms it. If an export shows something else, the job goes on the
+  Exceptions page as `DECISION_NOT_IN_EXPORT`.
+* **Decisions cannot be edited or deleted.** A mistake is corrected with a new decision. `cadence decisions
+  verify` checks nothing was changed behind the app's back.
+* **A redline is due back 2 business days** after it is sent; after that it is late.
+* **Vendor's forecast:** while the vendor holds a job, record the date the vendor gave. The job is late only
+  after that date. Without one, the rule's usual limit applies.
+* **Note why it is here:** a reason from the list or your own words. The latest note shows on the list.
+* **Re-engineering** (`/reengineering`, in the menu): starts when someone reopens a job, or when an export clears
+  a job's engineering approved date. Stages: Raised, Triaged, With the vendor, Engineering review, then
+  Re-approved (automatic) or Closed (a manager, with a reason). Managers name an owner on the job page.
+* **Coverage** (managers): add an engineer to a market, with optional first and last days, and end it when the
+  person is back. Everyone on a market sees all of its jobs, in their list, digest and searches.
+
+### Applying decisions to Light Plan
+
+Until the bot in `docs/LP_BOT.md` exists, a person applies decisions by hand:
+
+```bash
+cadence lp-updates --out lp-updates.csv     # or Download "Light Plan updates" at /admin/lp-updates.csv
+```
+
+Each row is one decision Light Plan does not show yet, with the fields to set or clear and the status Light Plan
+should still show (if it does not, do not apply it; ask the person who decided). Rows disappear once an export
+shows the change.
 
 ## 7. Digests
 
@@ -164,8 +201,13 @@ cadence digest run --user someone@example.com --date 2026-11-24
 
 * The database is one file (`data/cadence.db`, or wherever `CADENCE_DATABASE_URL` points). Stop the app
   or use `sqlite3 data/cadence.db ".backup 'backup.db'"`, then copy the result. Keep the original
-  export files too: re-importing them in date order rebuilds everything.
-* To rebuild from scratch: delete the database, `cadence db upgrade`, then import the files oldest first.
+  export files too.
+* **Back the database up daily.** Re-importing the exports rebuilds the snapshots and history, but **not** the
+  decisions, forecasts, notes, coverage or re-engineering recorded in LP-Workflow. Those exist only in the
+  database, and the decision log is the official engineering record.
+* To rebuild snapshots from scratch: restore the latest backup; only if there is none, delete the database,
+  `cadence db upgrade`, then import the files oldest first (the workflow records are then lost).
+* After a restore, run `cadence decisions verify`.
 * Config files are plain YAML; keep them in version control (without real names if the repo is shared).
 
 ## 9. Containers and schedules
@@ -249,12 +291,13 @@ Then import it and run `cadence reconcile`.
 
 ## 13. Known limits
 
-* No real sign-in (section 1). No SSO, no Microsoft Graph email.
+* No real sign-in (section 1). No SSO, no Microsoft Graph email, no mailbox (deferred by the team).
+* Decisions are applied to Light Plan by a person from the update file; the bot is planned, not built.
 * Read-only toward Light Plan, always. It never logs in to LP, calls an API or drives a browser.
 * Work that arrives only as an email (a vendor's plans, a field issue) is **invisible** until someone
   updates Light Plan. The queue is built from the export, so it cannot show it.
 * The `Engineering in Progress` status spans several steps in the swimlane (due diligence, PO, polygons,
-  design). Cadence cannot split them.
+  design). LP-Workflow cannot split them.
 * Ages depend on the dates in the export. Items already in a state when you first import show "14+ days"
   style ages ("at least"), because the true start is unknown.
 * `estimated_issued` and other forecast dates are not checked against today.

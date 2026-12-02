@@ -1,4 +1,4 @@
-# Third-party assets served by Cadence
+# Third-party assets served by LP-Workflow
 
 Everything is vendored here and served from our own origin. Nothing is loaded from a CDN, so the
 Content-Security-Policy stays `'self'` only and no visitor data leaves the network.

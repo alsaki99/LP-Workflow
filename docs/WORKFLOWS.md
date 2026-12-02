@@ -1,4 +1,4 @@
-# Using Cadence like an engineer and a manager: what broke and what changed
+# Using LP-Workflow like an engineer and a manager: what broke and what changed
 
 This round treated the app as a hostile, impatient user would: sign in as each role, follow every link, feed
 every page odd input, import a hostile file, break the settings while it ran, then do the real jobs (work
@@ -47,7 +47,17 @@ Hostile-file and abuse cases that now pass: empty database; a file with repeated
 notes, formula and HTML text in fields, Unicode and null bytes, impossible dates and numbers; a settings typo
 while running; blank, huge and malformed uploads; path-traversal file names.
 
-## Results of the last run
+## Results of the last run (2 Dec 2026, after the decision log, coverage and re-engineering)
+
+* `brute_force.py`: 0 problems, including odd input on every new form (decisions, forecasts, notes, coverage,
+  re-engineering) and a check that note text is escaped.
+* `user_journeys.py`: 32 of 32 steps, including sending a job back with a redline, seeing it leave the list at
+  once, and a manager adding and ending cover.
+* `ui_audit.py`: 0 axe findings; screenshots of the Coverage and Re-engineering pages added. Found and fixed:
+  the top navigation overflowed once the new links were added.
+* `make check`: 495 passed on SQLite; 496 passed on Postgres 16.
+
+## Results of the run before
 
 * `brute_force.py`: 0 problems (about 1,200 pages, five roles).
 * `user_journeys.py`: 25 of 25 steps pass (engineer, manager, phone).

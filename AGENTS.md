@@ -1,4 +1,4 @@
-# Instructions for an AI (or new developer) continuing Cadence
+# Instructions for an AI (or new developer) continuing LP-Workflow
 
 Read this first, then `docs/PLAN.md` (current work), `docs/NEXT_STEPS.md` and the latest `docs/AUDIT.md`. The original brief is `docs/Cadence_MVP_Build_Handover.md`;
 sections 2 (rules), 6 (data contract), 7 (rules format) and 9 (interfaces) still govern.
@@ -74,6 +74,7 @@ weeks old when changing them, and record why in `docs/DECISIONS.md`.
 | Add real sign-in (SSO) | New `AuthProvider` in `cadence/web/auth.py`; allow it in `check_startup` and `create_app` in `web/app.py` |
 | Add a rule key (like `when.blank`) | `RuleWhen` in `rules/config.py` and `RuleSet._matches` in `rules/engine.py`, with tests and a `DECISIONS.md` entry |
 | Add a page | View in `web/views/`, template in `web/templates/`, query logic in `web/queries.py` (so the API can share it) |
+| Add a workflow record type | Append-only table in `store/tables.py` (add it to `APPEND_ONLY_TABLES`), a new migration with the triggers, reads and writes in `store/workflow.py`, pure logic in `workflow/logic.py` |
 | Change the database | Edit `store/tables.py`, then `alembic revision --autogenerate`; `tests/test_store.py::test_models_match_the_migration` fails if they drift |
 
 ## Pitfalls already hit (do not rediscover them)
@@ -114,6 +115,15 @@ weeks old when changing them, and record why in `docs/DECISIONS.md`.
   through `asset()`.
 * **Sessions slide** (`SlidingSession`); a POST after expiry returns to the page the form was on.
 * **`sh` has no `time` builtin**; use `bash -c 'time ...'`.
+* **Workflow tables are append-only** (triggers). Never write code that updates or deletes their rows; add a
+  row. A row trigger does not fire on an empty table, so tests of the triggers must write a row first.
+* **psycopg treats `%` in raw SQL as a placeholder**, even in `exec_driver_sql`. The Postgres trigger function
+  uses `USING MESSAGE = ... || ...` for that reason. Run `make test-postgres` after touching DDL.
+* **POST routes under `/items/<job>/...` are registered before the item page** (`web/app.py`), because the item
+  page's `{job_key:path}` would otherwise read `X/decide` as a job ID.
+* **`view.items` is what Light Plan exported; `view.effective` adds pending decisions.** Classify and explain
+  with the effective item; show Light Plan's own values from `view.items`. Use `markets_of(view, cfg)` (coverage
+  included) for access checks, never `cfg.markets` directly.
 * **Restart the dev server after changing Python**; templates and CSS reload on their own, Python does not.
 
 ## Before you call a UI or workflow change done

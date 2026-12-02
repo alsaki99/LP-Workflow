@@ -57,6 +57,11 @@ Other structure that carries information, not decoration:
 (a sticky header inside a scrolling wrapper sticks to the wrapper, not the page). On phones the list becomes
 stacked entries instead of a sideways-scrolling table.
 
+Recording forms on the job page are `.act-card` blocks in an `.act-grid` (one form per decision, forecast or note),
+each with its own labelled reason list and a plain submit button. Re-engineering stages show as `.esc-stages`.
+Below 1440 px the main navigation takes its own row under the brand, Find and the person's name; on phones the
+links wrap instead of scrolling out of sight.
+
 Keyboard: `j` / `k` move through the list, `o` opens a job, `/` searches, `?` lists the shortcuts.
 
 ## Changing the look, or adopting a company brand
@@ -93,7 +98,7 @@ not enabled in it. Enabling them helps the next round of design work:
 * **ui-consistency** and **frontend-design** (plugins): keep new pages consistent with the existing ones.
 * **A company brand-standards skill** is available in the organization's catalog (palette, typography,
   iconography for HTML pages and dashboards). The interface was built without it. If the owning
-  organization wants Cadence on-brand, enable it and apply it through `tokens.css`.
+  organization wants LP-Workflow on-brand, enable it and apply it through `tokens.css`.
 
 Used in this build: the built-in `frontend-design` skill (design process and self-critique), Playwright
 (screenshots), axe-core (accessibility), `fontTools` (to confirm the font has tabular numerals), and npm

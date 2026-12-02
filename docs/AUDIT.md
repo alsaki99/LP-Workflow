@@ -18,6 +18,11 @@ is a finding for a person to decide.
 
 ## Findings that need a decision
 
+> **Update, 2 Dec 2026 (later the same day):** finding 1 is **resolved**: the web stack was upgraded and
+> `pip-audit` reports nothing (see `docs/DECISIONS.md`). Finding 2 changed: Python 3.13 now installs the
+> dependencies, but the pinned SQLAlchemy fails at import on it, so 3.12 is still the supported version.
+> Finding 5 is resolved: the review's answers are recorded in `docs/QUESTIONS.md` and built (`docs/PLAN.md`).
+
 1. **Pinned runtime packages have known advisories.** `pip-audit` reports 41 advisories in four of the
    fifteen runtime pins:
 
