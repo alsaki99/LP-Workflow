@@ -8,6 +8,35 @@ for the team review, covering scope, ownership, vendors, sign-in and rollout. Se
 (for example its D15 and D16 and questions 2 and 5 here). After the review, record each answer in this file or in
 `config/` so there is one list.
 
+## Answered in the December 2026 review
+
+The plan that follows from these is `docs/PLAN.md`.
+
+* **D2 (read-only or own log):** Cadence keeps its own decision log.
+* **D19 (official record):** an approval made in Cadence by engineering is the official record. The log must be
+  immutable.
+* **E10 (Light Plan updates):** a bot will later update Light Plan from Cadence's decisions. Not built now;
+  its brief is `docs/LP_BOT.md`. AGENTS.md rule 1 still applies until then.
+* **E2 (stale):** an engineer item is late if not resolved within 2 business days. Engineer items only; vendors
+  will set their own forecast when they pick up work.
+* **D18 (redline clock):** 2 business days, fixed. After that the redline is marked late.
+* **E4 (reasons):** both: built-in common reasons with custom text, for why an item is on a list and for
+  approve and send-back decisions.
+* **D15, E13 (coverage):** every engineer on a market sees all of its items; managers can assign a market to
+  more than one engineer.
+* **Who decides:** engineers and managers can both approve or send back.
+* **D17, E14 (re-engineering):** only Cadence tracks it. In Light Plan the engineering approved date is
+  cleared and Engineering in Progress is populated.
+* **D22, E8, E11 (mail):** deferred; mailbox and notifications will be worked out later.
+* **Job ID parts (E5):** stored separately for filtering, named Market, Project, Segment, Section and
+  Permit letter.
+
+## Still open after the review
+
+* The holiday list for business-day ages.
+* Where the vendor's forecast comes from: a Light Plan field, or entered in Cadence.
+* Whether the screen should say "Late" instead of "Stale".
+
 ## Decisions for the team (handover §12)
 
 1. **Who owns "Permit Rejected while Engineering Approved" (rule R05)?** Currently the engineer

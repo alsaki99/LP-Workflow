@@ -143,6 +143,8 @@ Dockerfile, docker-compose.yml   the container image and its scheduled jobs
 | `docs/DECISIONS.md` | Every deviation from the brief, with reasons |
 | `docs/QUESTIONS.md` | Open decisions for the team |
 | `docs/SWIMLANE_MAPPING.md` | How the engineering swimlanes map to the rules |
+| `docs/PLAN.md` | Current plan: changes from the user-stories review, and every stage a project can be in |
+| `docs/LP_BOT.md` | Brief for the planned Light Plan update bot (not built, not approved) |
 | `docs/AUDIT.md` | The latest whole-repository audit: what was checked, what needs a decision |
 | `docs/WORKFLOWS.md` | What was found by using the app as an engineer and a manager, and what changed |
 | `docs/UI.md` | Design system, rules for the interface, how to audit it and how to rebrand it |

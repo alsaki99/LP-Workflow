@@ -9,6 +9,8 @@ source, synthetic fixtures, and documentation. After the first push, review the 
 enable secret scanning and branch protection in GitHub if the owner wants those controls. The image
 and cross-browser jobs provide deployment and browser checks beyond the local SQLite suite.
 
+**The current plan is `docs/PLAN.md`** (changes agreed in the December 2026 review, in phases).
+
 For the latest list of findings that need a decision, including dependency advisories, see `docs/AUDIT.md`.
 `docs/Cadence_user_stories_review.xlsx` is the working list of who needs what and 27 open decisions (D1 to D27);
 go through it with the team, then move the answers into `docs/QUESTIONS.md` and `config/`.

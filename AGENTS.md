@@ -1,12 +1,13 @@
 # Instructions for an AI (or new developer) continuing Cadence
 
-Read this first, then `docs/NEXT_STEPS.md` and the latest `docs/AUDIT.md`. The original brief is `docs/Cadence_MVP_Build_Handover.md`;
+Read this first, then `docs/PLAN.md` (current work), `docs/NEXT_STEPS.md` and the latest `docs/AUDIT.md`. The original brief is `docs/Cadence_MVP_Build_Handover.md`;
 sections 2 (rules), 6 (data contract), 7 (rules format) and 9 (interfaces) still govern.
 
 ## The non-negotiable rules
 
 1. **No writes to Light Plan.** No API calls, browser automation, scraping or stored LP credentials.
-   Data enters only as exported files.
+   Data enters only as exported files. A Light Plan update bot is planned (`docs/LP_BOT.md`) but this rule
+   stays until IT approves it and a person changes the rule on purpose.
 2. **No real data in the repository.** Not a row, name, job ID or email address. `data/`, `outbox/`,
    `*.db` and `.env` are git-ignored; `tests/test_repo_hygiene.py` enforces the rest. Use the synthetic
    generator (`cadence fixtures make`) and the placeholder config.
