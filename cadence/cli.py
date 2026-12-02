@@ -12,7 +12,7 @@ import typer
 from cadence.core.clock import SystemClock
 from cadence.settings import get_settings
 
-app = typer.Typer(help="Cadence: read-only work queues for OSP engineering.", no_args_is_help=True)
+app = typer.Typer(help="LP-Workflow: work queues and decisions for OSP engineering.", no_args_is_help=True)
 fixtures_app = typer.Typer(help="Synthetic test data.", no_args_is_help=True)
 config_app = typer.Typer(help="Configuration.", no_args_is_help=True)
 db_app = typer.Typer(help="Database.", no_args_is_help=True)
@@ -174,7 +174,7 @@ def queue_cmd(
     typer.echo(f"{u.name}, {tab}, {len(items)} items, data as of {view.data_as_of}")
     typer.echo(f"{'JOB':<28} {'ACTION':<38} {'MARKET':<8} {'AGE':>10}")
     for w in items:
-        flag = " STALE" if w.is_stale else ""
+        flag = " LATE" if w.is_stale else ""
         typer.echo(
             f"{w.job_key:<28} {w.action[:38]:<38} {w.market:<8} "
             f"{fmt_age(w.age_days, w.age_is_at_least, w.age_unit == "business_days"):>10}{flag}"

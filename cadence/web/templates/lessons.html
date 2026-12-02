@@ -3,7 +3,7 @@
 {% block title %}Lessons{% endblock %}
 {% block content %}
 <div class="page-head"><div><h1>Lessons from permit rejections</h1>
-  <p class="lead">Cadence keeps the reason each time a permit is rejected or its notes change while rejected. Tags stay in Cadence and are never sent to Light Plan.</p></div></div>
+  <p class="lead">LP-Workflow keeps the reason each time a permit is rejected or its notes change while rejected. Tags stay in LP-Workflow and are never sent to Light Plan.</p></div></div>
 <div class="chips" aria-label="Filter by reason">{% for t, n in tag_counts %}<a class="chip-link {% if f.tag == t or (t == 'Untagged' and f.tag == 'untagged') %}is-on{% endif %}" href="?tag={{ 'untagged' if t == 'Untagged' else t|urlq }}">{{ t }} <b>{{ n }}</b></a>{% endfor %}</div>
 <form class="filters" method="get" action="/lessons" role="search" data-autosubmit>
   <label for="l-q">Search notes<input id="l-q" type="search" name="q" value="{{ f.q or '' }}"></label>

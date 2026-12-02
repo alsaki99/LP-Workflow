@@ -5,7 +5,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light dark">
-  <title>{% block title %}Cadence{% endblock %} - Cadence</title>
+  <title>{% block title %}LP-Workflow{% endblock %} - LP-Workflow</title>
   <link rel="preload" href="/static/fonts/atkinson-hyperlegible-next-latin-wght.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="{{ asset('tokens.css') }}">
   <link rel="stylesheet" href="{{ asset('app.css') }}">
@@ -16,9 +16,9 @@
 <a class="skip" href="#main">Skip to content</a>
 <header class="topbar">
   <div class="topbar-inner">
-    <a class="brand" href="/" aria-label="Cadence home">
+    <a class="brand" href="/" aria-label="LP-Workflow home">
       <svg class="mark" viewBox="0 0 22 14" aria-hidden="true" focusable="false"><rect x="0" y="0" width="6" height="14" rx="1"></rect><rect x="8" y="0" width="6" height="14" rx="1"></rect><rect x="16" y="0" width="6" height="14" rx="1"></rect></svg>
-      Cadence
+      LP-Workflow
     </a>
     {% if user %}
     <nav class="mainnav" aria-label="Main">
@@ -54,23 +54,23 @@
     {% elif data_is_stale %}
       {{ icon('clock') }}<span><strong>Data may be out of date.</strong> The latest export is from {{ data_as_of|datetime }}, more than {{ stale_hours }} hours ago. Check Light Plan before acting.</span>
     {% else %}
-      {{ icon('shield-check') }}<span>Data as of {{ data_as_of|datetime }}. Read-only: Cadence never changes Light Plan.</span>
+      {{ icon('shield-check') }}<span>Data as of {{ data_as_of|datetime }}. Read-only: LP-Workflow never changes Light Plan.</span>
     {% endif %}
   </div>
 </div>
 {% endif %}
 {% if config_problem %}
 <div class="freshness is-stale" role="alert">
-  <div class="freshness-inner">{{ icon('triangle-alert') }}<span><strong>The settings files have a problem, so Cadence is using the last working settings.</strong>
+  <div class="freshness-inner">{{ icon('triangle-alert') }}<span><strong>The settings files have a problem, so LP-Workflow is using the last working settings.</strong>
     {{ config_problem[0] }}{% if config_problem|length > 1 %} (and {{ config_problem|length - 1 }} more){% endif %}. Run <code>cadence config check</code> to see them all.</span></div>
 </div>
 {% endif %}
 <main id="main" class="page">
-{% if user and has_data %}<p class="print-only">Cadence list printed from the app. Data as of {{ data_as_of|datetime }}. Light Plan is the source of truth.</p>{% endif %}
+{% if user and has_data %}<p class="print-only">LP-Workflow list printed from the app. Data as of {{ data_as_of|datetime }}. Light Plan is the source of truth.</p>{% endif %}
 {% block content %}{% endblock %}
 </main>
 <footer class="foot">
-  Cadence {{ version }}. Light Plan stays the source of truth; Cadence only reads it.
+  LP-Workflow {{ version }}. Light Plan stays the source of truth; LP-Workflow only reads it.
   {% if user %}<a href="/api/docs">API documentation</a>. <button class="btn btn-ghost btn-sm" type="button" data-open-dialog="shortcuts">{{ icon('keyboard') }}Keyboard shortcuts</button>{% endif %}
 </footer>
 {% if user %}

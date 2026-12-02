@@ -5,12 +5,13 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "cadence"
 version = "0.2.0"
-description = "Cadence: OSP engineering work-queue tool (read-only toward Light Plan)"
+description = "LP-Workflow: OSP engineering work queues and decision log (never writes to Light Plan)"
 readme = "README.md"
 requires-python = ">=3.12"
 
 [project.scripts]
 cadence = "cadence.cli:app"
+lp-workflow = "cadence.cli:app"
 
 [tool.setuptools.packages.find]
 include = ["cadence*"]

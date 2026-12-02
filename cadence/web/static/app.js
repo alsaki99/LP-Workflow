@@ -1,4 +1,4 @@
-/* Cadence: progressive enhancement only. Every page works without this file.
+/* LP-Workflow: progressive enhancement only. Every page works without this file.
    No dependencies, no network calls, nothing stored but the density choice. */
 (function () {
   "use strict";

@@ -170,7 +170,7 @@ def test_my_list_renders_for_an_engineer(client):
     html = page(client, ENGINEER, "/").text
     assert "My list" in html and "My actions" in html and "Waiting on others" in html
     assert "Data as of 24 Nov 2026" in html and "Read-only" in html
-    assert "Stale" in html  # stale badge on old items
+    assert "Late" in html  # late badge on old items (the team says "late", not "stale")
     assert "MKTB1." not in html  # another engineer's market
 
 

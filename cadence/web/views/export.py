@@ -17,8 +17,8 @@ router = APIRouter(include_in_schema=False)
 COLUMNS = (
     "Job ID", "Market", "Project", "Segment", "Section", "Permit letter", "Vendor", "Municipality",
     "Engineering status", "Permit status", "Permit number", "With", "Waiting on", "What is needed",
-    "Stop on the route", "Days waiting", "Days counted as", "Waiting is a minimum", "Stale",
-    "Stale after (days)", "Assigned to", "Rule",
+    "Stop on the route", "Days waiting", "Days counted as", "Waiting is a minimum", "Late",
+    "Late after (days)", "Assigned to", "Rule",
 )  # fmt: skip
 _STAGE = {s.id: s.label for s in STAGES}
 

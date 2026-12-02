@@ -72,7 +72,7 @@ def build_report(view: DataView, markets: MarketMap, today: date) -> Report:
             "superseded": view.superseded_count,
             "excluded": excluded,
             "in_a_queue": sum(courts[c] for c in ("engineer", "vendor", "permitting", "authority")),
-            "stale_items": sum(1 for w in wis if w.is_stale),
+            "late_items": sum(1 for w in wis if w.is_stale),
         },
     )
     r.add("court", courts)

@@ -210,7 +210,7 @@ def create_app(settings: Settings | None = None, clock: Clock | None = None) -> 
     auth = NoAuthProvider(users_fn) if settings.auth_mode == "none" else DevAuthProvider(users_fn)
 
     app = FastAPI(
-        title="Cadence",
+        title="LP-Workflow",
         version=__version__,
         description="Read-only work queues for OSP engineering. Light Plan is the source of truth.",
         docs_url="/api/docs",
@@ -335,7 +335,7 @@ def create_app(settings: Settings | None = None, clock: Clock | None = None) -> 
             request,
             "error.html",
             {
-                "title": "That link has a value Cadence cannot use",
+                "title": "That link has a value LP-Workflow cannot use",
                 "message": "Go back and use the filters on the page, or start again from your list.",
             },
             400,

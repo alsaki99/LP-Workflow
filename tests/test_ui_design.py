@@ -174,7 +174,7 @@ def pages(client):
 def test_every_page_has_the_basics(client):
     for uid, url in pages(client):
         p = parse(as_user(client, uid).get(url).text)
-        assert p.lang == "en" and p.title.strip().endswith("Cadence"), url
+        assert p.lang == "en" and p.title.strip().endswith("LP-Workflow"), url
         assert p.skip and p.landmarks.count("main") == 1, url
         assert (
             p.headings and p.headings[0] == 1 and p.headings.count(1) == 1
@@ -215,7 +215,7 @@ def test_stale_rows_are_marked_with_words_not_only_colour(client):
     html = as_user(client, MANAGER).get("/?stale=only&court=engineer").text
     assert html.count("row-stale") > 0 or "No items" in html
     if "row-stale" in html:
-        assert 'class="stale-tag"' in html and ">Stale<" in html.replace("</svg>", "")
+        assert 'class="stale-tag"' in html and ">Late<" in html.replace("</svg>", "")
 
 
 def test_job_ids_show_their_structure(client):

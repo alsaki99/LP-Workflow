@@ -1,4 +1,4 @@
-/* Cadence components. All colour, type and shape values come from tokens.css. */
+/* LP-Workflow components. All colour, type and shape values come from tokens.css. */
 
 *, *::before, *::after { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; scroll-padding-top: 4.5rem; }

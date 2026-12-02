@@ -15,7 +15,7 @@
         {% if f.tab == 'waiting' and not manager_view %}Nothing is waiting on anyone else right now.{% elif manager_view %}No items here.{% else %}Nothing needs {{ who }} right now.{% endif %}
       {% elif manager_view %}
         <strong>{{ summary.n }} item{{ 's' if summary.n != 1 }}</strong>{% if f.stage and f.court %} at {{ stage_names[f.stage] }} in {{ f.court|court|lower }}{% elif f.stage %} at this stop{% endif %}.
-        {% if summary.stale %}{{ summary.stale }} {{ 'is' if summary.stale == 1 else 'are' }} stale.{% endif %}
+        {% if summary.stale %}{{ summary.stale }} {{ 'is' if summary.stale == 1 else 'are' }} late.{% endif %}
         {% if summary.oldest_days is not none %}The oldest has waited {{ summary.oldest_days|age(summary.oldest_at_least, summary.oldest_business) }}.{% endif %}
       {% elif f.tab == 'waiting' %}
         <strong>{{ summary.n }} item{{ 's' if summary.n != 1 }}</strong> {{ 'is' if summary.n == 1 else 'are' }} with someone else.
@@ -23,7 +23,7 @@
         {% if summary.oldest_days is not none %}The oldest has waited {{ summary.oldest_days|age(summary.oldest_at_least, summary.oldest_business) }}.{% endif %}
       {% else %}
         <strong>{{ summary.n }} item{{ 's' if summary.n != 1 }}</strong> {{ 'needs' if summary.n == 1 else 'need' }} {{ who }}.
-        {% if summary.stale %}{{ summary.stale }} {{ 'is' if summary.stale == 1 else 'are' }} stale.{% endif %}
+        {% if summary.stale %}{{ summary.stale }} {{ 'is' if summary.stale == 1 else 'are' }} late.{% endif %}
         {% if summary.oldest_days is not none %}The oldest has waited {{ summary.oldest_days|age(summary.oldest_at_least, summary.oldest_business) }}.{% endif %}
       {% endif %}
     </p>
@@ -87,8 +87,8 @@
   <label for="f-stale">Age
     <select id="f-stale" name="stale">
       <option value="all" {% if f.stale == 'all' %}selected{% endif %}>All items</option>
-      <option value="only" {% if f.stale == 'only' %}selected{% endif %}>Stale only</option>
-      <option value="hide" {% if f.stale == 'hide' %}selected{% endif %}>Hide stale</option>
+      <option value="only" {% if f.stale == 'only' %}selected{% endif %}>Late only</option>
+      <option value="hide" {% if f.stale == 'hide' %}selected{% endif %}>Hide late</option>
     </select></label>
   <div class="filter-actions">
     <button class="btn btn-primary" type="submit">Apply filters</button>

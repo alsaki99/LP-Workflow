@@ -28,7 +28,7 @@
   <div class="tb-cell"><dt class="tb-label">With</dt><dd class="tb-value">{{ court(w.court) }}{% if w.waiting_on %}<div class="sub">{{ w.waiting_on }}</div>{% endif %}</dd></div>
   <div class="tb-cell"><dt class="tb-label">Rule</dt><dd class="tb-value">{{ w.rule_id or 'None matched' }}</dd></div>
   <div class="tb-cell"><dt class="tb-label">Waiting</dt><dd class="tb-value">{{ age(w) }}</dd></div>
-  <div class="tb-cell"><dt class="tb-label">Stale after</dt><dd class="tb-value">{{ (w.stale_days ~ (' business' if w.age_unit == 'business_days' else '') ~ (' day' if w.stale_days == 1 else ' days')) if w.stale_days else 'Not applicable' }}</dd></div>
+  <div class="tb-cell"><dt class="tb-label">Late after</dt><dd class="tb-value">{{ (w.stale_days ~ (' business' if w.age_unit == 'business_days' else '') ~ (' day' if w.stale_days == 1 else ' days')) if w.stale_days else 'Not applicable' }}</dd></div>
   <div class="tb-cell"><dt class="tb-label">{{ 'Assigned to' if w.court == 'engineer' else 'Engineers watching' }}</dt>
     <dd class="tb-value">{% set people = assignees if w.court == 'engineer' else watchers %}{% for uid, name in people %}{{ name }}{% if loop.first and w.court == 'engineer' and people|length > 1 %} (primary){% endif %}{% if not loop.last %}, {% endif %}{% else %}{{ 'Unassigned' if w.court == 'engineer' else 'None' }}{% endfor %}</dd></div>
 </dl></section>
@@ -52,7 +52,7 @@
     <p class="muted">{% if w.stage == 'complete' %}This job has completed every stop.{% else %}The six stops of the engineering process. Whoever owns the current stop has the next move.{% endif %}</p>
     {% import "_macros.html" as m %}{{ m.route(route) }}
   {% else %}
-    <p class="muted">This job is not on the route right now (cancelled, on hold, or waiting for a status Cadence does not know).</p>
+    <p class="muted">This job is not on the route right now (cancelled, on hold, or waiting for a status LP-Workflow does not know).</p>
   {% endif %}
 </section>
 
@@ -89,7 +89,7 @@
 <section class="section" aria-labelledby="hist-h">
   <h2 id="hist-h">Revisions</h2>
   {% if events %}
-  <p class="muted">Every change Cadence has seen in this job, newest first.</p>
+  <p class="muted">Every change LP-Workflow has seen in this job, newest first.</p>
   <div class="table-wrap" tabindex="0" role="region" aria-label="Revisions"><table class="grid dense">
     <thead><tr><th scope="col">Rev</th><th scope="col">Date</th><th scope="col">Change</th></tr></thead>
     <tbody>
@@ -110,7 +110,7 @@
 {% if superseded %}
 <section class="section" aria-labelledby="sup-h">
   <h2 id="sup-h">Other rows with this job ID</h2>
-  <p class="muted">Cancelled or replaced rows that share this ID. Cadence uses the live row above.</p>
+  <p class="muted">Cancelled or replaced rows that share this ID. LP-Workflow uses the live row above.</p>
   <div class="table-wrap" tabindex="0" role="region" aria-label="Other rows with this job ID"><table class="grid dense"><thead><tr><th scope="col">Object ID</th><th scope="col">Engineering</th><th scope="col">Permit</th><th scope="col">Last edited</th></tr></thead>
   <tbody>{% for s in superseded %}<tr><td>{{ s.objectid }}</td><td>{{ s.status }}</td><td>{{ s.permit_status }}</td><td>{{ s.last_edited_date|date }}</td></tr>{% endfor %}</tbody></table></div>
 </section>

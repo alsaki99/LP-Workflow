@@ -1,4 +1,4 @@
-Cadence, {{ digest_date|date }}
+LP-Workflow, {{ digest_date|date }}
 Good morning, {{ user.name }}.
 {% if data_is_stale %}
 
@@ -6,7 +6,7 @@ WARNING: data may be out of date. The latest export is from {{ data_as_of|dateti
 {% endif %}
 
 {% if total %}
-{{ total }} item{{ 's' if total != 1 }} waiting on you{% if stale_count %} ({{ stale_count }} stale){% endif %}. {{ waiting_count }} waiting on others.
+{{ total }} item{{ 's' if total != 1 }} waiting on you{% if stale_count %} ({{ stale_count }} late){% endif %}. {{ waiting_count }} waiting on others.
 {% for action, n in counts %}
   {{ action }}: {{ n }}
 {% endfor %}
@@ -24,11 +24,11 @@ New since last import:
 
 Oldest first:
 {% for w in actions %}
-  {{ w.job_key }}  {{ w.action }}  {{ w.age_days|age(w.age_is_at_least, w.age_unit == 'business_days') }}{% if w.is_stale %}  STALE{% endif %}
+  {{ w.job_key }}  {{ w.action }}  {{ w.age_days|age(w.age_is_at_least, w.age_unit == 'business_days') }}{% if w.is_stale %}  LATE{% endif %}
 
 {% endfor %}
 {% if more %}  ...and {{ more }} more: {{ base_url }}/
 {% endif %}
 {% endif %}
 
-Data as of {{ data_as_of|datetime }}. Open Cadence: {{ base_url }}/
+Data as of {{ data_as_of|datetime }}. Open LP-Workflow: {{ base_url }}/
