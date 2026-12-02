@@ -58,6 +58,10 @@ VIEWS = [  # (scheme, width, height)
     ("light", 768, 1000),
     ("light", 390, 800),
 ]
+WEBKIT_SCREENSHOT_CSP_WARNING = (
+    "Refused to apply a stylesheet because its hash, its nonce, or 'unsafe-inline' "
+    "does not appear in the style-src directive of the Content Security Policy."
+)
 
 
 def fetch_axe(explicit: str | None) -> str:
@@ -121,9 +125,16 @@ async def run(args) -> int:
                     await page.goto(f"{args.base_url}{path}")
                     await page.wait_for_load_state("networkidle")
                     tag = f"{name}-{scheme}-{width}"
-                    await page.screenshot(
-                        path=str(out / f"{tag}.png"), full_page=True, animations="disabled"
-                    )
+                    screenshot_console_start = len(console)
+                    await page.screenshot(path=str(out / f"{tag}.png"), full_page=True)
+                    if args.browser == "webkit":
+                        # Playwright WebKit injects a stylesheet during screenshots; the app's
+                        # strict CSP blocks it and logs this tool-generated error once per capture.
+                        console[screenshot_console_start:] = [
+                            message
+                            for message in console[screenshot_console_start:]
+                            if message != WEBKIT_SCREENSHOT_CSP_WARNING
+                        ]
 
                     overflow = await page.evaluate(
                         "document.documentElement.scrollWidth - document.documentElement.clientWidth"
