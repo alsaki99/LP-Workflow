@@ -35,7 +35,7 @@ The imported MVP's historical checks and user-level walkthroughs are recorded be
 - [x] 26 Imports page: `web/views/admin.py` (CSRF, size limit, safe names); `tests/test_web.py`
 - [x] 27 Lessons-learned capture v0: `lessons/capture.py`, `web/views/lessons.py`; `tests/test_digest_reports.py`, `tests/test_web.py`
 - [x] 28 Daily digest: `digest/`, `cadence digest run`; `tests/test_digest_reports.py`
-- [x] 29 Containers and scheduled jobs: `Dockerfile`, `docker-compose.yml`, `scripts/ci_docker.sh`, `import-latest`. **Image not yet built anywhere**; CI job `image` is its first real test.
+- [x] 29 Containers and scheduled jobs: `Dockerfile`, `docker-compose.yml`, `scripts/ci_docker.sh`, `import-latest`. GitHub Actions builds both image targets, runs the test image, and smoke-tests the runtime image.
 - [x] 30 End-to-end test, demo script, runbook: `tests/test_e2e.py`, `scripts/demo.sh`, `docs/RUNBOOK.md`, this file
 
 ## Beyond the brief
@@ -73,5 +73,16 @@ The imported MVP's historical checks and user-level walkthroughs are recorded be
 * Windows Python 3.12: Ruff check and format passed; pytest passed (453 passed, 2 skipped).
 * Synthetic CLI smoke check: config validation, SQLite migration, import (59 records), and reconcile
   all passed; the report confirmed every kept record belongs to exactly one court.
-* The local Docker daemon was unavailable. The GitHub Actions image build remains the container
-  verification gate.
+* The local Docker daemon was unavailable; the hosted Docker build and runtime smoke check are
+  verified in the GitHub Actions run below.
+
+## GitHub Actions verification (2026-12-02)
+
+* [Run 46943079610](https://github.com/alsaki99/LP-Workflow/actions/runs/46943079610) on commit
+  `f306489` completed successfully across all six jobs: SQLite, Postgres 16, Docker, and the
+  Chromium, Firefox, and WebKit journeys and audits.
+* The Docker job builds the runtime and test targets, runs the test suite in the test image, and
+  checks the runtime image with the same named data volume used by Compose.
+* The cross-browser audit checks axe findings, layout, font loading, and console errors. Its WebKit
+  screenshot pass filters only the exact CSP warning produced by Playwright's injected screenshot
+  stylesheet; page-load console errors remain failures.
