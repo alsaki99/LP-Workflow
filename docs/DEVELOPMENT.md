@@ -108,6 +108,7 @@ report so that totals agree.
 
 `.github/workflows/ci.yml` defines four checks: lint/tests and synthetic demo on SQLite, the suite
 on Postgres 16, browser journeys and audits on Chromium/Firefox/WebKit, and a real Docker image
-build and runtime smoke check. A local SQLite test run does not validate managed Postgres settings,
+build and runtime smoke check. It runs on pushes to `main` and pull requests, and can be started
+manually with `gh workflow run ci.yml --ref main`. A local SQLite test run does not validate managed Postgres settings,
 real export formats, real SSO, or the approved hosting environment. Track those separately in
 [`NEXT_STEPS.md`](NEXT_STEPS.md) and [`QUESTIONS.md`](QUESTIONS.md).
