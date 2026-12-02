@@ -1,0 +1,96 @@
+"""The route: six stops that follow the swimlane."""
+
+from datetime import date
+
+import pytest
+
+from cadence.rules.stages import (
+    COMPLETE,
+    FLAG_TEXT,
+    STAGE_IDS,
+    STAGES,
+    StageInfo,
+    route_for,
+    stage_for,
+)
+from tests.conftest import MANAGER, as_user
+from tests.test_quality_dedupe import rec
+
+CASES = [
+    ("Engineering in Progress", "Not Started", {}, "design", None),
+    ("Engineering Received", "Not Started", {}, "review", None),
+    ("Engineering Redline", "Not Started", {}, "review", "redline"),
+    ("Engineering Approved", "Not Started", {}, "ready", None),
+    ("Engineering Approved", "Permit Submitted", {}, "authority", None),
+    ("Engineering Approved", "Permit Rejected", {}, "authority", "rejected"),
+    ("Engineering Redline", "Permit Rejected", {}, "authority", "rejected"),
+    ("Engineering Approved", "Permit Approved", {}, "issued", "awaiting_issue"),
+    ("Engineering Approved", "Permit Issued", {}, "gdbs", None),
+    (
+        "Engineering Approved",
+        "Permit Issued",
+        {"as_builts_received": date(2026, 11, 2)},
+        COMPLETE,
+        None,
+    ),
+    ("Engineering Approved", "Closed", {}, COMPLETE, None),
+    ("Cancelled", "Canceled", {}, None, None),
+    ("Engineering On Hold", "On Hold", {}, None, None),
+    ("Engineering Approved", "On Hold", {}, None, None),
+    ("Pending Executed SOW", "Not Started", {}, None, None),
+]
+
+
+@pytest.mark.parametrize("status,permit,extra,stage,flag", CASES)
+def test_stage_for(status, permit, extra, stage, flag):
+    assert stage_for(rec(status=status, permit=permit, **extra)) == StageInfo(stage, flag)
+
+
+def test_the_six_stops_in_swimlane_order():
+    assert STAGE_IDS == ("design", "review", "ready", "authority", "issued", "gdbs")
+    assert [s.owner for s in STAGES] == [
+        "Vendor",
+        "Engineering",
+        "Permitting",
+        "Permit authority",
+        "Permitting",
+        "Vendor",
+    ]
+
+
+def test_route_marks_done_current_and_upcoming():
+    r = route_for(StageInfo("authority", "rejected"))
+    assert [s["state"] for s in r] == ["done", "done", "done", "current", "upcoming", "upcoming"]
+    assert r[3]["flag"] == FLAG_TEXT["rejected"] and all(
+        s["flag"] is None for s in r if s["state"] != "current"
+    )
+
+
+def test_route_complete_and_off_route():
+    assert {s["state"] for s in route_for(StageInfo(COMPLETE))} == {"done"}
+    assert route_for(StageInfo(None)) is None
+
+
+def test_every_work_item_has_a_valid_stage(client, app):
+    items = app.state.ctx.view().work_items
+    assert {w.stage for w in items} <= set(STAGE_IDS) | {COMPLETE, None}
+    for w in items:
+        if w.court in ("excluded", "on_hold"):
+            assert w.stage is None, w.job_key
+
+
+def test_stage_filter_partitions_the_route(client):
+    api = as_user(client, MANAGER).get("/api/manager/summary").json()
+    on_route = sum(p["count"] for p in api["pipeline"])
+    listed = sum(
+        as_user(client, MANAGER).get(f"/api/queue?stage={s}").json()["total"] for s in STAGE_IDS
+    )
+    assert on_route == listed > 0
+    assert as_user(client, MANAGER).get("/api/queue?stage=nonsense").json()["total"] >= 0  # ignored
+
+
+def test_an_engineer_keeps_their_markets_when_filtering_by_stage(client):
+    items = (
+        as_user(client, "engineer.one@example.com").get("/api/queue?stage=review").json()["items"]
+    )
+    assert all(i["market"] == "MKTA1" and i["stage"] == "review" for i in items)

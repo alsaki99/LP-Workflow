@@ -1,0 +1,155 @@
+"""One place that turns the database plus config into what every screen shows.
+
+The CLI, API, HTML pages, digest and reconcile report all read from DataView, so their
+numbers always agree. Results are cached per (latest import, config files, today).
+"""
+
+from __future__ import annotations
+
+import logging
+import threading
+from dataclasses import dataclass, field
+from datetime import datetime, timedelta
+from pathlib import Path
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session, sessionmaker
+
+from cadence.core.clock import Clock
+from cadence.core.models import DQIssue, ItemState, WorkItem
+from cadence.rules.config import AppConfig, ConfigError, load_config
+from cadence.rules.workitems import build_work_items
+from cadence.store.state import latest_import, load_current_items
+from cadence.store.tables import DQIssueRow, ImportRow
+
+log = logging.getLogger("cadence.config")
+
+
+@dataclass
+class DataView:
+    import_id: int | None
+    source_name: str | None
+    data_as_of: datetime | None
+    data_is_stale: bool
+    row_count: int = 0
+    record_count: int = 0
+    items: dict[str, ItemState] = field(default_factory=dict)
+    work_items: list[WorkItem] = field(default_factory=list)
+    stored_issues: list[DQIssue] = field(default_factory=list)
+    computed_issues: list[DQIssue] = field(default_factory=list)
+
+    @property
+    def by_key(self) -> dict[str, WorkItem]:
+        return {w.job_key: w for w in self.work_items}
+
+    @property
+    def all_issues(self) -> list[DQIssue]:
+        return self.stored_issues + self.computed_issues
+
+    @property
+    def superseded_count(self) -> int:
+        return sum(len(i.superseded_ids) for i in self.items.values() if "#" not in i.job_key)
+
+
+class ConfigProvider:
+    """Reloads config when any file in the directory changes."""
+
+    def __init__(self, config_dir: Path):
+        self.dir = Path(config_dir)
+        self._sig: tuple | None = None
+        self._cfg: AppConfig | None = None
+        self._lock = threading.Lock()
+        self.error: list[str] | None = None  # problems found the last time the files changed
+
+    def signature(self) -> tuple:
+        out = []
+        for p in sorted(self.dir.glob("*.yaml")):
+            try:
+                out.append((p.name, p.stat().st_mtime_ns))
+            except OSError:  # removed between listing and reading
+                out.append((p.name, 0))
+        return tuple(out)
+
+    def get(self) -> AppConfig:
+        """The first load must succeed (fail fast at startup). After that, a bad edit keeps the last
+        working settings and records the problems instead of taking every page down."""
+        with self._lock:
+            sig = self.signature()
+            if self._cfg is None or sig != self._sig:
+                try:
+                    cfg = load_config(self.dir)
+                except ConfigError as e:
+                    if self._cfg is None:
+                        raise
+                    self.error, self._sig = e.problems, sig
+                    log.warning(
+                        "config problem; using the last working settings (%d problems)",
+                        len(e.problems),
+                    )
+                    return self._cfg
+                self._cfg, self._sig, self.error = cfg, sig, None
+            return self._cfg
+
+
+class Reader:
+    def __init__(
+        self,
+        sessions: sessionmaker[Session],
+        config: ConfigProvider,
+        clock: Clock,
+        stale_data_hours: int = 30,
+    ):
+        self.sessions = sessions
+        self.config = config
+        self.clock = clock
+        self.stale_hours = stale_data_hours
+        self._key: tuple | None = None
+        self._view: DataView | None = None
+        self._lock = threading.Lock()
+
+    def invalidate(self) -> None:
+        with self._lock:
+            self._key = None
+
+    def view(self) -> DataView:
+        cfg = self.config.get()
+        with self.sessions() as s:
+            latest = latest_import(s)
+            key = (latest.id if latest else None, self.config.signature(), self.clock.today())
+            with self._lock:
+                if self._view is not None and key == self._key:
+                    self._view.data_is_stale = self._is_stale(latest)
+                    return self._view
+            view = self._build(s, latest, cfg)
+        with self._lock:
+            self._key, self._view = key, view
+        return view
+
+    def _is_stale(self, latest: ImportRow | None) -> bool:
+        if latest is None:
+            return True
+        return self.clock.now() - latest.taken_at > timedelta(hours=self.stale_hours)
+
+    def _build(self, s: Session, latest: ImportRow | None, cfg: AppConfig) -> DataView:
+        if latest is None:
+            return DataView(None, None, None, True)
+        items = load_current_items(s)
+        built = build_work_items(items, cfg.rules, cfg.markets, self.clock)
+        stored = [
+            DQIssue(
+                code=r.code, objectid=r.objectid, job_id=r.job_id, field=r.field, message=r.message
+            )
+            for r in s.scalars(select(DQIssueRow).where(DQIssueRow.import_id == latest.id))
+        ]
+        return DataView(
+            import_id=latest.id,
+            source_name=latest.source_name,
+            data_as_of=latest.taken_at,
+            data_is_stale=self._is_stale(latest),
+            row_count=latest.row_count,
+            record_count=latest.record_count,
+            items={i.job_key: i for i in items},
+            work_items=built.items,
+            stored_issues=stored,
+            computed_issues=built.issues,
+        )

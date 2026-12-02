@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icon, jid, age, court %}
+{% block title %}Find a job{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Find a job</h1>
+  <p class="lead">Search every job you can see, including finished and on-hold ones. Paste a job ID, or type part of an ID, a town, a vendor or a permit number.</p></div></div>
+<form class="findform" role="search" aria-label="Search all jobs" method="get" action="/find">
+  <label class="sr-only" for="find-main">Job ID, town, vendor or permit number</label>
+  <input id="find-main" type="search" name="q" value="{{ q }}" autocomplete="off" placeholder="For example MKTA1.A01.001.0001.A" autofocus>
+  <button class="btn btn-primary" type="submit">{{ icon('search') }}Find</button>
+</form>
+{% if q and results %}
+<p class="muted small">{{ total }} job{{ 's' if total != 1 }} match{{ 'es' if total == 1 }} <strong>{{ cleaned or q }}</strong>{% if total > shown %}. Showing the first {{ shown }}; type more of the ID to narrow it{% endif %}.
+  {% if results|map(attribute='job_id')|unique|list|length < results|length %}Some IDs appear more than once because Light Plan has more than one live row for them.{% endif %}</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Matching jobs"><table class="grid" data-rows>
+  <thead><tr><th scope="col">Job ID</th><th scope="col">Where it is</th><th scope="col">Vendor</th><th scope="col">With</th><th scope="col" class="num">Waiting</th></tr></thead>
+  <tbody>{% for w in results %}<tr>
+    <td>{{ jid(w.job_key, true) }}{% if w.municipality %}<div class="sub">{{ w.municipality }}</div>{% endif %}</td>
+    <td><strong>{{ w.action }}</strong><div class="sub">{{ w.status|sentence }}, {{ w.permit_status|permit }}</div></td>
+    <td class="nowrap">{{ w.vendor or 'No vendor' }}</td>
+    <td>{{ court(w.court) }}</td>
+    <td class="num">{{ age(w) }}</td>
+  </tr>{% endfor %}</tbody>
+</table></div>
+{% elif q %}
+<div class="empty"><h2>No job matches "{{ q }}"</h2>
+  <p>Check the ID for typos. Jobs outside your markets do not appear here, and a job created since the last import will appear after the next one.</p></div>
+{% else %}
+<div class="empty"><h2>Start with a job ID</h2><p>Paste the ID from an email, or type a town or permit number. If exactly one job matches, Cadence opens it for you.</p></div>
+{% endif %}
+{% endblock %}

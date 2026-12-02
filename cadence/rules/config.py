@@ -1,0 +1,260 @@
+"""Load and validate config/*.yaml (handover 7.3, 7.4, Chunk 13).
+
+Validation collects every problem instead of stopping at the first one.
+"""
+
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass, field
+from datetime import date
+from pathlib import Path
+from typing import Literal
+
+import yaml
+from pydantic import BaseModel, ConfigDict, ValidationError, field_validator
+
+from cadence.core.models import DATE_FIELDS, User
+from cadence.core.vocab import COURTS, ROLES
+
+_AGE_BASIS_RE = re.compile(r"^(none|first_seen_in_state|field:([a-z_]+))$")
+
+
+class ConfigError(ValueError):
+    def __init__(self, problems: list[str]):
+        self.problems = problems
+        super().__init__("; ".join(problems))
+
+
+class RuleWhen(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    status: list[str] | None = None
+    status_not: list[str] | None = None
+    permit_status: list[str] | None = None
+    permit_status_not: list[str] | None = None
+    blank: list[str] | None = None  # extension: record date fields that must be empty
+
+
+class RuleSpec(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    id: str
+    when: RuleWhen = RuleWhen()
+    court: str
+    action: str
+    age_basis: str = "none"
+    stale_days: int | None = None
+    note: str | None = None
+
+    @field_validator("court")
+    @classmethod
+    def _court(cls, v: str) -> str:
+        if v not in COURTS:
+            raise ValueError(f"unknown court '{v}'")
+        return v
+
+    @field_validator("age_basis")
+    @classmethod
+    def _basis(cls, v: str) -> str:
+        m = _AGE_BASIS_RE.match(v)
+        if not m or (m.group(2) and m.group(2) not in DATE_FIELDS):
+            raise ValueError(f"malformed age_basis '{v}'")
+        return v
+
+
+class RulesHeader(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    version: int
+    default_stale_days: int = 30
+    age_unit: Literal["calendar_days", "business_days"] = "calendar_days"
+    holidays: list[date] = []
+    emit_removed_events: bool = True
+    rules: list[dict]
+
+
+def parse_rules(data: object) -> tuple[RulesHeader | None, list[RuleSpec], list[str]]:
+    problems: list[str] = []
+    if not isinstance(data, dict):
+        return None, [], ["rules.yaml must be a mapping"]
+    try:
+        header = RulesHeader(**data)
+    except ValidationError as e:
+        return None, [], [f"rules.yaml: {_fmt(e)}"]
+    specs: list[RuleSpec] = []
+    seen: set[str] = set()
+    for i, raw in enumerate(header.rules):
+        rid = raw.get("id", f"#{i + 1}") if isinstance(raw, dict) else f"#{i + 1}"
+        if not isinstance(raw, dict):
+            problems.append(f"rule {rid}: must be a mapping")
+            continue
+        if rid in seen:
+            problems.append(f"rule {rid}: duplicate rule id")
+        seen.add(rid)
+        try:
+            specs.append(RuleSpec(**raw))
+        except ValidationError as e:
+            problems.append(f"rule {rid}: {_fmt(e)}")
+    for spec in specs:
+        for f in spec.when.blank or []:
+            if f not in DATE_FIELDS:
+                problems.append(f"rule {spec.id}: 'blank' names unknown date field '{f}'")
+    return header, specs, problems
+
+
+def _fmt(e: ValidationError) -> str:
+    parts = []
+    for err in e.errors():
+        loc = ".".join(str(x) for x in err["loc"])
+        msg = err["msg"].removeprefix("Value error, ")
+        parts.append(f"{loc}: {msg}" if loc else msg)
+    return "; ".join(parts)
+
+
+@dataclass(frozen=True)
+class Market:
+    code: str
+    name: str
+    region: str | None
+    engineers: tuple[str, ...]
+
+
+@dataclass
+class MarketMap:
+    markets: dict[str, Market] = field(default_factory=dict)
+
+    def engineers_for(self, code: str) -> list[str]:
+        m = self.markets.get(code)
+        return list(m.engineers) if m else []
+
+    def markets_for(self, user_id: str) -> set[str]:
+        return {c for c, m in self.markets.items() if user_id in m.engineers}
+
+    def region_of(self, code: str) -> str | None:
+        m = self.markets.get(code)
+        return m.region if m else None
+
+
+@dataclass
+class UserDirectory:
+    users: dict[str, User] = field(default_factory=dict)
+
+    def get(self, user_id: str) -> User | None:
+        return self.users.get(user_id)
+
+    def with_role(self, role: str) -> list[User]:
+        return [u for u in self.users.values() if role in u.roles]
+
+
+def parse_markets(data: object) -> tuple[MarketMap, list[str]]:
+    problems: list[str] = []
+    mm = MarketMap()
+    if not isinstance(data, dict) or not isinstance(data.get("markets"), list):
+        return mm, ["markets.yaml must have a 'markets' list"]
+    for i, m in enumerate(data["markets"]):
+        if not isinstance(m, dict) or not m.get("code"):
+            problems.append(f"market #{i + 1}: needs a code")
+            continue
+        code = str(m["code"])
+        extra = set(m) - {"code", "name", "region", "engineers"}
+        if extra:
+            problems.append(f"market {code}: unknown keys {sorted(extra)}")
+        if code in mm.markets:
+            problems.append(f"market {code}: duplicate code")
+        engineers = m.get("engineers") or []
+        if not isinstance(engineers, list):
+            problems.append(f"market {code}: engineers must be a list")
+            engineers = []
+        mm.markets[code] = Market(
+            code=code,
+            name=str(m.get("name") or code),
+            region=m.get("region"),
+            engineers=tuple(str(e) for e in engineers),
+        )
+    return mm, problems
+
+
+def parse_users(data: object) -> tuple[UserDirectory, list[str]]:
+    problems: list[str] = []
+    ud = UserDirectory()
+    if not isinstance(data, dict) or not isinstance(data.get("users"), list):
+        return ud, ["users.yaml must have a 'users' list"]
+    for i, u in enumerate(data["users"]):
+        if not isinstance(u, dict) or not u.get("id"):
+            problems.append(f"user #{i + 1}: needs an id")
+            continue
+        uid = str(u["id"])
+        roles = u.get("roles") or []
+        bad = [r for r in roles if r not in ROLES]
+        if bad:
+            problems.append(f"user {uid}: unknown roles {bad}")
+        if uid in ud.users:
+            problems.append(f"user {uid}: duplicate id")
+        ud.users[uid] = User(id=uid, name=str(u.get("name") or uid), roles=list(roles))
+    return ud, problems
+
+
+def cross_check(markets: MarketMap, users: UserDirectory) -> list[str]:
+    problems = []
+    for m in markets.markets.values():
+        for e in m.engineers:
+            u = users.get(e)
+            if u is None:
+                problems.append(f"market {m.code}: engineer {e} is not in users.yaml")
+            elif "engineer" not in u.roles:
+                problems.append(f"market {m.code}: {e} does not have the engineer role")
+    return problems
+
+
+def _load_yaml(path: Path, problems: list[str]) -> object:
+    if not path.exists():
+        problems.append(f"{path.name}: file not found in {path.parent}")
+        return None
+    try:
+        return yaml.safe_load(path.read_text(encoding="utf-8"))
+    except yaml.YAMLError as e:
+        problems.append(f"{path.name}: not valid YAML ({e})")
+        return None
+
+
+@dataclass
+class AppConfig:
+    rules: object  # RuleSet; typed loosely to avoid an import cycle
+    markets: MarketMap
+    users: UserDirectory
+    lesson_tags: list[str]
+
+
+def check_config(config_dir: Path) -> list[str]:
+    """Return every problem found. Empty means OK."""
+    try:
+        load_config(config_dir)
+    except ConfigError as e:
+        return e.problems
+    return []
+
+
+def load_config(config_dir: Path) -> AppConfig:
+    from cadence.rules.engine import RuleSet
+
+    config_dir = Path(config_dir)
+    problems: list[str] = []
+    rules_data = _load_yaml(config_dir / "rules.yaml", problems)
+    markets_data = _load_yaml(config_dir / "markets.yaml", problems)
+    users_data = _load_yaml(config_dir / "users.yaml", problems)
+    tags_data = _load_yaml(config_dir / "lesson_tags.yaml", problems)
+
+    header, specs, p = parse_rules(rules_data) if rules_data is not None else (None, [], [])
+    problems += p
+    markets, p = parse_markets(markets_data) if markets_data is not None else (MarketMap(), [])
+    problems += p
+    users, p = parse_users(users_data) if users_data is not None else (UserDirectory(), [])
+    problems += p
+    problems += cross_check(markets, users)
+    tags: list[str] = []
+    if isinstance(tags_data, dict) and isinstance(tags_data.get("tags"), list):
+        tags = [str(t) for t in tags_data["tags"]]
+    elif tags_data is not None:
+        problems.append("lesson_tags.yaml must have a 'tags' list")
+    if problems:
+        raise ConfigError(problems)
+    assert header is not None
+    return AppConfig(RuleSet(header, specs), markets, users, tags)

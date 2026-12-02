@@ -1,0 +1,2 @@
+# Optional: run Cadence on Postgres instead of SQLite. See docs/RUNBOOK.md.
+psycopg[binary]==3.3.9

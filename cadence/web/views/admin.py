@@ -1,0 +1,100 @@
+"""GET and POST /admin/imports (handover Chunk 26)."""
+
+from __future__ import annotations
+
+import re
+import secrets
+from pathlib import Path
+
+from fastapi import APIRouter, Depends, File, Form, Request, UploadFile
+from sqlalchemy import select
+
+from cadence.core.models import User
+from cadence.ingest import SUPPORTED_SUFFIXES
+from cadence.store.importer import ImportOutcome, import_file
+from cadence.store.tables import ImportRow
+from cadence.web.app import render
+from cadence.web.deps import AppContext, check_csrf, ctx, require_role
+
+router = APIRouter(include_in_schema=False)
+_SAFE = re.compile(r"[^A-Za-z0-9._-]+")
+
+
+def _history(c: AppContext) -> list[ImportRow]:
+    with c.sessions() as s:
+        return list(s.scalars(select(ImportRow).order_by(ImportRow.imported_at.desc()).limit(50)))
+
+
+@router.get("/admin/imports")
+def imports_page(
+    request: Request, user: User = Depends(require_role("admin")), c: AppContext = Depends(ctx)
+):
+    return render(
+        request,
+        "imports.html",
+        {"history": _history(c), "outcome": None, "max_mb": c.settings.max_upload_mb},
+    )
+
+
+@router.post("/admin/imports")
+async def upload(
+    request: Request,
+    file: UploadFile = File(...),
+    csrf: str = Form(""),
+    user: User = Depends(require_role("admin")),
+    c: AppContext = Depends(ctx),
+):
+    check_csrf(request, csrf)
+    original = Path(file.filename or "upload").name
+    suffix = Path(original).suffix.lower()
+    limit = c.settings.max_upload_mb * 1024 * 1024
+    outcome: ImportOutcome
+    status = 200
+    if suffix not in SUPPORTED_SUFFIXES:
+        outcome = ImportOutcome(
+            "failed",
+            f"'{suffix or 'no extension'}' files are not accepted. " "Use .json, .csv or .xlsx.",
+            source_name=original,
+        )
+        status = 400
+    else:
+        incoming = Path(c.settings.data_dir) / "incoming"
+        incoming.mkdir(parents=True, exist_ok=True)
+        stamp = c.clock.now().strftime("%Y%m%dT%H%M%S")
+        dest = incoming / f"{stamp}-{secrets.token_hex(4)}-{_SAFE.sub('_', original)[-120:]}"
+        size = 0
+        too_big = False
+        with dest.open("wb") as out:
+            while chunk := await file.read(1 << 20):
+                size += len(chunk)
+                if size > limit:
+                    too_big = True
+                    break
+                out.write(chunk)
+        if too_big:
+            dest.unlink(missing_ok=True)
+            outcome = ImportOutcome(
+                "failed",
+                f"File is over the {c.settings.max_upload_mb} MB limit.",
+                source_name=original,
+            )
+            status = 413
+        else:
+            outcome = import_file(
+                dest,
+                c.sessions,
+                c.clock,
+                emit_removed=c.cfg.rules.emit_removed_events,
+                capture_lessons=c.settings.feature_lessons,
+                imported_by=user.id,
+            )
+            c.reader.invalidate()
+            c.reader.view()  # build it now, so the admin waits rather than the next engineer
+            if outcome.status in ("failed", "refused"):
+                status = 400
+    return render(
+        request,
+        "imports.html",
+        {"history": _history(c), "outcome": outcome, "max_mb": c.settings.max_upload_mb},
+        status,
+    )

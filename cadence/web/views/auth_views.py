@@ -1,0 +1,56 @@
+"""Dev login page, login and logout."""
+
+from __future__ import annotations
+
+from fastapi import APIRouter, Depends, Form, Request
+from fastapi.responses import RedirectResponse
+
+from cadence.web.app import render
+from cadence.web.auth import SESSION_USER
+from cadence.web.deps import AppContext, check_csrf, ctx
+
+router = APIRouter(include_in_schema=False)
+
+
+def _safe_next(nxt: str | None) -> str:
+    if nxt and nxt.startswith("/") and not nxt.startswith("//") and "\\" not in nxt:
+        return nxt
+    return "/"
+
+
+@router.get("/login")
+def login_page(request: Request, next: str | None = None, c: AppContext = Depends(ctx)):
+    if not getattr(c.auth, "login_page", False):
+        return RedirectResponse("/", status_code=303)
+    if c.auth.current_user(request):
+        return RedirectResponse(_safe_next(next), status_code=303)
+    users = sorted(
+        c.cfg.users.users.values(), key=lambda u: (u.roles[0] if u.roles else "", u.name)
+    )
+    return render(request, "login.html", {"users": users, "next": _safe_next(next)})
+
+
+@router.post("/login")
+def login(
+    request: Request,
+    user_id: str = Form(""),
+    csrf: str = Form(""),
+    next: str = Form("/"),
+    c: AppContext = Depends(ctx),
+):
+    check_csrf(request, csrf)
+    user = c.cfg.users.get(user_id)
+    if user is None or not getattr(c.auth, "login_page", False):
+        return RedirectResponse("/login", status_code=303)
+    token = request.session.get("csrf")
+    request.session.clear()  # new session on login
+    request.session[SESSION_USER] = user.id
+    request.session["csrf"] = token
+    return RedirectResponse(_safe_next(next), status_code=303)
+
+
+@router.post("/logout")
+def logout(request: Request, csrf: str = Form("")):
+    check_csrf(request, csrf)
+    request.session.clear()
+    return RedirectResponse("/login", status_code=303)

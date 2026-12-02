@@ -1,0 +1,114 @@
+# Decisions
+
+## Verification and portability updates
+
+* **2026-12-02 — Pin `tzdata==2026.6`.** The first clean Python 3.12 run on Windows could not load
+  `America/New_York` because Windows does not provide the IANA database that `zoneinfo` expects.
+  This package supplies it on Windows and remains a fallback on other platforms; the version was
+  released more than two weeks before this change.
+* **2026-12-02 — Include nested static assets in built wheels.** A wheel inspection showed the package
+  data patterns omitted the vendored font and its license files. Added explicit patterns for both
+  directories so installed distributions keep the same local assets as source checkouts.
+
+One line of reasoning each. Dates are 25 Nov 2026 unless noted. "Deviation" means the build differs from
+`docs/Cadence_MVP_Build_Handover.md`.
+
+## Deviations from the handover (read these first)
+
+* **Rules file extension: `when.blank`, and rule R13A.** The swimlane shows work after Permit Issued
+  (GDBs), which the handover's R13 treated as done. R13A needs "as-builts date is blank", which the
+  handover's `when` keys cannot say, so `blank: [field]` was added. Unknown keys are still rejected.
+  Remove R13A (and the key is then unused) if the team disagrees. See `docs/SWIMLANE_MAPPING.md`.
+* **`estimated_issued` is exempt from FUTURE_DATE.** It is a forecast, so a future value is normal;
+  flagging it would bury real problems. Every other date after today is still flagged.
+* **`diff()` takes optional keyword arguments** `occurred_on` and `emit_removed`. The section 9
+  signature has no date, but events need the new snapshot's date. Calling it as in section 9 still works
+  (the date then defaults to `date.min`, so the importer always passes it).
+* **Items first seen after the baseline count as "entered" on the day they appeared.** The handover only
+  mentions STATUS_CHANGED events; a row added on day 2 would otherwise be dated to the baseline, which is
+  before it existed. ADDED events set `first_seen_in_state` too.
+* **Lesson candidates from the baseline import.** The handover captures a rejection when it "first enters
+  that state". The first import has no history, so every already-rejected item is captured once as
+  `baseline`; otherwise the Lessons page would be empty until the next rejection.
+* **Permitting role also gets a "Waiting on others" tab** (authority-court items), and managers can open
+  any court via `/?court=...`. The handover only says permitting sees permitting-court items.
+* **Settings read `.env` through pydantic-settings.** The handover says nothing reads `os.environ`
+  directly; this still holds (only `settings.py` reads it).
+* **`cadence import-latest`** (imports every unseen file in `data/incoming/`, oldest first) was added so
+  the scheduled `importer` container has something to run.
+
+## Hardening decisions (second pass)
+
+* **Export-derived columns are unbounded `Text`; object IDs are `BigInteger`.** Postgres rejects values SQLite stores
+  silently. The initial migration was edited in place because no database exists yet; add a new revision once one does.
+* **`normalize()` strips NUL bytes** from every string.
+* **SQLite runs in WAL mode with a 30 s busy timeout**, so readers do not block the importer and writers wait.
+* **One import at a time**, across processes: `BEGIN IMMEDIATE` (SQLite) or `pg_advisory_xact_lock` (Postgres), with the
+  duplicate and out-of-order checks inside the lock. A failed import is recorded in a second transaction that tolerates
+  a concurrent record of the same file.
+* **A digest claims its recipient-day (status `sending`) before sending**, releases the claim on failure, and treats a
+  `sending` row older than 15 minutes as abandoned.
+* **Sessions slide** (cookie re-issued after a tenth of its lifetime) and last `CADENCE_SESSION_HOURS` idle.
+* **CSRF tokens are masked per response** so gzip cannot expose them (BREACH), and **responses over 500 bytes are
+  compressed.** Static files use content-hash addresses with `immutable` caching; fonts and icons cache for a day.
+* **An engineer who is also a manager keeps "My list" as their own queue**; manager views are reached through the Team
+  page and filters. Manager-only people keep the everyone view.
+* **The view is built at startup and after an upload**, so no person waits for the first request.
+* **`/api/queue` accepts `limit` and `offset`**; the default is unchanged (everything).
+* **Printing adds a "data as of" line**, because the freshness banner is hidden in print.
+* **Fallbacks for older Safari:** `:focus` ring, a plain colour before `color-mix`, `form.submit()` where
+  `requestSubmit` is missing, and `dialog:not([open])` hidden.
+
+## Workflow decisions (see docs/WORKFLOWS.md)
+
+* **Repeated `objectid` in one file keeps the most recently edited row** (ties: the later row) and adds the
+  exception `DUPLICATE_OBJECTID`. It is a new code in the fixed list; vocabulary, help text and tests updated.
+* **A bad settings edit after startup keeps the last working settings.** The first load still fails fast.
+* **Back and Previous/Next use the list you came from** (`from` query, else `Referer`), restricted to a fixed list
+  of same-site pages. Next follows that list's filters and order.
+* **Find searches every job the person may see in any court**, an exact ID wins and a single match opens the
+  job. Pasted IDs are cleaned (case, spaces, dashes, surrounding punctuation).
+* **`court=any` means all active work** (not finished, not excluded). Managers only; ignored for others.
+* **The old `/manager/engineer/<id>` page is now the normal list filtered by `engineer`** and the old address
+  redirects there. One list, one set of filters.
+* **CSV export** uses the list's own filters and access rules, has a UTF-8 BOM for Excel, prefixes cells that
+  start with `= + - @`, and never includes notes or redline text.
+* **An unknown job address redirects to Find** instead of a dead-end 404.
+* **`WorkItem` is unchanged this round**; `queue` accepts `engineer`, `court=any`; manager summary gained `vendors`.
+
+## Interface decisions (see docs/UI.md)
+
+* **Atkinson Hyperlegible Next, vendored**, instead of a CDN font: the brief forbids external assets, and the
+  face's distinct characters suit job IDs. OFL 1.1 licence is shipped beside it.
+* **One small script file** (`static/app.js`) was added, which the old "no script" CSP test forbade. The CSP is
+  unchanged (`script-src 'self'`); the test now bans inline code and off-site scripts instead of all scripts.
+* **`WorkItem` gained `stage` and `stage_flag`**, and the manager summary a `pipeline`, so the route is the same
+  number everywhere. `/api/queue` accepts `?stage=`. Additive only; no existing field changed.
+* **The stage mapping reads statuses, not rule IDs**, so editing `rules.yaml` cannot silently change the route.
+* **Sticky headers only on the long list.** Elsewhere a sticky header floated over rows (found by screenshot).
+* **Demo data timestamps** are now yesterday 06:00, today 06:00 and today 18:00 so the first view is never
+  flagged stale.
+* **Mobile list = stacked entries** (CSS only, `data-label` attributes), not a sideways-scrolling table.
+
+## Choices the handover left open
+
+* Click is pinned to 8.1.7: Typer 0.9 breaks with Click 8.2 and later.
+* Typer commands use `Optional[X]` and no `from __future__ import annotations`; Typer 0.9 cannot read
+  `X | None` or postponed annotations. (`UP007` is ignored in ruff for that reason.)
+* SQLite stores datetimes without a time zone, so a `UTCDateTime` type stores UTC and always returns
+  aware America/New_York values. Without it, comparing imports raised "naive vs aware" errors.
+* Job ID market part is `[A-Z][A-Z0-9]*`, not letters only: the handover says "letters, usually five" but
+  its own placeholder codes (`MKTA1`) contain a digit.
+* One `services.Reader` builds items and work items once per (latest import, config files, today) and
+  caches them, so the API, pages, digest, CLI and reconcile report always show the same numbers.
+* Duplicate-active items are addressed as `job_id#objectid`; links percent-encode the `#`.
+* CSRF tokens live in the signed session cookie and are checked on every POST. The dev login rotates
+  the session on sign-in.
+* Content-Security-Policy allows only same-origin assets, so templates contain no inline script or style
+  (a test enforces it).
+* Digest files are named `<recipient>.html` / `.eml` by appending, not `with_suffix`, which would have
+  eaten the ".com" of an email address and let two recipients overwrite each other.
+* The daily-report "buckets" in `cadence reconcile` are approximations; see `docs/RUNBOOK.md`.
+* Docker: the image runs from `/app` source (not a wheel) because `alembic.ini` and `migrations/` live
+  beside the package. `CADENCE_ENV=production` is the image default, so it will not start until SSO
+  exists; the compose file overrides nothing, so set `CADENCE_ENV=dev` in `.env` for a local trial.

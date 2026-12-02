@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icon, jid, pager %}
+{% block title %}Lessons{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Lessons from permit rejections</h1>
+  <p class="lead">Cadence keeps the reason each time a permit is rejected or its notes change while rejected. Tags stay in Cadence and are never sent to Light Plan.</p></div></div>
+<div class="chips" aria-label="Filter by reason">{% for t, n in tag_counts %}<a class="chip-link {% if f.tag == t or (t == 'Untagged' and f.tag == 'untagged') %}is-on{% endif %}" href="?tag={{ 'untagged' if t == 'Untagged' else t|urlq }}">{{ t }} <b>{{ n }}</b></a>{% endfor %}</div>
+<form class="filters" method="get" action="/lessons" role="search" data-autosubmit>
+  <label for="l-q">Search notes<input id="l-q" type="search" name="q" value="{{ f.q or '' }}"></label>
+  <label for="l-market">Market<select id="l-market" name="market"><option value="">All markets</option>{% for m in markets %}<option {% if f.market == m %}selected{% endif %}>{{ m }}</option>{% endfor %}</select></label>
+  <label for="l-vendor">Vendor<select id="l-vendor" name="vendor"><option value="">All vendors</option>{% for v in vendors %}<option {% if f.vendor == v %}selected{% endif %}>{{ v }}</option>{% endfor %}</select></label>
+  <label for="l-tag">Reason<select id="l-tag" name="tag"><option value="">All reasons</option><option value="untagged" {% if f.tag == 'untagged' %}selected{% endif %}>Untagged</option>{% for t in tags %}<option {% if f.tag == t %}selected{% endif %}>{{ t }}</option>{% endfor %}</select></label>
+  <label for="l-from">From<input id="l-from" type="date" name="start" value="{{ f.start or '' }}"></label>
+  <label for="l-to">To<input id="l-to" type="date" name="end" value="{{ f.end or '' }}"></label>
+  <div class="filter-actions"><button class="btn btn-primary" type="submit">Apply filters</button><a class="btn btn-ghost" href="/lessons">Clear filters</a></div>
+</form>
+{% if rows %}
+<div class="lesson-list">
+{% for r in rows %}
+<article class="lesson">
+  <div class="lesson-meta">
+    <span>{{ jid(r.job_id) }}</span>
+    <span>{{ r.captured_on|date }}</span>
+    <span>{{ r.market }}, {{ r.vendor or 'no vendor' }}</span>
+    {% if r.reason_tag %}<span><span class="tag">{{ r.reason_tag }}</span></span>{% endif %}
+  </div>
+  <div class="lesson-body">
+    <p class="notes">{{ r.notes_text or 'No engineering notes were recorded.' }}</p>
+    {% if r.redline_text %}<p class="notes muted">Redline: {{ r.redline_text }}</p>{% endif %}
+    {% if can_tag %}
+    <form method="post" action="/lessons/{{ r.id }}/tag" class="tag-form">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <input type="hidden" name="back" value="{{ request.url.path }}{% if request.url.query %}?{{ request.url.query }}{% endif %}">
+      <label class="sr-only" for="tag-{{ r.id }}">Reason for {{ r.job_id }}</label>
+      <select id="tag-{{ r.id }}" name="reason_tag"><option value="">No tag</option>{% for t in tags %}<option {% if r.reason_tag == t %}selected{% endif %}>{{ t }}</option>{% endfor %}</select>
+      <button class="btn btn-sm" type="submit">Save tag</button>
+    </form>
+    {% endif %}
+  </div>
+</article>
+{% endfor %}
+</div>
+<p class="muted small">{{ total }} candidate{{ 's' if total != 1 }}.</p>
+{{ pager(page, pages, f|dict_clean) }}
+{% else %}<div class="empty"><h2>Nothing captured</h2><p>Rejected permits appear here after an import.</p></div>{% endif %}
+{% endblock %}

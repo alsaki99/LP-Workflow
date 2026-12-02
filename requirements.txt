@@ -1,0 +1,16 @@
+# Production dependencies. Exact pins; all releases are well over two weeks old.
+fastapi==0.104.1
+starlette==0.27.0
+uvicorn==0.24.0
+pydantic==2.5.0
+pydantic-settings==2.1.0
+sqlalchemy==2.0.23
+alembic==1.12.1
+typer==0.9.0
+click==8.1.7
+pyyaml==6.0.1
+openpyxl==3.1.5
+python-multipart==0.0.6
+jinja2==3.1.2
+itsdangerous==2.2.0
+tzdata==2026.6

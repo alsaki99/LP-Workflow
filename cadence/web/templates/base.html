@@ -1,0 +1,90 @@
+{% from "_macros.html" import icon %}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>{% block title %}Cadence{% endblock %} - Cadence</title>
+  <link rel="preload" href="/static/fonts/atkinson-hyperlegible-next-latin-wght.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="{{ asset('tokens.css') }}">
+  <link rel="stylesheet" href="{{ asset('app.css') }}">
+  <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+  <script src="{{ asset('app.js') }}" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="topbar">
+  <div class="topbar-inner">
+    <a class="brand" href="/" aria-label="Cadence home">
+      <svg class="mark" viewBox="0 0 22 14" aria-hidden="true" focusable="false"><rect x="0" y="0" width="6" height="14" rx="1"></rect><rect x="8" y="0" width="6" height="14" rx="1"></rect><rect x="16" y="0" width="6" height="14" rx="1"></rect></svg>
+      Cadence
+    </a>
+    {% if user %}
+    <nav class="mainnav" aria-label="Main">
+      {% if user.has_role('engineer', 'permitting') %}<a href="/" {% if nav == '/' %}aria-current="page"{% endif %}>{{ icon('list-checks') }}My list</a>{% endif %}
+      {% if user.sees_everything %}
+        <a href="/manager" {% if nav == '/manager' %}aria-current="page"{% endif %}>{{ icon('users') }}Team</a>
+        <a href="/exceptions" {% if nav == '/exceptions' %}aria-current="page"{% endif %}>{{ icon('triangle-alert') }}Exceptions</a>
+      {% endif %}
+      {% if feature_lessons %}<a href="/lessons" {% if nav == '/lessons' %}aria-current="page"{% endif %}>{{ icon('notebook-text') }}Lessons</a>{% endif %}
+      {% if user.has_role('admin') %}<a href="/admin/imports" {% if nav == '/admin/imports' %}aria-current="page"{% endif %}>{{ icon('upload') }}Imports</a>{% endif %}
+    </nav>
+    {% if nav != '/find' %}
+    <form class="findbox" role="search" aria-label="Jobs" method="get" action="/find">
+      <label class="sr-only" for="find-q">Find a job</label>
+      {{ icon('search') }}<input id="find-q" type="search" name="q" placeholder="Find a job (press /)" autocomplete="off">
+    </form>
+    {% endif %}
+    <div class="who">
+      <span><span class="who-name">{{ user.name }}</span> <span class="who-role">{{ user.roles|join(', ') }}</span></span>
+      <form method="post" action="/logout" class="inline">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <button class="btn btn-ghost btn-sm" type="submit">{{ icon('log-out') }}Sign out</button>
+      </form>
+    </div>
+    {% endif %}
+  </div>
+</header>
+{% if user %}
+<div class="freshness {% if data_is_stale %}is-stale{% endif %}" role="status">
+  <div class="freshness-inner">
+    {% if not has_data %}
+      {{ icon('info') }}<span><strong>No data yet.</strong> An admin needs to import a Light Plan export.</span>
+    {% elif data_is_stale %}
+      {{ icon('clock') }}<span><strong>Data may be out of date.</strong> The latest export is from {{ data_as_of|datetime }}, more than {{ stale_hours }} hours ago. Check Light Plan before acting.</span>
+    {% else %}
+      {{ icon('shield-check') }}<span>Data as of {{ data_as_of|datetime }}. Read-only: Cadence never changes Light Plan.</span>
+    {% endif %}
+  </div>
+</div>
+{% endif %}
+{% if config_problem %}
+<div class="freshness is-stale" role="alert">
+  <div class="freshness-inner">{{ icon('triangle-alert') }}<span><strong>The settings files have a problem, so Cadence is using the last working settings.</strong>
+    {{ config_problem[0] }}{% if config_problem|length > 1 %} (and {{ config_problem|length - 1 }} more){% endif %}. Run <code>cadence config check</code> to see them all.</span></div>
+</div>
+{% endif %}
+<main id="main" class="page">
+{% if user and has_data %}<p class="print-only">Cadence list printed from the app. Data as of {{ data_as_of|datetime }}. Light Plan is the source of truth.</p>{% endif %}
+{% block content %}{% endblock %}
+</main>
+<footer class="foot">
+  Cadence {{ version }}. Light Plan stays the source of truth; Cadence only reads it.
+  {% if user %}<a href="/api/docs">API documentation</a>. <button class="btn btn-ghost btn-sm" type="button" data-open-dialog="shortcuts">{{ icon('keyboard') }}Keyboard shortcuts</button>{% endif %}
+</footer>
+{% if user %}
+<dialog id="shortcuts" aria-labelledby="shortcuts-title">
+  <h2 id="shortcuts-title">Keyboard shortcuts</h2>
+  <dl class="keys">
+    <dt><kbd>j</kbd> <kbd>k</kbd></dt><dd>Move down and up a list, or to the next and previous job</dd>
+    <dt><kbd>o</kbd></dt><dd>Open the selected job</dd>
+    <dt><kbd>/</kbd></dt><dd>Find a job by ID, town, vendor or permit number</dd>
+    <dt><kbd>?</kbd></dt><dd>Show this list</dd>
+    <dt><kbd>Esc</kbd></dt><dd>Close this list</dd>
+  </dl>
+  <button class="btn btn-primary" type="button" data-close-dialog>Close</button>
+</dialog>
+{% endif %}
+</body>
+</html>

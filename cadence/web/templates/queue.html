@@ -1,0 +1,131 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icon, jid, age, court, pager %}
+{% block title %}{{ 'My list' if not (user.sees_everything and (f.court or f.stage)) else 'Items' }}{% endblock %}
+{% block content %}
+{% set params = f.as_query() %}
+{% set manager_view = user.sees_everything and (f.court or f.stage) %}
+{% set stage_names = dict(stages) %}
+{% set own = user.has_role('engineer') %}
+{% set who = 'you' if (not user.sees_everything or (own and not f.engineer)) else (engineer_name or 'the engineers') %}
+<div class="page-head">
+  <div>
+    <h1>{% if f.engineer and engineer_name %}{{ engineer_name }}{% elif manager_view %}{% if f.stage %}{{ stage_names[f.stage] }}{% else %}{{ f.court|court }}{% endif %}{% elif user.sees_everything and not own %}All engineering work{% else %}My list{% endif %}</h1>
+    <p class="lead">
+      {% if summary.n == 0 %}
+        {% if f.tab == 'waiting' and not manager_view %}Nothing is waiting on anyone else right now.{% elif manager_view %}No items here.{% else %}Nothing needs {{ who }} right now.{% endif %}
+      {% elif manager_view %}
+        <strong>{{ summary.n }} item{{ 's' if summary.n != 1 }}</strong>{% if f.stage and f.court %} at {{ stage_names[f.stage] }} in {{ f.court|court|lower }}{% elif f.stage %} at this stop{% endif %}.
+        {% if summary.stale %}{{ summary.stale }} {{ 'is' if summary.stale == 1 else 'are' }} stale.{% endif %}
+        {% if summary.oldest_days is not none %}The oldest has waited {{ summary.oldest_days|age(summary.oldest_at_least) }}.{% endif %}
+      {% elif f.tab == 'waiting' %}
+        <strong>{{ summary.n }} item{{ 's' if summary.n != 1 }}</strong> {{ 'is' if summary.n == 1 else 'are' }} with someone else.
+        {% if summary.stale %}{{ summary.stale }} {{ 'has' if summary.stale == 1 else 'have' }} been there too long.{% endif %}
+        {% if summary.oldest_days is not none %}The oldest has waited {{ summary.oldest_days|age(summary.oldest_at_least) }}.{% endif %}
+      {% else %}
+        <strong>{{ summary.n }} item{{ 's' if summary.n != 1 }}</strong> {{ 'needs' if summary.n == 1 else 'need' }} {{ who }}.
+        {% if summary.stale %}{{ summary.stale }} {{ 'is' if summary.stale == 1 else 'are' }} stale.{% endif %}
+        {% if summary.oldest_days is not none %}The oldest has waited {{ summary.oldest_days|age(summary.oldest_at_least) }}.{% endif %}
+      {% endif %}
+    </p>
+  </div>
+  <div class="page-actions">
+    <button class="btn" type="button" id="density" aria-pressed="false">{{ icon('rows-3') }}<span data-label>Compact rows</span></button>
+    <a class="btn" href="/export/queue.csv?{{ urlencode(params) }}">{{ icon('download') }}Download CSV</a>
+    <a class="btn" href="/api/queue?{{ urlencode(params) }}">{{ icon('file-json') }}Open as JSON</a>
+  </div>
+</div>
+
+{% if no_markets %}
+<div class="alert alert-warn" role="alert">{{ icon('info') }}<div><strong>You are not assigned to a market yet.</strong> Your list stays empty until an admin adds you to a market in the settings.</div></div>
+{% endif %}
+
+{% if not manager_view %}
+<nav class="tabs" aria-label="Lists">
+  <a href="?{{ urlencode(params | dict_merge({'tab': 'actions', 'page': 1})) }}" {% if f.tab == 'actions' %}aria-current="page"{% endif %}>
+    {% if user.has_role('permitting') and not user.has_role('engineer') %}Permitting actions{% else %}My actions{% endif %} <span class="count">{{ r.tab_counts.actions }}</span></a>
+  <a href="?{{ urlencode(params | dict_merge({'tab': 'waiting', 'page': 1})) }}" {% if f.tab == 'waiting' %}aria-current="page"{% endif %}>
+    Waiting on others <span class="count">{{ r.tab_counts.waiting }}</span></a>
+</nav>
+{% endif %}
+
+<details class="filter-fold" open data-filtered="{{ 1 if filtered else 0 }}">
+<summary>{{ icon('funnel') }}Filters{% if filtered %} (applied){% endif %}</summary>
+<form class="filters" method="get" action="/" role="search" data-autosubmit>
+  <input type="hidden" name="tab" value="{{ f.tab }}">
+  {% if f.court %}<input type="hidden" name="court" value="{{ f.court }}">{% endif %}
+  {% if f.engineer %}<input type="hidden" name="engineer" value="{{ f.engineer }}">{% endif %}
+  <label for="q">Search this list
+    <input id="q" type="search" name="q" value="{{ f.q or '' }}" placeholder="Job, town, vendor or permit" autocomplete="off"></label>
+  <label for="f-market">Market
+    <select id="f-market" name="market"><option value="">All markets</option>
+      {% for m in r.markets %}<option {% if f.market == m %}selected{% endif %}>{{ m }}</option>{% endfor %}
+    </select></label>
+  <label for="f-vendor">Vendor
+    <select id="f-vendor" name="vendor"><option value="">All vendors</option>
+      {% for v in r.vendors %}<option {% if f.vendor == v %}selected{% endif %}>{{ v }}</option>{% endfor %}
+    </select></label>
+  <label for="f-action">What is needed
+    <select id="f-action" name="action"><option value="">Everything</option>
+      {% for a in r.actions %}<option {% if f.action == a %}selected{% endif %}>{{ a }}</option>{% endfor %}
+    </select></label>
+  <label for="f-stage">Stop on the route
+    <select id="f-stage" name="stage"><option value="">Any stop</option>
+      {% for sid, slabel in stages %}<option value="{{ sid }}" {% if f.stage == sid %}selected{% endif %}>{{ slabel }}</option>{% endfor %}
+    </select></label>
+  <label for="f-stale">Age
+    <select id="f-stale" name="stale">
+      <option value="all" {% if f.stale == 'all' %}selected{% endif %}>All items</option>
+      <option value="only" {% if f.stale == 'only' %}selected{% endif %}>Stale only</option>
+      <option value="hide" {% if f.stale == 'hide' %}selected{% endif %}>Hide stale</option>
+    </select></label>
+  <div class="filter-actions">
+    <button class="btn btn-primary" type="submit">Apply filters</button>
+    {% if filtered %}<a class="btn btn-ghost" href="/?tab={{ f.tab }}{% if f.court %}&amp;court={{ f.court }}{% endif %}">Clear filters</a>{% endif %}
+  </div>
+</form>
+</details>
+
+{% if r.counts_by_action %}
+<div class="chips" aria-label="Filter by what is needed">
+  {% for a, n in r.counts_by_action.items() %}
+  <a class="chip-link {% if f.action == a %}is-on{% endif %}" href="?{{ urlencode(params | dict_merge({'action': a, 'page': 1})) }}">{{ a }} <b>{{ n }}</b></a>
+  {% endfor %}
+</div>
+{% endif %}
+
+{% if rows %}
+<div class="table-wrap sticky-head" tabindex="0" role="region" aria-label="Work items">
+<table class="grid stack" data-rows role="table">
+  <caption class="sr-only">{{ total }} items, oldest first</caption>
+  <thead><tr role="row">
+    <th scope="col">Job ID</th><th scope="col">What is needed</th><th scope="col">Vendor</th>
+    {% if f.tab == 'waiting' or user.sees_everything %}<th scope="col">With</th>{% endif %}
+    {% if user.sees_everything %}<th scope="col">Engineer</th>{% endif %}
+    <th scope="col" class="num">Waiting</th>
+  </tr></thead>
+  <tbody>
+  {% for w in rows %}
+  <tr role="row" class="{% if w.is_stale %}row-stale{% endif %}">
+    <td data-label="Job ID">{{ jid(w.job_key, true) }}{% if w.municipality %}<div class="sub">{{ w.municipality }}</div>{% endif %}</td>
+    <td data-label="Needed"><strong>{{ w.action }}</strong><div class="sub">{{ w.status|sentence }}, {{ w.permit_status|permit }}</div></td>
+    <td class="nowrap" data-label="Vendor">{{ w.vendor or 'No vendor' }}</td>
+    {% if f.tab == 'waiting' or user.sees_everything %}<td data-label="With">{{ court(w.court) }}</td>{% endif %}
+    {% if user.sees_everything %}<td data-label="Engineer">{{ names.get(w.primary_assignee, w.primary_assignee) if w.primary_assignee else ('Unassigned' if w.court == 'engineer' else 'Not applicable') }}</td>{% endif %}
+    <td class="num" data-label="Waiting">{{ age(w) }}</td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+<p class="muted small">{{ total }} item{{ 's' if total != 1 }}{% if pages > 1 %}, 50 per page{% endif %}. Press <kbd>?</kbd> for keyboard shortcuts.</p>
+{{ pager(page, pages, params) }}
+{% else %}
+<div class="empty">
+  {% if not has_data %}<h2>Nothing imported yet</h2><p>{% if user.has_role('admin') %}Import a Light Plan export to fill this list.{% else %}Ask an admin to import a Light Plan export.{% endif %}</p>
+    {% if user.has_role('admin') %}<a class="btn btn-primary" href="/admin/imports">Go to Imports</a>{% endif %}
+  {% elif filtered %}<h2>No items match these filters</h2><p>Loosen a filter or clear them all to see the full list.</p>
+    <a class="btn" href="/?tab={{ f.tab }}">Clear filters</a>
+  {% else %}<h2>All clear</h2><p>Nothing is in this list right now. It fills when the next export is imported.</p>{% endif %}
+</div>
+{% endif %}
+{% endblock %}

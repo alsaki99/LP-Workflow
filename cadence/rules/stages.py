@@ -1,0 +1,88 @@
+"""Where an item sits on the engineering route (the swimlane, as six stops).
+
+This is a pure view of the data, not a business rule: it reads the two Light Plan statuses and says
+which stop the job is at. Whose move it is stays in rules.yaml. Stops follow docs/SWIMLANE_MAPPING.md.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+from cadence.core.models import Record
+
+
+@dataclass(frozen=True)
+class Stage:
+    id: str
+    label: str
+    owner: str  # the swimlane that normally works this stop
+
+
+STAGES: tuple[Stage, ...] = (
+    Stage("design", "Vendor design", "Vendor"),
+    Stage("review", "Engineering review", "Engineering"),
+    Stage("ready", "Ready to permit", "Permitting"),
+    Stage("authority", "Authority review", "Permit authority"),
+    Stage("issued", "Permit issued", "Permitting"),
+    Stage("gdbs", "GDBs and as-builts", "Vendor"),
+)
+STAGE_IDS = tuple(s.id for s in STAGES)
+COMPLETE = "complete"
+FLAG_TEXT = {
+    "redline": "Redline with the vendor",
+    "rejected": "Rejected by the authority",
+    "awaiting_issue": "Approved, awaiting issue",
+}
+
+
+@dataclass(frozen=True)
+class StageInfo:
+    stage: str | None  # one of STAGE_IDS, COMPLETE, or None when the job is not on the route
+    flag: str | None = None
+
+
+def stage_for(it: Record) -> StageInfo:
+    status, permit = it.status, it.permit_status
+    if status == "Cancelled" or permit == "Canceled":
+        return StageInfo(None)
+    if status == "Engineering On Hold" or permit == "On Hold":
+        return StageInfo(None)
+    if permit == "Closed":
+        return StageInfo(COMPLETE)
+    if permit == "Permit Issued":
+        return StageInfo(COMPLETE) if it.as_builts_received else StageInfo("gdbs")
+    if permit == "Permit Approved":
+        return StageInfo("issued", "awaiting_issue")
+    if permit == "Permit Rejected":
+        return StageInfo("authority", "rejected")
+    if permit == "Permit Submitted":
+        return StageInfo("authority")
+    if status == "Engineering Approved" and permit == "Not Started":
+        return StageInfo("ready")
+    if status == "Engineering Redline":
+        return StageInfo("review", "redline")
+    if status == "Engineering Received":
+        return StageInfo("review")
+    if status == "Engineering in Progress":
+        return StageInfo("design")
+    return StageInfo(None)
+
+
+def route_for(info: StageInfo) -> list[dict] | None:
+    """The six stops with done / current / upcoming state, or None if the job is off the route."""
+    if info.stage is None:
+        return None
+    current = len(STAGES) if info.stage == COMPLETE else STAGE_IDS.index(info.stage)
+    out = []
+    for i, s in enumerate(STAGES):
+        state = "done" if i < current else "current" if i == current else "upcoming"
+        out.append(
+            {
+                "id": s.id,
+                "label": s.label,
+                "owner": s.owner,
+                "state": state,
+                "flag": FLAG_TEXT.get(info.flag or "") if state == "current" else None,
+            }
+        )
+    return out

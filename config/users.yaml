@@ -1,0 +1,20 @@
+# People who can sign in. PLACEHOLDERS ONLY. Roles: engineer, manager, permitting, admin.
+users:
+  - id: engineer.one@example.com
+    name: Engineer One
+    roles: [engineer]
+  - id: engineer.two@example.com
+    name: Engineer Two
+    roles: [engineer]
+  - id: engineer.three@example.com
+    name: Engineer Three
+    roles: [engineer]
+  - id: manager.one@example.com
+    name: Manager One
+    roles: [manager]
+  - id: permit.one@example.com
+    name: Permitting One
+    roles: [permitting]
+  - id: admin.one@example.com
+    name: Admin One
+    roles: [admin, manager]

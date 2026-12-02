@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}Sign in{% endblock %}
+{% block content %}
+<div class="login">
+  <h1>Sign in to Cadence</h1>
+  <p class="lead">This is the development sign-in: choose a test user. Company single sign-on replaces this page before go-live.</p>
+  <form method="post" action="/login" class="user-list">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="next" value="{{ next }}">
+    {% for u in users %}
+    <button class="user-pick" type="submit" name="user_id" value="{{ u.id }}">
+      <span class="avatar" aria-hidden="true">{{ u.name[:1] }}</span>
+      <span><span class="user-name">{{ u.name }}</span><span class="user-meta">{{ u.roles|join(', ') }}, {{ u.id }}</span></span>
+    </button>
+    {% endfor %}
+  </form>
+</div>
+{% endblock %}

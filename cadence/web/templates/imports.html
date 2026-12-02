@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icon %}
+{% block title %}Imports{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Imports</h1><p class="lead">Load a Light Plan engineering export. Cadence reads the file only; nothing is written back to Light Plan.</p></div></div>
+{% if outcome %}
+{% set kind = {'ok': 'ok', 'skipped': 'info', 'refused': 'warn', 'failed': 'error'}[outcome.status] %}
+<div class="alert alert-{{ kind }}" role="alert">
+  {{ icon('circle-check' if outcome.status == 'ok' else 'info' if outcome.status == 'skipped' else 'triangle-alert') }}
+  <div><strong>{{ {'ok': 'Imported', 'skipped': 'Already imported', 'refused': 'Not imported', 'failed': 'Import failed'}[outcome.status] }}.</strong> {{ outcome.message }}{% if outcome.status == 'ok' %} <a href="/manager">See what changed on the Team page</a>.{% elif outcome.status == 'skipped' %} Nothing new to load.{% elif outcome.status in ('failed', 'refused') %} Fix the file and import it again; nothing was changed.{% endif %}</div>
+</div>
+{% endif %}
+<form method="post" action="/admin/imports" enctype="multipart/form-data" class="upload">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <label class="file-label" for="export-file">Export file (.json, .csv or .xlsx, up to {{ max_mb }} MB)
+    <input id="export-file" type="file" name="file" accept=".json,.csv,.xlsx" required></label>
+  <button class="btn btn-primary" type="submit">{{ icon('upload') }}Import file</button>
+</form>
+<p class="muted small">Import files oldest first. The date comes from the file name (engineering_editor-MM-DD-YYYY_HH_MM_SS); without one, Cadence uses the file's modified time.</p>
+
+<section class="section" aria-labelledby="hist-h">
+  <h2 id="hist-h">History</h2>
+  {% if history %}
+  <div class="table-wrap" tabindex="0" role="region" aria-label="Import history"><table class="grid dense">
+    <thead><tr><th scope="col">File</th><th scope="col">Export taken</th><th scope="col">Imported</th><th scope="col" class="num">Records</th><th scope="col" class="num">Issues</th><th scope="col" class="num">Changes</th><th scope="col">Result</th></tr></thead>
+    <tbody>{% for h in history %}<tr>
+      <td class="small">{{ h.source_name }}</td><td class="nowrap">{{ h.taken_at|datetime }}</td><td class="nowrap">{{ h.imported_at|datetime }}{% if h.imported_by %}<div class="sub">{{ h.imported_by }}</div>{% endif %}</td>
+      <td class="num">{{ h.record_count }}</td><td class="num">{{ h.issue_count }}</td><td class="num">{{ 'First import' if h.is_baseline else h.event_count }}</td>
+      <td>{% if h.status == 'ok' %}<span class="status-ok">{{ icon('circle-check') }}OK</span>{% else %}<span class="status-failed">{{ icon('triangle-alert') }}Failed</span><div class="sub">{{ (h.error or '')[:120] }}</div>{% endif %}</td>
+    </tr>{% endfor %}</tbody>
+  </table></div>
+  {% else %}<p class="muted">Nothing has been imported yet.</p>{% endif %}
+</section>
+{% endblock %}

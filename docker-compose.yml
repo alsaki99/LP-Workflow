@@ -1,0 +1,61 @@
+# Three services share one data volume. Jobs are separate commands that exit when done;
+# schedule them with cron or the host's scheduled-job feature (docs/RUNBOOK.md).
+#
+#   docker compose run --rm migrate          # create or upgrade the database (explicit)
+#   docker compose up web                    # the app
+#   docker compose run --rm importer         # import files from the data volume's incoming/
+#   docker compose run --rm digest           # send (or write) today's digests
+#
+# Settings come from .env (see .env.example). Config files are mounted read-only.
+x-cadence: &cadence
+  build:
+    context: .
+    target: runtime
+  env_file:
+    - path: .env
+      required: false
+  environment:
+    CADENCE_DATABASE_URL: sqlite:////app/data/cadence.db
+    CADENCE_DATA_DIR: /app/data
+    CADENCE_OUTBOX_DIR: /app/data/outbox
+    CADENCE_CONFIG_DIR: /app/config
+  volumes:
+    - cadence-data:/app/data
+    - ./config:/app/config:ro
+
+services:
+  web:
+    <<: *cadence
+    entrypoint: ["python", "-m", "uvicorn"]
+    command: ["cadence.web.app:create_app", "--factory", "--host", "0.0.0.0", "--port", "8000"]
+    ports:
+      - "127.0.0.1:8000:8000"   # localhost only: the dev login has no passwords
+    restart: unless-stopped
+    read_only: true
+    tmpfs: ["/tmp"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  migrate:
+    <<: *cadence
+    command: ["db", "upgrade"]
+    profiles: ["jobs"]
+    restart: "no"
+
+  importer:
+    <<: *cadence
+    command: ["import-latest"]
+    profiles: ["jobs"]
+    restart: "no"
+
+  digest:
+    <<: *cadence
+    command: ["digest", "run"]
+    profiles: ["jobs"]
+    restart: "no"
+
+volumes:
+  cadence-data:

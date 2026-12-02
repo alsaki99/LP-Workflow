@@ -1,0 +1,129 @@
+"""GET /lessons and POST /lessons/{id}/tag (handover Chunk 27)."""
+
+from __future__ import annotations
+
+from datetime import date
+
+from fastapi import APIRouter, Depends, Form, HTTPException, Request
+from fastapi.responses import RedirectResponse
+from sqlalchemy import or_, select
+
+from cadence.core.models import User
+from cadence.rules.workitems import visible_markets
+from cadence.store.tables import LessonCandidate
+from cadence.web.app import render
+from cadence.web.deps import AppContext, check_csrf, ctx, current_user, require_role
+from cadence.web.queries import page_number, paginate
+
+router = APIRouter(include_in_schema=False)
+
+
+def _enabled(c: AppContext) -> None:
+    if not c.settings.feature_lessons:
+        raise HTTPException(404)
+
+
+def _date(v: str | None) -> date | None:
+    try:
+        return date.fromisoformat(v) if v else None
+    except ValueError:
+        return None
+
+
+@router.get("/lessons")
+def lessons_page(
+    request: Request,
+    market: str | None = None,
+    vendor: str | None = None,
+    tag: str | None = None,
+    start: str | None = None,
+    end: str | None = None,
+    q: str | None = None,
+    page: str | None = None,
+    user: User = Depends(current_user),
+    c: AppContext = Depends(ctx),
+):
+    _enabled(c)
+    stmt = select(LessonCandidate).order_by(
+        LessonCandidate.captured_on.desc(), LessonCandidate.id.desc()
+    )
+    allowed = visible_markets(user, c.cfg.markets)
+    if allowed is not None:
+        stmt = stmt.where(LessonCandidate.market.in_(allowed))
+    if market:
+        stmt = stmt.where(LessonCandidate.market == market)
+    if vendor:
+        stmt = stmt.where(LessonCandidate.vendor == vendor)
+    if tag == "untagged":
+        stmt = stmt.where(LessonCandidate.reason_tag.is_(None))
+    elif tag:
+        stmt = stmt.where(LessonCandidate.reason_tag == tag)
+    if d := _date(start):
+        stmt = stmt.where(LessonCandidate.captured_on >= d)
+    if d := _date(end):
+        stmt = stmt.where(LessonCandidate.captured_on <= d)
+    if q and q.strip():
+        escaped = q.strip().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+        like = f"%{escaped}%"
+        stmt = stmt.where(
+            or_(
+                LessonCandidate.notes_text.ilike(like, escape="\\"),
+                LessonCandidate.redline_text.ilike(like, escape="\\"),
+                LessonCandidate.job_id.ilike(like, escape="\\"),
+            )
+        )
+    with c.sessions() as s:
+        rows = list(s.scalars(stmt))
+        all_rows = list(s.scalars(select(LessonCandidate)))
+    shown, page, pages = paginate(rows, page_number(page))
+    tag_counts: dict[str, int] = {}
+    for r in all_rows:
+        tag_counts[r.reason_tag or "Untagged"] = tag_counts.get(r.reason_tag or "Untagged", 0) + 1
+    return render(
+        request,
+        "lessons.html",
+        {
+            "rows": shown,
+            "total": len(rows),
+            "page": page,
+            "pages": pages,
+            "tags": c.cfg.lesson_tags,
+            "tag_counts": sorted(tag_counts.items(), key=lambda kv: -kv[1]),
+            "markets": sorted({r.market for r in all_rows if r.market}),
+            "vendors": sorted({r.vendor for r in all_rows if r.vendor}),
+            "f": {
+                "market": market,
+                "vendor": vendor,
+                "tag": tag,
+                "start": start,
+                "end": end,
+                "q": q,
+            },
+            "can_tag": user.has_role("manager", "admin"),
+        },
+    )
+
+
+@router.post("/lessons/{lesson_id}/tag")
+def tag_lesson(
+    request: Request,
+    lesson_id: int,
+    reason_tag: str = Form(""),
+    csrf: str = Form(""),
+    back: str = Form("/lessons"),
+    user: User = Depends(require_role("manager", "admin")),
+    c: AppContext = Depends(ctx),
+):
+    _enabled(c)
+    check_csrf(request, csrf)
+    if reason_tag and reason_tag not in c.cfg.lesson_tags:
+        raise HTTPException(400, "Unknown tag")
+    with c.sessions.begin() as s:
+        row = s.get(LessonCandidate, lesson_id)
+        if row is None:
+            raise HTTPException(404)
+        row.reason_tag = reason_tag or None
+        row.tagged_by = user.id if reason_tag else None
+        row.tagged_at = c.clock.now() if reason_tag else None
+    dest = back if back.startswith("/lessons") else "/lessons"
+    return RedirectResponse(dest, status_code=303)

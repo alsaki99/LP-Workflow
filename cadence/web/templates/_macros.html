@@ -1,0 +1,50 @@
+{% macro icon(name) -%}
+<svg class="icon" aria-hidden="true" focusable="false"><use href="/static/icons.svg#i-{{ name }}"></use></svg>
+{%- endmacro %}
+
+{# A job ID with its structure visible: the market leads, the rest recedes. #}
+{% macro jid(key, link=false) -%}
+{% set p = key|jid -%}
+{% if link %}<a class="jid" href="/items/{{ key|urlq }}">{% else %}<span class="jid">{% endif -%}
+<span class="jid-m">{{ p.market }}</span><span class="jid-r">{% for part in p.parts %}.<wbr>{{ part }}{% endfor %}</span>
+{%- if p.dup %} <span class="jid-dup">duplicate row {{ p.dup }}</span>{% endif -%}
+{% if link %}</a>{% else %}</span>{% endif %}
+{%- endmacro %}
+
+{% macro age(w) -%}
+<span class="age{% if w.is_stale %} is-stale{% endif %}">
+  {% if w.age_days is not none %}<svg class="meter" viewBox="0 0 100 6" aria-hidden="true" focusable="false"><rect class="track" width="100" height="6"></rect><rect class="fill" width="{{ w.age_days|meter(w.stale_days) }}" height="6"></rect></svg>{% endif %}
+  <span class="age-n">{{ w.age_days|age(w.age_is_at_least) }}</span>
+  {% if w.is_stale %}<span class="stale-tag">{{ icon('flag') }}Stale</span>{% endif %}
+</span>
+{%- endmacro %}
+
+{% macro court(c) -%}
+{% set icons = {'engineer': 'pencil-ruler', 'vendor': 'hammer', 'permitting': 'stamp', 'authority': 'hourglass', 'on_hold': 'circle-pause', 'done': 'circle-check', 'excluded': 'ban', 'needs_look': 'circle-help'} -%}
+<span class="court court-{{ c }}">{{ icon(icons.get(c, 'circle-help')) }}{{ c|court }}</span>
+{%- endmacro %}
+
+{% macro pager(page, pages, params) -%}
+{% if pages > 1 %}
+<nav class="pager" aria-label="Pages">
+  {% if page > 1 %}<a class="btn btn-sm" href="?{{ urlencode(params | dict_merge({'page': page - 1})) }}" rel="prev">{{ icon('chevron-left') }}Previous</a>{% else %}<span class="btn btn-sm is-disabled" aria-disabled="true">{{ icon('chevron-left') }}Previous</span>{% endif %}
+  <span class="pager-info">Page {{ page }} of {{ pages }}</span>
+  {% if page < pages %}<a class="btn btn-sm" href="?{{ urlencode(params | dict_merge({'page': page + 1})) }}" rel="next">Next{{ icon('chevron-right') }}</a>{% else %}<span class="btn btn-sm is-disabled" aria-disabled="true">Next{{ icon('chevron-right') }}</span>{% endif %}
+</nav>
+{% endif %}
+{%- endmacro %}
+
+{# The engineering route: six stops, with the job's position marked. #}
+{% macro route(stops) -%}
+<ol class="route" aria-label="Where this job is on the engineering route">
+  {% for s in stops %}
+  <li class="is-{{ s.state }}"{% if s.state == 'current' %} aria-current="step"{% endif %}>
+    <span class="stop-node">{% if s.state == 'done' %}{{ icon('check') }}{% endif %}</span>
+    <span class="stop-name">{{ s.label }}<span class="sr-only">{{ ", done" if s.state == "done" else ", not reached yet" if s.state == "upcoming" else ", current stop" }}</span></span>
+    <span class="stop-owner">{{ s.owner }}</span>
+    {% if s.state == 'current' %}<span class="stop-here">Here now</span>{% endif %}
+    {% if s.flag %}<span class="stop-flag">{{ s.flag }}</span>{% endif %}
+  </li>
+  {% endfor %}
+</ol>
+{%- endmacro %}

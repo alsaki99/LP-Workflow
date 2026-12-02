@@ -1,0 +1,34 @@
+Cadence, {{ digest_date|date }}
+Good morning, {{ user.name }}.
+{% if data_is_stale %}
+
+WARNING: data may be out of date. The latest export is from {{ data_as_of|datetime }}.
+{% endif %}
+
+{% if total %}
+{{ total }} item{{ 's' if total != 1 }} waiting on you{% if stale_count %} ({{ stale_count }} stale){% endif %}. {{ waiting_count }} waiting on others.
+{% for action, n in counts %}
+  {{ action }}: {{ n }}
+{% endfor %}
+{% else %}
+Nothing is waiting on you today. {{ waiting_count }} waiting on others.
+{% endif %}
+{% if new_items %}
+
+New since last import:
+{% for w in new_items %}
+  {{ w.job_key }}  {{ w.action }}
+{% endfor %}
+{% endif %}
+{% if actions %}
+
+Oldest first:
+{% for w in actions %}
+  {{ w.job_key }}  {{ w.action }}  {{ w.age_days|age(w.age_is_at_least) }}{% if w.is_stale %}  STALE{% endif %}
+
+{% endfor %}
+{% if more %}  ...and {{ more }} more: {{ base_url }}/
+{% endif %}
+{% endif %}
+
+Data as of {{ data_as_of|datetime }}. Open Cadence: {{ base_url }}/

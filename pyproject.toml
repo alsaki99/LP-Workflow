@@ -1,0 +1,37 @@
+[build-system]
+requires = ["setuptools>=68.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "cadence"
+version = "0.2.0"
+description = "Cadence: OSP engineering work-queue tool (read-only toward Light Plan)"
+readme = "README.md"
+requires-python = ">=3.12"
+
+[project.scripts]
+cadence = "cadence.cli:app"
+
+[tool.setuptools.packages.find]
+include = ["cadence*"]
+
+[tool.setuptools.package-data]
+cadence = [
+    "web/templates/*.html",
+    "web/templates/email/*",
+    "web/static/*",
+    "web/static/fonts/*",
+    "web/static/licenses/*",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+filterwarnings = ["ignore::DeprecationWarning"]
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+select = ["E", "F", "W", "I", "B", "UP"]
+ignore = ["B008", "E501", "UP007"]  # the formatter owns line length; long strings are allowed
+extend-exclude = ["migrations/versions"]

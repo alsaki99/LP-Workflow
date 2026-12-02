@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icon, jid, age %}
+{% block title %}{{ eng.name }}{% endblock %}
+{% block content %}
+<p class="crumb"><a href="/manager">{{ icon('chevron-left') }}Back to the team</a></p>
+<div class="page-head"><div><h1>{{ eng.name }}</h1>
+  <p class="lead">{% if items %}<strong>{{ items|length }} action{{ 's' if items|length != 1 }}</strong>, oldest first.{% else %}Nothing needs this engineer right now.{% endif %}</p></div></div>
+{% if items %}
+<div class="table-wrap" tabindex="0" role="region" aria-label="Work items"><table class="grid" data-rows>
+  <thead><tr><th scope="col">Job ID</th><th scope="col">What is needed</th><th scope="col">Vendor</th><th scope="col" class="num">Waiting</th></tr></thead>
+  <tbody>{% for w in items %}<tr class="{% if w.is_stale %}row-stale{% endif %}">
+    <td>{{ jid(w.job_key, true) }}</td><td><strong>{{ w.action }}</strong></td><td class="nowrap">{{ w.vendor or 'No vendor' }}</td><td class="num">{{ age(w) }}</td>
+  </tr>{% endfor %}</tbody>
+</table></div>
+{% else %}<div class="empty"><h2>All clear</h2><p>This engineer has nothing waiting.</p></div>{% endif %}
+{% endblock %}

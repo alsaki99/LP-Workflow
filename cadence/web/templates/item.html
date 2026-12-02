@@ -1,0 +1,118 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icon, jid, age, court %}
+{% block title %}{{ work_item.job_key }}{% endblock %}
+{% block content %}
+{% set w = work_item %}
+<div class="crumb-row">
+  <p class="crumb"><a href="{{ back.url }}">{{ icon('chevron-left') }}Back to {{ back.label }}</a></p>
+  {% if steps %}
+  <nav class="stepper" aria-label="Move through this list">
+    {% if steps.prev %}<a class="btn btn-sm" rel="prev" href="/items/{{ steps.prev|urlq }}?from={{ back.url|urlq }}">{{ icon('chevron-left') }}Previous</a>{% else %}<span class="btn btn-sm is-disabled" aria-disabled="true">{{ icon('chevron-left') }}Previous</span>{% endif %}
+    <span class="pager-info">Job {{ steps.pos }} of {{ steps.n }}</span>
+    {% if steps.next %}<a class="btn btn-sm" rel="next" href="/items/{{ steps.next|urlq }}?from={{ back.url|urlq }}">Next{{ icon('chevron-right') }}</a>{% else %}<span class="btn btn-sm is-disabled" aria-disabled="true">Next{{ icon('chevron-right') }}</span>{% endif %}
+  </nav>
+  {% endif %}
+</div>
+
+<section aria-label="Job details"><dl class="titleblock">
+  <div class="tb-cell tb-id">
+    <dt class="tb-label">Job ID</dt>
+    <dd class="tb-idrow">
+      <h1 class="tb-value">{{ jid(w.job_key) }}</h1>
+      <button class="btn btn-sm" type="button" data-copy="{{ w.job_id }}">{{ icon('copy') }}<span data-label>Copy ID</span></button>
+    </dd>
+  </div>
+  <div class="tb-cell"><dt class="tb-label">Market</dt><dd class="tb-value">{{ w.market }}</dd></div>
+  <div class="tb-cell"><dt class="tb-label">Vendor</dt><dd class="tb-value">{{ item.vendor or 'No vendor' }}</dd></div>
+  <div class="tb-cell"><dt class="tb-label">Municipality</dt><dd class="tb-value">{{ item.municipality or 'Not recorded' }}</dd></div>
+  <div class="tb-cell"><dt class="tb-label">With</dt><dd class="tb-value">{{ court(w.court) }}</dd></div>
+  <div class="tb-cell"><dt class="tb-label">Rule</dt><dd class="tb-value">{{ w.rule_id or 'None matched' }}</dd></div>
+  <div class="tb-cell"><dt class="tb-label">Waiting</dt><dd class="tb-value">{{ age(w) }}</dd></div>
+  <div class="tb-cell"><dt class="tb-label">Stale after</dt><dd class="tb-value">{{ (w.stale_days ~ ' days') if w.stale_days else 'Not applicable' }}</dd></div>
+  <div class="tb-cell"><dt class="tb-label">{{ 'Assigned to' if w.court == 'engineer' else 'Engineers watching' }}</dt>
+    <dd class="tb-value">{% set people = assignees if w.court == 'engineer' else watchers %}{% for uid, name in people %}{{ name }}{% if loop.first and w.court == 'engineer' and people|length > 1 %} (primary){% endif %}{% if not loop.last %}, {% endif %}{% else %}{{ 'Unassigned' if w.court == 'engineer' else 'None' }}{% endfor %}</dd></div>
+</dl></section>
+
+<section class="why" aria-label="Why this job is here">
+  <div class="why-action">{{ w.action }}</div>
+  <p>{{ why }}</p>
+  <p class="muted small">Measured: {{ age_basis_text|lower }}{% if w.age_from %}, from {{ w.age_from|date }}{% endif %}.</p>
+</section>
+
+{% if issues %}
+<section class="notice" aria-label="Data problems">
+  <h2>{{ icon('triangle-alert') }}Problems with this row's data</h2>
+  <ul>{% for i in issues %}<li><span class="code">{{ i.code }}</span> {{ i.message }}</li>{% endfor %}</ul>
+</section>
+{% endif %}
+
+<section class="section" aria-labelledby="route-h">
+  <h2 id="route-h">Where it is on the route</h2>
+  {% if route %}
+    <p class="muted">{% if w.stage == 'complete' %}This job has completed every stop.{% else %}The six stops of the engineering process. Whoever owns the current stop has the next move.{% endif %}</p>
+    {% import "_macros.html" as m %}{{ m.route(route) }}
+  {% else %}
+    <p class="muted">This job is not on the route right now (cancelled, on hold, or waiting for a status Cadence does not know).</p>
+  {% endif %}
+</section>
+
+<div class="section two-col">
+  <section aria-labelledby="lp-h">
+    <h2 id="lp-h">Status in Light Plan</h2>
+    <dl class="kv">
+      <dt>Engineering</dt><dd>{{ item.status }}</dd>
+      <dt>Permit</dt><dd>{{ item.permit_status }}</dd>
+      <dt>Permit number</dt><dd>{{ item.permit_number or 'None yet' }}</dd>
+      <dt>Build type</dt><dd>{{ item.build_type or 'Not recorded' }}</dd>
+      <dt>Route type</dt><dd>{{ item.ug_route_type or 'Not recorded' }}</dd>
+      <dt>Distance</dt><dd>{{ '{:,.0f} ft'.format(item.total_distance_ft) if item.total_distance_ft is not none else 'Not recorded' }}</dd>
+      <dt>Object ID</dt><dd>{{ item.objectid }}</dd>
+    </dl>
+  </section>
+  <section aria-labelledby="dates-h">
+    <h2 id="dates-h">Key dates</h2>
+    <dl class="kv">
+      {% for f, label in key_dates %}<dt>{{ label }}</dt><dd>{{ item[f]|date }}</dd>{% endfor %}
+      <dt>In this state since</dt><dd>{{ item.first_seen_in_state|date }}{% if item.first_seen_is_baseline %} or earlier{% endif %}</dd>
+    </dl>
+  </section>
+</div>
+
+<details class="fold"{% if item.permit_status == 'Permit Rejected' or item.status == 'Engineering Redline' %} open{% endif %}>
+  <summary>Engineering notes and redline summary</summary>
+  <h3>Engineering notes</h3>
+  <p class="notes">{{ item.engineering_notes or 'None recorded.' }}</p>
+  <h3>Redline summary</h3>
+  <p class="notes">{{ item.redline_summary or 'None recorded.' }}</p>
+</details>
+
+<section class="section" aria-labelledby="hist-h">
+  <h2 id="hist-h">Revisions</h2>
+  {% if events %}
+  <p class="muted">Every change Cadence has seen in this job, newest first.</p>
+  <div class="table-wrap" tabindex="0" role="region" aria-label="Revisions"><table class="grid dense">
+    <thead><tr><th scope="col">Rev</th><th scope="col">Date</th><th scope="col">Change</th></tr></thead>
+    <tbody>
+    {% for e in events %}
+    <tr><td class="rev-n">{{ events|length - loop.index0 }}</td><td class="nowrap">{{ e.occurred_on|date }}</td><td>
+      {% if e.kind == 'ADDED' %}First seen as <strong>{{ e.new_value }}</strong>
+      {% elif e.kind == 'REMOVED' %}No longer in the export (was {{ e.old_value }})
+      {% elif e.kind == 'STATUS_CHANGED' %}{{ 'Engineering status' if e.field == 'status' else 'Permit status' }} changed from {{ e.old_value }} to <strong>{{ e.new_value }}</strong>
+      {% else %}{{ e.field|replace('_', ' ')|capitalize }} changed from {{ e.old_value or 'blank' }} to {{ e.new_value or 'blank' }}{% endif %}
+    </td></tr>
+    {% endfor %}
+    </tbody></table></div>
+  {% else %}
+  <p class="muted">No changes recorded since this job was first imported{% if item.first_seen_is_baseline %}. History starts with the first import{% endif %}.</p>
+  {% endif %}
+</section>
+
+{% if superseded %}
+<section class="section" aria-labelledby="sup-h">
+  <h2 id="sup-h">Other rows with this job ID</h2>
+  <p class="muted">Cancelled or replaced rows that share this ID. Cadence uses the live row above.</p>
+  <div class="table-wrap" tabindex="0" role="region" aria-label="Other rows with this job ID"><table class="grid dense"><thead><tr><th scope="col">Object ID</th><th scope="col">Engineering</th><th scope="col">Permit</th><th scope="col">Last edited</th></tr></thead>
+  <tbody>{% for s in superseded %}<tr><td>{{ s.objectid }}</td><td>{{ s.status }}</td><td>{{ s.permit_status }}</td><td>{{ s.last_edited_date|date }}</td></tr>{% endfor %}</tbody></table></div>
+</section>
+{% endif %}
+{% endblock %}

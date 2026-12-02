@@ -1,0 +1,110 @@
+# Who owns the next step. PROVISIONAL: drafted from the handover (section 7.2) and the
+# Engineering Process swimlanes. Not yet confirmed by the team. First match wins.
+#
+# Swimlane mapping (see docs/SWIMLANE_MAPPING.md):
+#   Vendor lane "MS1 due diligence" ... "Vendor submits plans"  -> Engineering in Progress (R08)
+#   Engineering lane "QC. Engineering received populated"        -> Engineering Received (R04)
+#   Engineering lane "Plans rejected? Internal redline populated" -> Engineering Redline (R07)
+#   Engineering lane "Plans approved? -> Goes to permitting"     -> Approved + Not Started (R09)
+#   Permitting lane "Rejected?" loops back to engineering        -> Approved + Permit Rejected (R05)
+#   Engineering lane "Request GDBs" -> GIS/vendor "Provides GDBs" -> Issued, as-builts blank (R13A)
+version: 1
+default_stale_days: 30
+age_unit: calendar_days        # or business_days (open decision 6)
+holidays: []                   # ISO dates; only used with business_days
+emit_removed_events: true      # set false if the export turns out to be recent edits only
+
+rules:
+  - id: R01
+    when: {status: ["Cancelled"]}
+    court: excluded
+    action: Cancelled
+    age_basis: none
+  - id: R02
+    when: {permit_status: ["Canceled"]}
+    court: excluded
+    action: Cancelled
+    age_basis: none
+  - id: R03
+    when: {status: ["Engineering On Hold"]}
+    court: on_hold
+    action: On hold
+    age_basis: field:engineering_on_hold
+    stale_days: 60
+  - id: R04
+    when: {status: ["Engineering Received"], permit_status_not: ["On Hold"]}
+    court: engineer
+    action: Review submission
+    age_basis: field:engineering_received
+    stale_days: 14
+  - id: R05
+    # OPEN DECISION 1: who owns a rejection while engineering still shows Approved.
+    # Swimlane: permitting's "Rejected?" loops back to engineering, which logs the
+    # internal redline and IR notes and sends it to the vendor.
+    when: {status: ["Engineering Approved"], permit_status: ["Permit Rejected"]}
+    court: engineer
+    action: Respond to permit rejection
+    age_basis: first_seen_in_state
+    stale_days: 14
+  - id: R06
+    when: {status: ["Engineering Redline"], permit_status: ["Permit Rejected"]}
+    court: vendor
+    action: Vendor revising after permit rejection
+    age_basis: first_seen_in_state
+    stale_days: 14
+  - id: R07
+    when: {status: ["Engineering Redline"]}
+    court: vendor
+    action: Vendor revising redline
+    age_basis: field:internal_redline
+    stale_days: 7
+  - id: R08
+    when: {status: ["Engineering in Progress"]}
+    court: vendor
+    action: Vendor designing
+    age_basis: field:engineering_in_progress
+    stale_days: 45
+  - id: R09
+    when: {status: ["Engineering Approved"], permit_status: ["Not Started"]}
+    court: permitting
+    action: Submit permit
+    age_basis: field:engineering_approved
+    stale_days: 7
+  - id: R10
+    when: {status: ["Engineering Approved"], permit_status: ["Permit Submitted"]}
+    court: authority
+    action: Awaiting authority decision
+    age_basis: first_seen_in_state
+    stale_days: 45
+  - id: R11
+    when: {status: ["Engineering Approved"], permit_status: ["Permit Approved"]}
+    court: permitting
+    action: Permit approved, awaiting issue
+    age_basis: first_seen_in_state
+    stale_days: 14
+  - id: R12
+    when: {permit_status: ["On Hold"]}
+    court: on_hold
+    action: Permit on hold
+    age_basis: first_seen_in_state
+    stale_days: 60
+  - id: R13A
+    # From the swimlane, not the handover: after approval engineering requests GDBs
+    # and the vendor provides them. Assumes as_builts_received marks GDB receipt
+    # (see docs/QUESTIONS.md). 60 days matches the daily report's "GDB outstanding" bucket.
+    when: {permit_status: ["Permit Issued"], blank: ["as_builts_received"]}
+    court: vendor
+    action: GDBs and as-builts outstanding
+    age_basis: first_seen_in_state
+    stale_days: 60
+  - id: R13
+    when: {permit_status: ["Permit Issued"]}
+    court: done
+    action: Permit issued
+    age_basis: none
+  - id: R14
+    when: {permit_status: ["Closed"]}
+    court: done
+    action: Closed
+    age_basis: none
+# Anything unmatched (including Pending Executed SOW) goes to needs_look.

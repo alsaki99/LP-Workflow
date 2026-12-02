@@ -1,0 +1,90 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icon %}
+{% block title %}Team{% endblock %}
+{% block content %}
+{% set on_route = s.pipeline|sum(attribute='count') %}
+{% set stale_total = s.pipeline|sum(attribute='stale') %}
+<div class="page-head">
+  <div>
+    <h1>Team</h1>
+    <p class="lead"><strong>{{ on_route }} job{{ 's' if on_route != 1 }}</strong> {{ 'is' if on_route == 1 else 'are' }} on the engineering route.
+      {% if stale_total %}{{ stale_total }} {{ 'has' if stale_total == 1 else 'have' }} waited too long.{% else %}None have waited too long.{% endif %}
+      {% if s.unassigned %}{{ s.unassigned }} {{ 'has' if s.unassigned == 1 else 'have' }} no engineer.{% endif %}</p>
+  </div>
+  <div class="page-actions"><a class="btn" href="/api/manager/summary">{{ icon('file-json') }}Open as JSON</a></div>
+</div>
+
+<section aria-labelledby="route-h">
+  <h2 id="route-h" class="sr-only">Jobs at each stop of the route</h2>
+  <ol class="route is-flow">
+    {% for p in s.pipeline %}
+    <li>
+      <span class="stop-node"></span>
+      <span class="stop-name">{{ p.label }}</span>
+      <span class="stop-owner">{{ p.owner }}</span>
+      <a class="stop-count" href="/?stage={{ p.id }}" aria-label="{{ p.count }} jobs at {{ p.label }}">{{ p.count }}</a>
+      {% if p.stale %}<span class="stop-sub is-stale">{{ p.stale }} stale</span>{% endif %}
+      {% if p.flag_count %}<span class="stop-sub">{{ p.flag_count }} {{ p.flag_text|lower }}</span>{% endif %}
+    </li>
+    {% endfor %}
+  </ol>
+  <p class="also">
+    <a href="/?court=on_hold">{{ s.totals.on_hold }} on hold</a>
+    <a href="/?court=needs_look">{{ s.totals.needs_look }} need a look</a>
+    <a href="/exceptions?code=NO_ENGINEER_FOR_MARKET">{{ s.unassigned }} without an engineer</a>
+    <a href="/?court=done">{{ s.totals.done }} done</a>
+  </p>
+</section>
+
+<section class="section" aria-labelledby="eng-h">
+  <h2 id="eng-h">Engineers</h2>
+  <p class="muted">Open a name or a number to see that engineer's list.</p>
+  <div class="table-wrap" tabindex="0" role="region" aria-label="Engineer workload"><table class="grid">
+    <thead><tr><th scope="col">Engineer</th><th scope="col" class="num">Actions</th><th scope="col" class="num">Stale</th><th scope="col" class="num">Oldest wait</th><th scope="col" class="num">Waiting on others</th></tr></thead>
+    <tbody>{% for e in s.engineers %}<tr>
+      <td><a href="/?{{ urlencode({'engineer': e.user_id}) }}">{{ e.name }}</a></td>
+      <td class="num">{% if e.actions %}<a href="/?{{ urlencode({'engineer': e.user_id}) }}">{{ e.actions }}</a>{% else %}0{% endif %}</td>
+      <td class="num">{% if e.stale %}<a class="stale-pill" href="/?{{ urlencode({'engineer': e.user_id, 'stale': 'only'}) }}" aria-label="{{ e.stale }} stale for {{ e.name }}">{{ e.stale }}</a>{% else %}0{% endif %}</td>
+      <td class="num">{{ e.oldest_days|age(e.oldest_at_least) }}</td>
+      <td class="num">{% if e.waiting %}<a href="/?{{ urlencode({'engineer': e.user_id, 'tab': 'waiting'}) }}">{{ e.waiting }}</a>{% else %}0{% endif %}</td>
+    </tr>{% endfor %}</tbody>
+  </table></div>
+</section>
+
+{% if s.vendors %}
+<section class="section" aria-labelledby="vend-h">
+  <h2 id="vend-h">Vendors holding work</h2>
+  <p class="muted">Jobs waiting on each vendor, the most overdue first. Open a number to see the jobs.</p>
+  <div class="table-wrap" tabindex="0" role="region" aria-label="Vendor workload"><table class="grid dense">
+    <thead><tr><th scope="col">Vendor</th><th scope="col" class="num">Jobs with the vendor</th><th scope="col" class="num">Stale</th><th scope="col" class="num">Longest wait</th></tr></thead>
+    <tbody>{% for v in s.vendors %}<tr>
+      <td>{{ v.vendor }}</td>
+      <td class="num"><a href="/?{{ urlencode({'court': 'vendor', 'vendor': v.vendor}) }}">{{ v.count }}</a></td>
+      <td class="num">{% if v.stale %}<a class="stale-pill" href="/?{{ urlencode({'court': 'vendor', 'vendor': v.vendor, 'stale': 'only'}) }}" aria-label="{{ v.stale }} stale for {{ v.vendor }}">{{ v.stale }}</a>{% else %}0{% endif %}</td>
+      <td class="num">{{ v.oldest_days|age(v.oldest_at_least) }}</td>
+    </tr>{% endfor %}</tbody>
+  </table></div>
+</section>
+{% endif %}
+
+<section class="section" aria-labelledby="mk-h">
+  <h2 id="mk-h">Where work sits, by market</h2>
+  <p class="muted">Darker cells hold more jobs. Open a number to see them.</p>
+  {% set biggest = namespace(v=1) %}
+  {% for m in s.markets %}{% for c in grid_courts %}{% if s.court_by_market[m][c] > biggest.v %}{% set biggest.v = s.court_by_market[m][c] %}{% endif %}{% endfor %}{% endfor %}
+  <div class="table-wrap" tabindex="0" role="region" aria-label="Jobs by market and court"><table class="grid dense">
+    <thead><tr><th scope="col">Market</th>{% for c in grid_courts %}<th scope="col" class="num">{{ c|court }}</th>{% endfor %}</tr></thead>
+    <tbody>{% for m in s.markets %}<tr><th scope="row">{{ m }}</th>
+      {% for c in grid_courts %}{% set n = s.court_by_market[m][c] %}<td class="heat {{ n|heat(biggest.v) }}">{% if n %}<a href="/?{{ urlencode({'court': c, 'market': m}) }}">{{ n }}</a>{% else %}0{% endif %}</td>{% endfor %}
+    </tr>{% endfor %}</tbody>
+  </table></div>
+</section>
+
+<section class="section" aria-labelledby="ex-h">
+  <h2 id="ex-h">Exceptions</h2>
+  {% if s.exceptions_by_code %}
+  <p class="muted">Rows Cadence could not place cleanly. Open a code to see the rows.</p>
+  <ul class="plain also">{% for code, n in s.exceptions_by_code.items() %}<li><a href="/exceptions?code={{ code }}">{{ code }}</a> {{ n }}</li>{% endfor %}</ul>
+  {% else %}<p class="muted">No exceptions in the latest import.</p>{% endif %}
+</section>
+{% endblock %}

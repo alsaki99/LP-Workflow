@@ -1,0 +1,235 @@
+# Runbook
+
+How to set Cadence up, feed it real exports, check its numbers and run it day to day.
+
+## 1. Before real users: the sign-in caveat
+
+Cadence has **no real sign-in yet**. The only provider is the dev login: a page where anyone picks a
+user from `config/users.yaml`, with no password. That is on purpose for the MVP (single sign-on is a
+later `AuthProvider`), and it has two consequences:
+
+* `CADENCE_ENV=production` **refuses to start**, because production with dev login is unsafe. Nothing
+  can run in production mode until an SSO provider is added in `cadence/web/auth.py`.
+* Anyone who can reach the app can become any user, including an admin. So:
+  * run it **only on your own machine** (`127.0.0.1`), or on a private network you fully trust;
+  * do **not** put it on a shared server or share a link to it while real data is loaded;
+  * `docker-compose.yml` publishes the port on `127.0.0.1` only for this reason.
+
+Treat the whole thing as a local tool until SSO exists. IT will also need to approve anything that
+stores or serves real Light Plan data.
+
+## 2. Setup
+
+```bash
+make install                 # installs pinned dependencies and the cadence command
+cp .env.example .env         # then set CADENCE_SECRET_KEY to a long random string
+cadence config check         # prints OK, or every problem it finds
+make db                      # create or upgrade the database (cadence db upgrade)
+```
+
+Try it with synthetic data first:
+
+```bash
+make demo                    # builds two synthetic days, imports them, prints next steps
+make run                     # http://127.0.0.1:8000 (sign in as Admin One to see everything)
+```
+
+`scripts/demo.sh` leaves day three unimported so you can upload it on the **Imports** page and watch
+the queues change. Demo data is synthetic and uses fake market codes (`MKTA1`...), vendors and people.
+`make run` reads `CADENCE_DATABASE_URL` from `.env` or the environment, so for the demo database run
+`CADENCE_DATABASE_URL=sqlite:///data/demo.db make run`.
+
+## 3. Fill in your configuration
+
+Everything the team has not decided yet lives in `config/`, never in code. After any edit run
+`cadence config check`; the running app reloads the files on its own.
+
+| File | What to put in it |
+|---|---|
+| `markets.yaml` | Real market codes, region (East or West) and engineers. First engineer is primary. Every engineer must exist in `users.yaml` with the `engineer` role. |
+| `users.yaml` | Real people and roles: `engineer`, `manager`, `permitting`, `admin`. The `id` is the email address used by the digest. |
+| `rules.yaml` | Whose move each status combination is. **Provisional.** Rules are checked top to bottom; the first match wins. Change `court`, `action`, `age_basis` and `stale_days` freely. |
+| `lesson_tags.yaml` | The reason tags managers can put on permit rejections. |
+
+Courts: `engineer`, `vendor`, `permitting`, `authority`, `on_hold`, `done`, `excluded`, `needs_look`.
+Age bases: `field:<date field>`, `first_seen_in_state` or `none`. `age_unit` can be `business_days`
+(add a `holidays` list). If the export turns out to be recent edits only, set
+`emit_removed_events: false`.
+
+The shipped files are placeholders (`@example.com`). Do not commit real names to a shared repository.
+
+## 4. Importing real files
+
+Real exports never go into the repository or into any AI tool. Do this on your own machine:
+
+```bash
+cadence import "path/to/engineering_editor-MM-DD-YYYY_HH_MM_SS.json"
+```
+
+* Files must be imported **oldest first**. The date comes from the file name; otherwise from the file's
+  modified time. An older file is refused unless you pass `--force-backfill`.
+* The same file twice is skipped, not an error. Failed imports are rolled back and recorded.
+* `.csv` and `.xlsx` files with the same column names work too.
+* Or sign in as an admin and use the **Imports** page (up to 20 MB).
+* To import a folder: copy files to `data/incoming/` and run `cadence import-latest`.
+
+**Start archiving the daily export now.** History (how long an item has been in a state, what changed)
+only exists from the first import onward.
+
+## 5. Check the numbers before anyone sees a screen
+
+This is the first go/no-go gate (handover Chunk 18):
+
+```bash
+cadence reconcile --out reconcile.csv
+```
+
+It prints counts by court, action, market and rule, exception counts, and the totals. Compare it with
+the daily Engineering Export Report.
+
+* The "totals reconcile" line means every kept record is in exactly one court.
+* The `daily_report` section approximates the report's buckets (approved but permit not started,
+  permit rejected, internal redline, forecast past due, GDB outstanding 60+ days, no engineer assigned,
+  no in-progress date), split East and West by `region`. **These are my approximations** from export
+  fields, not the report's actual logic, so expect differences on the first real run and tune
+  `rules.yaml` or the report until they agree.
+* Anything in `needs_look` or `exceptions` is a status or data problem to read, not to ignore.
+
+## 6. Daily use
+
+* **Engineers:** `/` shows "My actions" and "Waiting on others", oldest first. Click a job ID for the
+  reason it is there, its dates and its history.
+* **Managers:** `/manager` shows who has what and where work sits; `/exceptions` shows everything that
+  could not be placed cleanly.
+* **Everyone:** `/lessons` keeps rejection reasons. Managers can tag them (kept in Cadence only).
+* **Find a job:** the box at the top of every page (press `/`) searches every job you may see, including
+  finished and on-hold ones, by ID (any case; dashes or spaces for dots), town, vendor or permit number.
+  One match opens the job; several list them.
+* **Moving through a queue:** open a job from a list, then use Previous and Next (or `j` and `k`). Back returns
+  to the same tab, filters and page.
+* **Download CSV** on any list gives every row of the current filters, for a spreadsheet or a meeting.
+* **A settings problem:** if someone breaks a file in `config/` while Cadence is running, it keeps using the last
+  working settings and admins see a red banner with the first problem. `/health` shows `"config_ok": false`.
+  Fix the file; the banner clears on its own.
+* **A banner means stale data.** If the latest export is more than `CADENCE_STALE_DATA_HOURS` old
+  (default 30), every page and digest says so. Check Light Plan before acting.
+* JSON for every list is at `/api/...` (docs at `/api/docs`). The API is read-only.
+
+## 7. Digests
+
+```bash
+cadence digest run --preview            # writes files to outbox/, records nothing, sends nothing
+cadence digest run                      # one message per engineer, once per day
+cadence digest run --force              # send again
+cadence digest run --user someone@example.com --date 2026-11-24
+```
+
+* Default backend is `file`: messages are written to `outbox/YYYY-MM-DD/<email>.html` and `.eml`.
+* `CADENCE_EMAIL_BACKEND=smtp` plus `CADENCE_SMTP_*` settings sends real email. It is off until you
+  configure it. **Read a preview digest before turning on real email.**
+* A second run for the same recipient and day does nothing. A failed send is not recorded, so a rerun
+  retries it.
+* The send time is decided by whatever schedules the command, not by the code (see section 9).
+
+## 8. Backups and repairs
+
+* The database is one file (`data/cadence.db`, or wherever `CADENCE_DATABASE_URL` points). Stop the app
+  or use `sqlite3 data/cadence.db ".backup 'backup.db'"`, then copy the result. Keep the original
+  export files too: re-importing them in date order rebuilds everything.
+* To rebuild from scratch: delete the database, `cadence db upgrade`, then import the files oldest first.
+* Config files are plain YAML; keep them in version control (without real names if the repo is shared).
+
+## 9. Containers and schedules
+
+```bash
+cp .env.example .env              # set CADENCE_ENV=dev and a secret key (see section 1)
+docker compose run --rm migrate   # create or upgrade the database; never runs automatically
+docker compose up web             # the app, on 127.0.0.1:8000
+docker compose run --rm importer  # imports new files from the data volume's incoming/ folder
+docker compose run --rm digest    # the daily digest
+```
+
+Each job is a separate command that exits when it finishes; there is no scheduler inside the app.
+Schedule them from outside:
+
+```cron
+# crontab: import after the daily export lands, then send digests
+30 9 * * 1-5  cd /path/to/cadence && docker compose run --rm importer
+45 9 * * 1-5  cd /path/to/cadence && docker compose run --rm digest
+```
+
+On a company container host, use its scheduled-job feature to run the same two commands
+(`cadence import-latest`, `cadence digest run`). Decide the time with the team: a digest sent before
+the day's export is imported shows yesterday's data and will carry the stale-data warning.
+
+`scripts/ci_docker.sh` builds the image and runs `config check` and the full test suite inside it.
+**The real build has not been run** (no registry access where this was built). `make image-sim` rebuilds what the
+image adds on top of its base (only the copied files, only `requirements.txt`, a non-root user, a read-only app
+folder) and runs the app, an import and a digest; the CI `image` job does the real build.
+
+## 10. Checks and tests
+
+`make check` runs `ruff check`, `ruff format --check` and the whole test suite (about 40 seconds,
+no network). The end-to-end test generates three synthetic days, imports them, evolves the data,
+uploads through the UI and checks manager totals against the reconcile report.
+
+## 11. Postgres, several workers, sessions and scale
+
+**Postgres.** SQLite is the default and is fine for one team. To use Postgres 16 or later:
+
+```bash
+pip install -r requirements-postgres.txt
+export CADENCE_DATABASE_URL=postgresql+psycopg://USER:PASSWORD@HOST/cadence
+cadence db upgrade          # creates the tables; `alembic downgrade base` removes them
+```
+
+The whole test suite runs against Postgres with `CADENCE_TEST_POSTGRES_URL=postgresql+psycopg://USER:PW@HOST/postgres make test-postgres`
+(each test gets its own throwaway database). Back up with `pg_dump`.
+
+**Several workers and processes.** Safe. Imports are serialized by a database lock, so two admins uploading at
+once, or a scheduled import overlapping an upload, load one file at a time in date order and the loser is told
+"already imported" or "not newer". Digests claim each recipient and day before sending, so parallel runs send
+each person once. Web workers share nothing but the database; each notices a new import on its next request.
+Sessions are signed cookies, so any worker accepts them (all must share `CADENCE_SECRET_KEY`).
+
+**Sessions.** `CADENCE_SESSION_HOURS` (default 12) is the idle time before signing in again; activity extends it.
+A form submitted after the session ended returns you to the page you were on after signing in. A file you had
+chosen must be chosen again.
+
+**Scale.** About 160 MB per web process at 3,000 jobs and 850 MB at 50,000. Pages stay under a second warm at
+50,000 jobs. Imports take a few seconds to about 13 seconds. The first request after a new import rebuilds the
+in-memory view (it is built at startup and after an upload, so usually nobody waits). Measure your own data with
+`make scale`. For everything as a file, use **Download CSV**; the JSON API accepts `limit` and `offset`.
+
+**Print.** Lists print cleanly (chrome hidden, "data as of" line added). Colour bars do not print; the word
+"Stale" does.
+
+## 12. Checking a real export before importing it
+
+On your own machine, with the export file:
+
+```bash
+cadence profile "path/to/engineering_editor-MM-DD-YYYY_HH_MM_SS.json"             # full detail
+cadence profile "path/to/export.json" --shareable                                  # no IDs, names or market codes
+```
+
+It prints column coverage, blank rates, the status values (flagging any the rules do not know), date formats
+seen, text lengths, null bytes, markets, and the exceptions an import would raise, **without touching the
+database**. The `--shareable` form is safe to paste into a ticket when asking for help tuning `rules.yaml`.
+Then import it and run `cadence reconcile`.
+
+## 13. Known limits
+
+* No real sign-in (section 1). No SSO, no Microsoft Graph email.
+* Read-only toward Light Plan, always. It never logs in to LP, calls an API or drives a browser.
+* Work that arrives only as an email (a vendor's plans, a field issue) is **invisible** until someone
+  updates Light Plan. The queue is built from the export, so it cannot show it.
+* The `Engineering in Progress` status spans several steps in the swimlane (due diligence, PO, polygons,
+  design). Cadence cannot split them.
+* Ages depend on the dates in the export. Items already in a state when you first import show "14+ days"
+  style ages ("at least"), because the true start is unknown.
+* `estimated_issued` and other forecast dates are not checked against today.
+* Notes and redline text are stored (they are the raw material for lessons learned) but never logged.
+  The database file therefore contains that text; protect it like the export.
+* Everything was built and tested on synthetic data only. Real data may expose status values, formats
+  and duplicate patterns the generator does not produce. That is what the review gates are for.

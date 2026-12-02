@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Cadence digest</title></head>
+<body style="margin:0;padding:0;background:#f4f5f7;font-family:-apple-system,Segoe UI,Roboto,Arial,sans-serif;color:#1f2328;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f4f5f7;padding:24px 0;">
+<tr><td align="center">
+<table role="presentation" width="640" cellpadding="0" cellspacing="0" style="max-width:640px;width:100%;background:#ffffff;border:1px solid #e3e6ea;border-radius:8px;">
+<tr><td style="padding:20px 24px;border-bottom:1px solid #e3e6ea;">
+  <div style="font-size:13px;color:#59636e;">Cadence, {{ digest_date|date }}</div>
+  <div style="font-size:20px;font-weight:600;margin-top:4px;">Good morning, {{ user.name }}</div>
+</td></tr>
+{% if data_is_stale %}
+<tr><td style="padding:12px 24px;background:#fff4e5;color:#7a4b00;font-size:14px;border-bottom:1px solid #f0d9b5;">
+  <strong>Data may be out of date.</strong> The latest export is from {{ data_as_of|datetime }}. Check Light Plan before acting.
+</td></tr>
+{% endif %}
+<tr><td style="padding:20px 24px;">
+{% if total %}
+  <div style="font-size:15px;"><strong>{{ total }}</strong> item{{ 's' if total != 1 }} waiting on you{% if stale_count %}, <strong style="color:#b42318;">{{ stale_count }} stale</strong>{% endif %}. {{ waiting_count }} waiting on others.</div>
+  <table role="presentation" cellpadding="0" cellspacing="0" style="margin-top:12px;font-size:14px;">
+  {% for action, n in counts %}
+    <tr><td style="padding:2px 16px 2px 0;color:#59636e;">{{ action }}</td><td style="padding:2px 0;font-weight:600;">{{ n }}</td></tr>
+  {% endfor %}
+  </table>
+{% else %}
+  <div style="font-size:15px;">Nothing is waiting on you today. {{ waiting_count }} item{{ 's' if waiting_count != 1 }} waiting on others.</div>
+{% endif %}
+</td></tr>
+{% if new_items %}
+<tr><td style="padding:0 24px 8px;"><div style="font-size:13px;font-weight:600;text-transform:uppercase;letter-spacing:.04em;color:#59636e;">New since last import</div></td></tr>
+<tr><td style="padding:0 24px 16px;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:14px;border-collapse:collapse;">
+  {% for w in new_items %}
+    <tr><td style="padding:6px 0;border-bottom:1px solid #eef0f2;"><a href="{{ base_url }}/items/{{ w.job_key|urlq }}" style="color:#0b57d0;font-family:Consolas,Menlo,monospace;">{{ w.job_key }}</a></td>
+        <td style="padding:6px 0;border-bottom:1px solid #eef0f2;">{{ w.action }}</td></tr>
+  {% endfor %}
+  </table>
+</td></tr>
+{% endif %}
+{% if actions %}
+<tr><td style="padding:0 24px 8px;"><div style="font-size:13px;font-weight:600;text-transform:uppercase;letter-spacing:.04em;color:#59636e;">Oldest first</div></td></tr>
+<tr><td style="padding:0 24px 16px;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:14px;border-collapse:collapse;">
+  {% for w in actions %}
+    <tr>
+      <td style="padding:6px 8px 6px 0;border-bottom:1px solid #eef0f2;"><a href="{{ base_url }}/items/{{ w.job_key|urlq }}" style="color:#0b57d0;font-family:Consolas,Menlo,monospace;">{{ w.job_key }}</a></td>
+      <td style="padding:6px 8px;border-bottom:1px solid #eef0f2;">{{ w.action }}</td>
+      <td style="padding:6px 0;border-bottom:1px solid #eef0f2;text-align:right;white-space:nowrap;">{{ w.age_days|age(w.age_is_at_least) }}{% if w.is_stale %} <span style="background:#fde7e9;color:#b42318;border-radius:10px;padding:1px 8px;font-size:12px;">stale</span>{% endif %}</td>
+    </tr>
+  {% endfor %}
+  </table>
+  {% if more %}<div style="font-size:13px;color:#59636e;margin-top:8px;">And {{ more }} more. <a href="{{ base_url }}/" style="color:#0b57d0;">Open your full list</a>.</div>{% endif %}
+</td></tr>
+{% endif %}
+<tr><td style="padding:16px 24px;border-top:1px solid #e3e6ea;font-size:12px;color:#59636e;">
+  Data as of {{ data_as_of|datetime }}. Light Plan is still the source of truth; Cadence only reads it. <a href="{{ base_url }}/" style="color:#0b57d0;">Open Cadence</a>
+</td></tr>
+</table>
+</td></tr></table>
+</body>
+</html>

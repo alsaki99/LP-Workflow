@@ -1,0 +1,238 @@
+"""Command line (handover chunks 3, 10, 13, 17, 18, 28, 29)."""
+
+
+import json
+import logging
+from datetime import date
+from pathlib import Path
+from typing import Optional  # noqa: UP035 - Typer 0.9 needs Optional, not X | None
+
+import typer
+
+from cadence.core.clock import SystemClock
+from cadence.settings import get_settings
+
+app = typer.Typer(help="Cadence: read-only work queues for OSP engineering.", no_args_is_help=True)
+fixtures_app = typer.Typer(help="Synthetic test data.", no_args_is_help=True)
+config_app = typer.Typer(help="Configuration.", no_args_is_help=True)
+db_app = typer.Typer(help="Database.", no_args_is_help=True)
+digest_app = typer.Typer(help="Daily email digest.", no_args_is_help=True)
+app.add_typer(fixtures_app, name="fixtures")
+app.add_typer(config_app, name="config")
+app.add_typer(db_app, name="db")
+app.add_typer(digest_app, name="digest")
+
+logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s %(message)s")
+
+
+def _sessions():
+    from cadence.store.db import make_engine, make_session_factory
+
+    return make_session_factory(make_engine(get_settings().database_url))
+
+
+def _reader():
+    from cadence.services import ConfigProvider, Reader
+
+    s = get_settings()
+    cfg = ConfigProvider(s.config_dir)
+    return Reader(_sessions(), cfg, SystemClock(s.timezone), s.stale_data_hours), cfg
+
+
+@fixtures_app.command("make")
+def fixtures_make(
+    rows: int = typer.Option(400, help="Number of rows"),
+    seed: int = typer.Option(1),
+    out: Path = typer.Option(..., help="Output .json path"),
+    as_of: str = typer.Option(..., "--as-of", help="YYYY-MM-DD"),
+):
+    """Write a synthetic export."""
+    from cadence import fixtures_gen
+
+    data = fixtures_gen.make(rows, seed, date.fromisoformat(as_of))
+    fixtures_gen.write(data, out)
+    typer.echo(f"Wrote {len(data)} rows to {out}")
+
+
+@fixtures_app.command("evolve")
+def fixtures_evolve(
+    src: Path = typer.Option(..., "--in", exists=True),
+    out: Path = typer.Option(...),
+    days: int = typer.Option(1),
+    seed: int = typer.Option(2),
+):
+    """Make the next day's export from an existing one."""
+    from cadence import fixtures_gen
+
+    data = fixtures_gen.evolve_file(src, out, days, seed)
+    typer.echo(f"Wrote {len(data)} rows to {out}")
+
+
+@config_app.command("check")
+def config_check():
+    """Validate config/*.yaml and print every problem."""
+    from cadence.rules.config import check_config
+
+    problems = check_config(get_settings().config_dir)
+    if problems:
+        for p in problems:
+            typer.echo(f"- {p}")
+        raise typer.Exit(1)
+    typer.echo("OK")
+
+
+@db_app.command("upgrade")
+def db_upgrade():
+    """Create or migrate the database to the latest schema."""
+    from cadence.store.db import upgrade
+
+    upgrade(get_settings().database_url)
+    typer.echo("Database is up to date.")
+
+
+def _do_import(path: Path, force_backfill: bool) -> int:
+    from cadence.rules.config import load_config
+    from cadence.store.importer import import_file
+
+    s = get_settings()
+    cfg = load_config(s.config_dir)
+    out = import_file(
+        path,
+        _sessions(),
+        SystemClock(s.timezone),
+        force_backfill=force_backfill,
+        emit_removed=cfg.rules.emit_removed_events,
+        capture_lessons=s.feature_lessons,
+        imported_by="cli",
+    )
+    typer.echo(f"{out.status.upper()}: {out.message}")
+    return 0 if out.status in ("ok", "skipped") else 1
+
+
+@app.command("import")
+def import_cmd(
+    path: Path = typer.Argument(..., exists=True, dir_okay=False),
+    force_backfill: bool = typer.Option(False, "--force-backfill"),
+):
+    """Import one export file."""
+    raise typer.Exit(_do_import(path, force_backfill))
+
+
+@app.command("import-latest")
+def import_latest():
+    """Import every not-yet-imported file in DATA_DIR/incoming, oldest first (for schedulers)."""
+    from cadence.ingest import SUPPORTED_SUFFIXES
+    from cadence.ingest.base import taken_at_for
+
+    folder = Path(get_settings().data_dir) / "incoming"
+    files = sorted(
+        (p for p in folder.glob("*") if p.suffix.lower() in SUPPORTED_SUFFIXES),
+        key=taken_at_for,
+    )
+    if not files:
+        typer.echo(f"No files in {folder}")
+        return
+    rc = 0
+    for p in files:
+        rc = max(rc, _do_import(p, False))
+    raise typer.Exit(rc)
+
+
+@app.command("profile")
+def profile_cmd(
+    path: Path = typer.Argument(..., exists=True, dir_okay=False),
+    shareable: bool = typer.Option(
+        False, "--shareable", help="No job IDs, names, file name or market codes"
+    ),
+):
+    """Describe an export's shape (formats, statuses, blanks, expected exceptions) without importing it."""
+    from cadence.reports.profile import profile
+
+    typer.echo(profile(path, SystemClock(get_settings().timezone), shareable))
+
+
+@app.command("queue")
+def queue_cmd(
+    user: str = typer.Option(..., help="User id from users.yaml"),
+    tab: str = typer.Option("actions", help="actions | waiting"),
+    as_json: bool = typer.Option(False, "--json"),
+):
+    """Print a user's queue."""
+    from cadence.format import fmt_age
+    from cadence.rules.workitems import queue_for
+
+    reader, cfg = _reader()
+    u = cfg.get().users.get(user)
+    if u is None:
+        typer.echo(f"No user {user} in users.yaml")
+        raise typer.Exit(1)
+    view = reader.view()
+    items = queue_for(u, view.work_items, tab)
+    if as_json:
+        typer.echo(json.dumps([w.model_dump(mode="json") for w in items], indent=1))
+        return
+    typer.echo(f"{u.name}, {tab}, {len(items)} items, data as of {view.data_as_of}")
+    typer.echo(f"{'JOB':<28} {'ACTION':<38} {'MARKET':<8} {'AGE':>10}")
+    for w in items:
+        flag = " STALE" if w.is_stale else ""
+        typer.echo(
+            f"{w.job_key:<28} {w.action[:38]:<38} {w.market:<8} "
+            f"{fmt_age(w.age_days, w.age_is_at_least):>10}{flag}"
+        )
+
+
+@app.command("reconcile")
+def reconcile_cmd(out: Optional[Path] = typer.Option(None, help="Also write CSV here")):
+    """Counts by court, action, market, rule and exception, for checking against the daily report."""
+    from cadence.reports.reconcile import build_report
+
+    reader, cfg = _reader()
+    view = reader.view()
+    if view.import_id is None:
+        typer.echo("No imports yet.")
+        raise typer.Exit(1)
+    report = build_report(view, cfg.get().markets, reader.clock.today())
+    typer.echo(f"Import {view.import_id}: {view.source_name} (as of {view.data_as_of})\n")
+    typer.echo(report.as_text())
+    if out:
+        report.write_csv(out)
+        typer.echo(f"\nWrote {out}")
+    raise typer.Exit(1 if report.problems else 0)
+
+
+@digest_app.command("run")
+def digest_run(
+    on: Optional[str] = typer.Option(None, "--date", help="YYYY-MM-DD, default today"),
+    user: Optional[str] = typer.Option(None, "--user"),
+    preview: bool = typer.Option(False, "--preview", help="Write files only; record nothing"),
+    force: bool = typer.Option(False, "--force", help="Send again even if already sent today"),
+):
+    """Send (or preview) the daily digest."""
+    from cadence.digest.backends import make_backend
+    from cadence.digest.runner import run_digests
+
+    s = get_settings()
+    reader, cfg = _reader()
+    out = run_digests(
+        reader.sessions,
+        reader.view(),
+        cfg.get(),
+        make_backend(s),
+        reader.clock,
+        digest_date=date.fromisoformat(on) if on else reader.clock.today(),
+        base_url=s.base_url,
+        max_items=s.digest_max_items,
+        sender=s.email_from,
+        only_user=user,
+        preview=preview,
+        force=force,
+        outbox_dir=s.outbox_dir,
+    )
+    typer.echo(f"Sent {len(out.sent)}, skipped {len(out.skipped)}, failed {len(out.failed)}.")
+    for f in out.files:
+        typer.echo(f"  {f}")
+    raise typer.Exit(1 if out.failed else 0)
+
+
+if __name__ == "__main__":
+    app()

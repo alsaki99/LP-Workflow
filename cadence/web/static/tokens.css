@@ -1,0 +1,82 @@
+/* Cadence design tokens.
+   This is the ONE place to change the look: palette, type and radii.
+   To adopt a company brand, change the values below and nothing else.
+
+   Direction: a plan set on a drafting table. Cool paper, ink, redline red for what is
+   overdue, and locate-paint orange (the colour used to mark telecom lines) as the only accent. */
+
+@font-face {
+  font-family: "Atkinson Hyperlegible Next";
+  src: url("/static/fonts/atkinson-hyperlegible-next-latin-wght.woff2") format("woff2");
+  font-weight: 200 800;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root {
+  color-scheme: light dark;
+
+  /* Surfaces */
+  --page: #eceeeb;          /* the drafting table */
+  --sheet: #ffffff;         /* the drawing sheet */
+  --sheet-2: #f4f5f3;       /* a quiet fill inside a sheet */
+  /* Text */
+  --ink: #16202a;
+  --pencil: #4a5662;        /* secondary text, 6.9:1 on the sheet */
+  /* Lines */
+  --rule: #cfd5da;
+  --rule-strong: #7d8994;   /* control borders and connectors, 3.6:1 on the sheet */
+  /* Meaning */
+  --locate: #f26a1b;        /* accent fill: marks, current stage, active nav */
+  --locate-text: #a43a00;   /* accent used as text */
+  --locate-soft: #fdeadd;
+  --redline: #b9232a;       /* stale, overdue, errors */
+  --redline-soft: #fbe8e9;
+  --ok: #1a6b41;
+  --ok-soft: #e3f1e8;
+  --hold: #6d5200;
+  --hold-soft: #fbf0cf;
+  --link: #1650a0;
+  --on-ink: #ffffff;        /* text on --ink fills */
+
+  /* Type: one family, chosen so similar characters (0 O, 1 l I, A09 vs AO9) stay distinct */
+  --font: "Atkinson Hyperlegible Next", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --fs-xs: 0.8125rem;
+  --fs-sm: 0.875rem;
+  --fs-md: 0.9375rem;
+  --fs-lg: 1.125rem;
+  --fs-xl: 1.375rem;
+  --fs-2xl: 1.875rem;
+  --fs-num: 2.25rem;
+
+  /* Shape: square on data, round only on small controls */
+  --r-data: 3px;
+  --r-control: 6px;
+  --r-pill: 999px;
+
+  --measure: 68ch;
+  --page-max: 1240px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --page: #0f1418;
+    --sheet: #161d23;
+    --sheet-2: #1c252c;
+    --ink: #e8edf1;
+    --pencil: #a6b1bb;
+    --rule: #2c3741;
+    --rule-strong: #66737f;
+    --locate: #ff8a47;
+    --locate-text: #ffa271;
+    --locate-soft: #3a2415;
+    --redline: #ff8f8f;
+    --redline-soft: #3b1f21;
+    --ok: #76d6a0;
+    --ok-soft: #17301f;
+    --hold: #e8c766;
+    --hold-soft: #332a10;
+    --link: #8fb9ff;
+    --on-ink: #0f1418;
+  }
+}
