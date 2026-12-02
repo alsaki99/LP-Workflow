@@ -84,6 +84,10 @@ agree for every status pair.
 
 ## Phase 1: read-only changes (no new tables)
 
+**Status (2 Dec 2026): 1.1 to 1.4 built and tested; 1.5 moved to Phase 4 (it belongs with the reason list);
+1.6 waits for a decision; 1.7 waits for the holiday list.** Lists now sort by the date a wait started, so
+business-day and calendar-day ages compare fairly, and every business-day age says "business days".
+
 | # | Feedback | Change | Where |
 |---|---|---|---|
 | 1.1 | E2 | Engineer items are stale ("late") after **2 business days**. Other courts keep their thresholds; vendors will later set their own forecast | `rules.yaml` R04, R05; new optional per-rule `age_unit` key in `RuleSpec`, used by `compute_age` |

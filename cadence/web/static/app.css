@@ -112,6 +112,7 @@ table.grid { width: 100%; border-collapse: collapse; font-size: var(--fs-md); }
 .compact-rows .grid th, .compact-rows .grid td { padding: 0.35rem 0.9rem; }
 .grid.dense td, .grid.dense th { padding: 0.45rem 0.8rem; }
 .sub { color: var(--pencil); font-size: var(--fs-sm); line-height: 1.4; }
+.waiting-on { display: block; } /* stays visible on phones, unlike div.sub */
 
 @media (min-width: 961px) {
   .table-wrap.sticky-head { overflow: visible; }

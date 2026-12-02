@@ -177,7 +177,7 @@ def queue_cmd(
         flag = " STALE" if w.is_stale else ""
         typer.echo(
             f"{w.job_key:<28} {w.action[:38]:<38} {w.market:<8} "
-            f"{fmt_age(w.age_days, w.age_is_at_least):>10}{flag}"
+            f"{fmt_age(w.age_days, w.age_is_at_least, w.age_unit == "business_days"):>10}{flag}"
         )
 
 

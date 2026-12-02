@@ -43,6 +43,7 @@ class RuleSpec(BaseModel):
     action: str
     age_basis: str = "none"
     stale_days: int | None = None
+    age_unit: Literal["calendar_days", "business_days"] | None = None  # overrides the file default
     note: str | None = None
 
     @field_validator("court")

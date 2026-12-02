@@ -67,7 +67,7 @@ def compute_age(
     assert from_date is not None
     if from_date > today:
         days = 0  # FUTURE_DATE is already raised by quality checks
-    elif age_unit == "business_days":
+    elif (c.age_unit or age_unit) == "business_days":
         days = business_days_between(from_date, today, holidays)
     else:
         days = (today - from_date).days

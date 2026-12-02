@@ -127,5 +127,13 @@ One line of reasoning each. Dates are 25 Nov 2026 unless noted. "Deviation" mean
   stays as written until IT approves the bot and a person changes the rule in its own pull request.
 * **2026-12-02 — Rules may set their own `age_unit`.** Engineer items go late after 2 business days while vendor
   and authority waits keep calendar-day thresholds, so one global unit could not express it.
+* **2026-12-02 — Lists sort by the date a wait started, not the day count.** With two units in one list, 10
+  business days would sort below 12 calendar days although it started earlier. Within one unit the order is
+  unchanged. Business-day ages say "business days" everywhere (pages, digest, CLI).
+* **2026-12-02 — Job ID parts on a work item come from the job ID itself**, falling back to the export's own
+  columns only when the ID does not parse. The team treats the job ID as the key (E5). Filters ignore case and
+  padding ("4" finds segment 004).
+* **2026-12-02 — "Waiting on" is derived, not configured:** the vendor's name, "Permit authority for <town>", or
+  "Permitting". No new data; a better authority name needs a field the export does not have.
 * **2026-12-02 — The job ID's fourth part is called "Section".** The team confirmed it is the export's `section`
   field.

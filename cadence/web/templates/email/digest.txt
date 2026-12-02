@@ -24,7 +24,7 @@ New since last import:
 
 Oldest first:
 {% for w in actions %}
-  {{ w.job_key }}  {{ w.action }}  {{ w.age_days|age(w.age_is_at_least) }}{% if w.is_stale %}  STALE{% endif %}
+  {{ w.job_key }}  {{ w.action }}  {{ w.age_days|age(w.age_is_at_least, w.age_unit == 'business_days') }}{% if w.is_stale %}  STALE{% endif %}
 
 {% endfor %}
 {% if more %}  ...and {{ more }} more: {{ base_url }}/

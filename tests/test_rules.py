@@ -224,12 +224,67 @@ def test_gdb_outstanding_goes_stale_after_60_days():
 
 
 def test_age_from_field_and_stale_boundary():
-    it = item(status="Engineering Received", engineering_received=date(2026, 11, 10))
+    # Team decision (E2): an engineer item is late after 2 business days. TODAY is a Tuesday.
+    it = item(status="Engineering Received", engineering_received=date(2026, 11, 20))  # Friday
     c = RULES.classify(it)
     a = compute_age(it, c, today=TODAY)
-    assert a.days == 14 and not a.is_stale  # stale means strictly greater than 14
-    it2 = item(status="Engineering Received", engineering_received=date(2026, 11, 9))
+    assert a.days == 2 and not a.is_stale  # stale means strictly greater than 2
+    it2 = item(status="Engineering Received", engineering_received=date(2026, 11, 19))
     assert compute_age(it2, c, today=TODAY).is_stale
+
+
+@pytest.mark.parametrize(
+    "status,permit",
+    [("Engineering Received", "Not Started"), ("Engineering Approved", "Permit Rejected")],
+)
+def test_engineer_items_are_late_after_two_business_days(status, permit):
+    c = RULES.classify(item(status=status, permit=permit))
+    assert (c.court, c.age_unit, c.stale_days) == ("engineer", "business_days", 2)
+
+
+def test_redline_is_late_after_two_business_days():
+    """D18: the vendor has 2 business days to return a redline; the weekend does not count."""
+    thu = date(2026, 11, 19)
+    it = item(status="Engineering Redline", internal_redline=thu)
+    c = RULES.classify(it)
+    assert compute_age(it, c, today=date(2026, 11, 23)).is_stale is False  # Fri, Mon
+    assert compute_age(it, c, today=TODAY).is_stale is True  # Fri, Mon, Tue
+
+
+def test_other_waits_keep_calendar_days():
+    """Only engineer items and redlines changed; vendors will set their own forecast later."""
+    for status, permit in (
+        ("Engineering in Progress", "Not Started"),
+        ("Engineering Approved", "Permit Submitted"),
+        ("Engineering Approved", "Not Started"),
+    ):
+        c = RULES.classify(item(status=status, permit=permit))
+        assert c.age_unit is None and RULES.age_unit == "calendar_days"
+
+
+def test_a_rule_age_unit_overrides_the_file_default():
+    h, specs, p = parse_rules(
+        {
+            "version": 1,
+            "age_unit": "calendar_days",
+            "rules": [
+                {
+                    "id": "X",
+                    "court": "engineer",
+                    "action": "x",
+                    "age_basis": "first_seen_in_state",
+                    "age_unit": "business_days",
+                }
+            ],
+        }
+    )
+    assert not p
+    it = item(since=date(2026, 11, 20))
+    assert compute_age(it, RuleSet(h, specs).classify(it), today=TODAY).days == 2
+    _, _, p = parse_rules(
+        {"version": 1, "rules": [{"id": "Y", "court": "engineer", "action": "y", "age_unit": "x"}]}
+    )
+    assert p
 
 
 def test_age_from_first_seen_in_state_and_baseline_marker():
@@ -248,8 +303,8 @@ def test_age_from_first_seen_in_state_and_baseline_marker():
 def test_missing_age_date_falls_back_and_raises():
     it = item(status="Engineering Received", since=date(2026, 11, 20))
     a = compute_age(it, RULES.classify(it), today=TODAY)
-    assert (
-        a.days == 4 and a.issue.code == "MISSING_AGE_DATE" and a.basis_used == "first_seen_in_state"
+    assert (  # Friday to Tuesday: 2 business days (R04 counts business days)
+        a.days == 2 and a.issue.code == "MISSING_AGE_DATE" and a.basis_used == "first_seen_in_state"
     )
 
 

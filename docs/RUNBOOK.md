@@ -129,6 +129,11 @@ the daily Engineering Export Report.
 * **Find a job:** the box at the top of every page (press `/`) searches every job you may see, including
   finished and on-hold ones, by ID (any case; dashes or spaces for dots), town, vendor or permit number.
   One match opens the job; several list them.
+* **Filters by job ID part:** Project, Segment, Section and Permit letter filter any list (and its CSV and JSON).
+  Case and leading zeros do not matter.
+* **Waiting on others** says who holds each item: the vendor, the permit authority for the town, or permitting.
+* **Ages:** engineer items and vendor redlines count business days and are late after 2 (team decision,
+  December 2026); other waits count calendar days. The page always says which.
 * **Moving through a queue:** open a job from a list, then use Previous and Next (or `j` and `k`). Back returns
   to the same tab, filters and page.
 * **Download CSV** on any list gives every row of the current filters, for a spreadsheet or a meeting.

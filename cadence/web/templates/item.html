@@ -25,10 +25,10 @@
   <div class="tb-cell"><dt class="tb-label">Market</dt><dd class="tb-value">{{ w.market }}</dd></div>
   <div class="tb-cell"><dt class="tb-label">Vendor</dt><dd class="tb-value">{{ item.vendor or 'No vendor' }}</dd></div>
   <div class="tb-cell"><dt class="tb-label">Municipality</dt><dd class="tb-value">{{ item.municipality or 'Not recorded' }}</dd></div>
-  <div class="tb-cell"><dt class="tb-label">With</dt><dd class="tb-value">{{ court(w.court) }}</dd></div>
+  <div class="tb-cell"><dt class="tb-label">With</dt><dd class="tb-value">{{ court(w.court) }}{% if w.waiting_on %}<div class="sub">{{ w.waiting_on }}</div>{% endif %}</dd></div>
   <div class="tb-cell"><dt class="tb-label">Rule</dt><dd class="tb-value">{{ w.rule_id or 'None matched' }}</dd></div>
   <div class="tb-cell"><dt class="tb-label">Waiting</dt><dd class="tb-value">{{ age(w) }}</dd></div>
-  <div class="tb-cell"><dt class="tb-label">Stale after</dt><dd class="tb-value">{{ (w.stale_days ~ ' days') if w.stale_days else 'Not applicable' }}</dd></div>
+  <div class="tb-cell"><dt class="tb-label">Stale after</dt><dd class="tb-value">{{ (w.stale_days ~ (' business' if w.age_unit == 'business_days' else '') ~ (' day' if w.stale_days == 1 else ' days')) if w.stale_days else 'Not applicable' }}</dd></div>
   <div class="tb-cell"><dt class="tb-label">{{ 'Assigned to' if w.court == 'engineer' else 'Engineers watching' }}</dt>
     <dd class="tb-value">{% set people = assignees if w.court == 'engineer' else watchers %}{% for uid, name in people %}{{ name }}{% if loop.first and w.court == 'engineer' and people|length > 1 %} (primary){% endif %}{% if not loop.last %}, {% endif %}{% else %}{{ 'Unassigned' if w.court == 'engineer' else 'None' }}{% endfor %}</dd></div>
 </dl></section>

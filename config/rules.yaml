@@ -10,8 +10,8 @@
 #   Engineering lane "Request GDBs" -> GIS/vendor "Provides GDBs" -> Issued, as-builts blank (R13A)
 version: 1
 default_stale_days: 30
-age_unit: calendar_days        # or business_days (open decision 6)
-holidays: []                   # ISO dates; only used with business_days
+age_unit: calendar_days        # default; a rule can set its own age_unit (R04, R05, R07 do)
+holidays: []                   # ISO dates skipped by business-day ages. The team supplies the list
 emit_removed_events: true      # set false if the export turns out to be recent edits only
 
 rules:
@@ -36,7 +36,9 @@ rules:
     court: engineer
     action: Review submission
     age_basis: field:engineering_received
-    stale_days: 14
+    # Team decision (Dec 2026 review, E2): engineer items are late after 2 business days.
+    age_unit: business_days
+    stale_days: 2
   - id: R05
     # OPEN DECISION 1: who owns a rejection while engineering still shows Approved.
     # Swimlane: permitting's "Rejected?" loops back to engineering, which logs the
@@ -45,7 +47,8 @@ rules:
     court: engineer
     action: Respond to permit rejection
     age_basis: first_seen_in_state
-    stale_days: 14
+    age_unit: business_days      # E2: engineer items are late after 2 business days
+    stale_days: 2
   - id: R06
     when: {status: ["Engineering Redline"], permit_status: ["Permit Rejected"]}
     court: vendor
@@ -57,7 +60,9 @@ rules:
     court: vendor
     action: Vendor revising redline
     age_basis: field:internal_redline
-    stale_days: 7
+    # Team decision (D18): the vendor has 2 business days to return a redline, then it is late.
+    age_unit: business_days
+    stale_days: 2
   - id: R08
     when: {status: ["Engineering in Progress"]}
     court: vendor

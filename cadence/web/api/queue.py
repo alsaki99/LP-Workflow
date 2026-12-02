@@ -36,13 +36,20 @@ def queue(
     court: str | None = Query(None, description="Managers: any court. Others: within the tab"),
     stage: str | None = Query(None, description="One of the six route stops"),
     engineer: str | None = Query(None, description="Managers: one engineer's user ID"),
+    project: str | None = Query(None, description="Job ID part 2, for example A01"),
+    segment: str | None = Query(None, description="Job ID part 3; 4 finds 004"),
+    section: str | None = Query(None, description="Job ID part 4; 1 finds 0001"),
+    letter: str | None = Query(None, description="Job ID part 5, the permit letter"),
     limit: int | None = Query(None, ge=1, le=100000, description="Return at most this many items"),
     offset: int = Query(0, ge=0, description="Skip this many items first"),
     user: User = Depends(current_user),
     c: AppContext = Depends(ctx),
 ):
     view = c.view()
-    f = QueueFilters.clean(tab, market, vendor, action, stale, q, court, stage, engineer)
+    f = QueueFilters.clean(
+        tab, market, vendor, action, stale, q, court, stage, engineer,
+        project, segment, section, letter,
+    )  # fmt: skip
     r = user_queue(user, view, c.cfg, f)
     return {
         "data_as_of": view.data_as_of.isoformat() if view.data_as_of else None,

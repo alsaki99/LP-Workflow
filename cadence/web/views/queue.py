@@ -26,6 +26,10 @@ def my_list(
     court: str | None = None,
     stage: str | None = None,
     engineer: str | None = None,
+    project: str | None = None,
+    segment: str | None = None,
+    section: str | None = None,
+    letter: str | None = None,
     page: str | None = None,
     user: User = Depends(current_user),
     c: AppContext = Depends(ctx),
@@ -33,7 +37,10 @@ def my_list(
     if user.sees_everything and not request.query_params and not user.has_role("engineer"):
         return RedirectResponse("/manager", status_code=303)
     view = c.view()
-    f = QueueFilters.clean(tab, market, vendor, action, stale, q, court, stage, engineer)
+    f = QueueFilters.clean(
+        tab, market, vendor, action, stale, q, court, stage, engineer,
+        project, segment, section, letter,
+    )  # fmt: skip
     r = user_queue(user, view, c.cfg, f)
     rows, page, pages = paginate(r.items, page_number(page))
     return render(
@@ -58,6 +65,7 @@ def my_list(
             and not c.cfg.markets.markets_for(user.id),
             "filtered": any(
                 (f.market, f.vendor, f.action, f.q, f.court, f.stage, f.engineer, f.stale != "all")
+                + (f.project, f.segment, f.section, f.letter)
             ),
             "names": {u.id: u.name for u in c.cfg.users.users.values()},
         },

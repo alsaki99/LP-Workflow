@@ -115,6 +115,7 @@ class Classification(BaseModel):
     action: str
     age_basis: str
     stale_days: int | None
+    age_unit: str | None = None  # None: the rules file's default unit
 
 
 class WorkItem(BaseModel):
@@ -144,6 +145,11 @@ class WorkItem(BaseModel):
     watchers: list[str] = Field(default_factory=list)
     stage: str | None = None
     stage_flag: str | None = None
+    age_unit: str = "calendar_days"
+    waiting_on: str | None = None  # who holds it, for vendor, permitting and authority items
+    segment: str | None = None  # job ID parts (MARKET.PROJECT.SEGMENT.SECTION.LETTER)
+    section: str | None = None
+    permit_letter: str | None = None
 
 
 class User(BaseModel):

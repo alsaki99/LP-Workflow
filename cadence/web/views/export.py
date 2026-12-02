@@ -15,8 +15,9 @@ from cadence.web.queries import QueueFilters, user_queue
 
 router = APIRouter(include_in_schema=False)
 COLUMNS = (
-    "Job ID", "Market", "Vendor", "Municipality", "Engineering status", "Permit status", "Permit number",
-    "With", "What is needed", "Stop on the route", "Days waiting", "Waiting is a minimum", "Stale",
+    "Job ID", "Market", "Project", "Segment", "Section", "Permit letter", "Vendor", "Municipality",
+    "Engineering status", "Permit status", "Permit number", "With", "Waiting on", "What is needed",
+    "Stop on the route", "Days waiting", "Days counted as", "Waiting is a minimum", "Stale",
     "Stale after (days)", "Assigned to", "Rule",
 )  # fmt: skip
 _STAGE = {s.id: s.label for s in STAGES}
@@ -31,9 +32,12 @@ def safe_cell(value) -> str:
 def row_for(w: WorkItem, names: dict[str, str]) -> list:
     people = w.assignees or w.watchers
     return [
-        w.job_key, w.market, w.vendor, w.municipality, w.status, w.permit_status, w.permit_number,
-        COURT_LABELS.get(w.court, w.court), w.action, _STAGE.get(w.stage or "", "Complete" if w.stage == "complete" else ""),
-        "" if w.age_days is None else w.age_days, "Yes" if w.age_is_at_least else "No",
+        w.job_key, w.market, w.project, w.segment, w.section, w.permit_letter, w.vendor,
+        w.municipality, w.status, w.permit_status, w.permit_number,
+        COURT_LABELS.get(w.court, w.court), w.waiting_on, w.action, _STAGE.get(w.stage or "", "Complete" if w.stage == "complete" else ""),
+        "" if w.age_days is None else w.age_days,
+        "Business days" if w.age_unit == "business_days" else "Calendar days",
+        "Yes" if w.age_is_at_least else "No",
         "Yes" if w.is_stale else "No", "" if w.stale_days is None else w.stale_days,
         "; ".join(names.get(p, p) for p in people), w.rule_id or "",
     ]  # fmt: skip
@@ -50,10 +54,17 @@ def export_queue(
     court: str | None = None,
     stage: str | None = None,
     engineer: str | None = None,
+    project: str | None = None,
+    segment: str | None = None,
+    section: str | None = None,
+    letter: str | None = None,
     user: User = Depends(current_user),
     c: AppContext = Depends(ctx),
 ):
-    f = QueueFilters.clean(tab, market, vendor, action, stale, q, court, stage, engineer)
+    f = QueueFilters.clean(
+        tab, market, vendor, action, stale, q, court, stage, engineer,
+        project, segment, section, letter,
+    )  # fmt: skip
     items = user_queue(user, c.view(), c.cfg, f).items
     names = {u.id: u.name for u in c.cfg.users.users.values()}
     buf = io.StringIO()

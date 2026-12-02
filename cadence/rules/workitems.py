@@ -5,6 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 from cadence.core.clock import Clock
+from cadence.core.jobid import parse_job_id
 from cadence.core.models import DQIssue, ItemState, User, WorkItem
 from cadence.core.vocab import (
     NO_ENGINEER_FOR_MARKET,
@@ -70,6 +71,7 @@ def build_work_items(
                 )
         elif c.court in WAITING_COURTS:
             watchers = people
+        jid = parse_job_id(it.job_id)
         result.items.append(
             WorkItem(
                 job_key=it.job_key,
@@ -77,7 +79,7 @@ def build_work_items(
                 objectid=it.objectid,
                 market=it.market,
                 vendor=it.vendor,
-                project=it.project,
+                project=jid.project if jid else it.project,
                 municipality=it.municipality,
                 status=it.status,
                 permit_status=it.permit_status,
@@ -98,17 +100,43 @@ def build_work_items(
                 watchers=watchers,
                 stage=si.stage,
                 stage_flag=si.flag,
+                age_unit=c.age_unit or rules.age_unit,
+                waiting_on=waiting_on(c.court, it),
+                segment=jid.segment if jid else it.segment,
+                section=jid.section if jid else it.section,
+                permit_letter=jid.letter if jid else it.permit_letter,
             )
         )
     return result
 
 
+def waiting_on(court: str, it: ItemState) -> str | None:
+    """Who holds an item that is not with the engineer, in words a person can act on."""
+    if court == "vendor":
+        return it.vendor or "Vendor (none named in Light Plan)"
+    if court == "authority":
+        return f"Permit authority for {it.municipality}" if it.municipality else "Permit authority"
+    if court == "permitting":
+        return "Permitting"
+    return None
+
+
+def _wait_key(w: WorkItem):
+    """Waited longest first. Compares the date the wait started, not the day count, because some
+    rules count business days and others calendar days. Items without an age go last."""
+    started = w.age_from.toordinal() if w.age_from is not None else 0
+    return (w.age_days is None, started, -(w.age_days or 0), w.job_key)
+
+
 def sort_queue(items: list[WorkItem]) -> list[WorkItem]:
     """Oldest first; items without an age last; ties by job key."""
-    return sorted(
-        items,
-        key=lambda w: (w.age_days is None, -(w.age_days or 0), w.job_key),
-    )
+    return sorted(items, key=_wait_key)
+
+
+def oldest(items: list[WorkItem]) -> WorkItem | None:
+    """The item that has waited longest, whatever unit its age is counted in."""
+    aged = [w for w in items if w.age_days is not None]
+    return sort_queue(aged)[0] if aged else None
 
 
 def visible_markets(user: User, markets: MarketMap) -> set[str] | None:

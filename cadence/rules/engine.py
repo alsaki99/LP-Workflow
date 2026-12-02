@@ -72,6 +72,7 @@ class RuleSet:
                     action=spec.action,
                     age_basis=spec.age_basis,
                     stale_days=spec.stale_days,
+                    age_unit=spec.age_unit,
                 )
         return UNMATCHED
 

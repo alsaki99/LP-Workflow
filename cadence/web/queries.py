@@ -13,7 +13,13 @@ from cadence.core.models import DQIssue, User, WorkItem
 from cadence.core.vocab import COURTS, NO_ENGINEER_FOR_MARKET
 from cadence.rules.config import AppConfig
 from cadence.rules.stages import FLAG_TEXT, STAGE_IDS, STAGES, StageInfo, route_for
-from cadence.rules.workitems import can_view_item, queue_for, sort_queue, visible_markets
+from cadence.rules.workitems import (
+    can_view_item,
+    oldest,
+    queue_for,
+    sort_queue,
+    visible_markets,
+)
 from cadence.services import DataView
 from cadence.store.state import history
 from cadence.store.tables import DQIssueRow, SnapshotRecord
@@ -32,6 +38,10 @@ class QueueFilters:
     court: str | None = None
     stage: str | None = None
     engineer: str | None = None
+    project: str | None = None  # job ID parts (MARKET.PROJECT.SEGMENT.SECTION.LETTER)
+    segment: str | None = None
+    section: str | None = None
+    letter: str | None = None
 
     @classmethod
     def clean(
@@ -45,9 +55,21 @@ class QueueFilters:
         court=None,
         stage=None,
         engineer=None,
+        project=None,
+        segment=None,
+        section=None,
+        letter=None,
     ):
         def blank(v):
             return v.strip() if isinstance(v, str) and v.strip() else None
+
+        def part(v, width=0):
+            """A job ID part as typed: case and padding do not matter ("4" finds segment 004)."""
+            v = blank(v)
+            if v is None:
+                return None
+            v = v.upper()
+            return v.zfill(width) if width and v.isdigit() else v
 
         return cls(
             tab=tab if tab in ("actions", "waiting") else "actions",
@@ -59,15 +81,26 @@ class QueueFilters:
             court=court if court in COURTS or court == "any" else None,
             stage=stage if stage in STAGE_IDS else None,
             engineer=blank(engineer),
+            project=part(project),
+            segment=part(segment, 3),
+            section=part(section, 4),
+            letter=part(letter),
         )
 
     def as_query(self) -> dict[str, str]:
         d = {"tab": self.tab, "stale": self.stale}
-        for k in ("market", "vendor", "action", "q", "court", "stage", "engineer"):
+        for k in PARAM_NAMES[2:]:
             v = getattr(self, k)
             if v:
                 d[k] = v
         return d
+
+
+# Every list query parameter. tab and stale are always present; the rest only when set.
+PARAM_NAMES = (
+    "tab", "stale", "market", "vendor", "action", "q", "court", "stage", "engineer",
+    "project", "segment", "section", "letter",
+)  # fmt: skip
 
 
 @dataclass
@@ -79,6 +112,8 @@ class QueueResult:
     markets: list[str]
     vendors: list[str]
     actions: list[str]
+    projects: list[str] = field(default_factory=list)
+    letters: list[str] = field(default_factory=list)
 
 
 def user_queue(user: User, view: DataView, cfg: AppConfig, f: QueueFilters) -> QueueResult:
@@ -111,6 +146,14 @@ def user_queue(user: User, view: DataView, cfg: AppConfig, f: QueueFilters) -> Q
         out = [w for w in out if (w.vendor or "") == f.vendor]
     if f.action:
         out = [w for w in out if w.action == f.action]
+    for attr, want in (
+        ("project", f.project),
+        ("segment", f.segment),
+        ("section", f.section),
+        ("permit_letter", f.letter),
+    ):
+        if want:
+            out = [w for w in out if (getattr(w, attr) or "").upper() == want]
     if f.stale == "only":
         out = [w for w in out if w.is_stale]
     elif f.stale == "hide":
@@ -125,15 +168,17 @@ def user_queue(user: User, view: DataView, cfg: AppConfig, f: QueueFilters) -> Q
         markets=sorted({w.market for w in base}),
         vendors=sorted({w.vendor for w in base if w.vendor}),
         actions=sorted({w.action for w in base}),
+        projects=sorted({w.project for w in base if w.project}),
+        letters=sorted({w.permit_letter for w in base if w.permit_letter}),
     )
 
 
 def matches_text(w: WorkItem, needle: str) -> bool:
-    """Job ID, town, vendor or permit number contains the text, ignoring case."""
+    """Job ID, town, vendor, permit number or who it waits on contains the text, ignoring case."""
     n = needle.strip().lower()
     return bool(n) and any(
         n in (v or "").lower()
-        for v in (w.job_key, w.job_id, w.municipality, w.vendor, w.permit_number)
+        for v in (w.job_key, w.job_id, w.municipality, w.vendor, w.permit_number, w.waiting_on)
     )
 
 
@@ -159,6 +204,7 @@ class EngineerRow:
     oldest_days: int | None = None
     oldest_at_least: bool = False
     waiting: int = 0
+    oldest_business: bool = False
 
 
 @dataclass
@@ -177,16 +223,16 @@ def manager_summary(view: DataView, cfg: AppConfig) -> ManagerSummary:
     rows = []
     for u in sorted(cfg.users.with_role("engineer"), key=lambda u: u.name):
         acts = queue_for(u, view.work_items, "actions")
-        ages = [w for w in acts if w.age_days is not None]
-        oldest = max(ages, key=lambda w: w.age_days, default=None)
+        first = oldest(acts)
         rows.append(
             EngineerRow(
                 user_id=u.id,
                 name=u.name,
                 actions=len(acts),
                 stale=sum(1 for w in acts if w.is_stale),
-                oldest_days=oldest.age_days if oldest else None,
-                oldest_at_least=oldest.age_is_at_least if oldest else False,
+                oldest_days=first.age_days if first else None,
+                oldest_at_least=first.age_is_at_least if first else False,
+                oldest_business=bool(first and first.age_unit == "business_days"),
                 waiting=len(queue_for(u, view.work_items, "waiting")),
             )
         )
@@ -334,14 +380,14 @@ def paginate(items: list, page: int, size: int = PAGE_SIZE) -> tuple[list, int, 
 
 def queue_summary(items: list[WorkItem]) -> dict:
     """Numbers behind the one-sentence summary at the top of a list."""
-    aged = [w for w in items if w.age_days is not None]
-    oldest = max(aged, key=lambda w: w.age_days, default=None)
+    first = oldest(items)
     return {
         "n": len(items),
         "stale": sum(1 for w in items if w.is_stale),
-        "oldest_days": oldest.age_days if oldest else None,
-        "oldest_at_least": oldest.age_is_at_least if oldest else False,
-        "oldest_key": oldest.job_key if oldest else None,
+        "oldest_days": first.age_days if first else None,
+        "oldest_at_least": first.age_is_at_least if first else False,
+        "oldest_key": first.job_key if first else None,
+        "oldest_business": bool(first and first.age_unit == "business_days"),
     }
 
 
@@ -353,15 +399,15 @@ def vendor_rows(items: list[WorkItem], limit: int = 12) -> list[dict]:
             by[w.vendor or "No vendor"].append(w)
     rows = []
     for name, ws in by.items():
-        aged = [w for w in ws if w.age_days is not None]
-        oldest = max(aged, key=lambda w: w.age_days, default=None)
+        first = oldest(ws)
         rows.append(
             {
                 "vendor": name,
                 "count": len(ws),
                 "stale": sum(1 for w in ws if w.is_stale),
-                "oldest_days": oldest.age_days if oldest else None,
-                "oldest_at_least": oldest.age_is_at_least if oldest else False,
+                "oldest_days": first.age_days if first else None,
+                "oldest_at_least": first.age_is_at_least if first else False,
+                "oldest_business": bool(first and first.age_unit == "business_days"),
             }
         )
     rows.sort(key=lambda r: (-r["stale"], -r["count"], r["vendor"]))

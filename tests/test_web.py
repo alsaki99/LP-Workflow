@@ -176,7 +176,7 @@ def test_my_list_renders_for_an_engineer(client):
 
 def test_my_list_is_oldest_first(client):
     html = page(client, ENGINEER, "/").text
-    ages = [int(a) for a in re.findall(r'class="age[^"]*">(\d+)\+? days?', html)]
+    ages = [int(a) for a in re.findall(r'class="age[^"]*">(\d+)\+? (?:business )?days?', html)]
     assert ages and ages == sorted(ages, reverse=True)
 
 

@@ -482,7 +482,7 @@ def test_csv_matches_the_list_row_for_row(client):
         "court=any&stage=authority",
     ):
         rows = read_csv(as_user(client, MANAGER).get(f"/export/queue.csv?{qs}"))
-        assert rows[0][:3] == ["Job ID", "Market", "Vendor"]
+        assert rows[0][:6] == ["Job ID", "Market", "Project", "Segment", "Section", "Permit letter"]
         assert [r[0] for r in rows[1:]] == keys(client, MANAGER, qs), qs
         assert all(len(r) == len(rows[0]) for r in rows)
 

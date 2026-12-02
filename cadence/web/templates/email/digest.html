@@ -45,7 +45,7 @@
     <tr>
       <td style="padding:6px 8px 6px 0;border-bottom:1px solid #eef0f2;"><a href="{{ base_url }}/items/{{ w.job_key|urlq }}" style="color:#0b57d0;font-family:Consolas,Menlo,monospace;">{{ w.job_key }}</a></td>
       <td style="padding:6px 8px;border-bottom:1px solid #eef0f2;">{{ w.action }}</td>
-      <td style="padding:6px 0;border-bottom:1px solid #eef0f2;text-align:right;white-space:nowrap;">{{ w.age_days|age(w.age_is_at_least) }}{% if w.is_stale %} <span style="background:#fde7e9;color:#b42318;border-radius:10px;padding:1px 8px;font-size:12px;">stale</span>{% endif %}</td>
+      <td style="padding:6px 0;border-bottom:1px solid #eef0f2;text-align:right;white-space:nowrap;">{{ w.age_days|age(w.age_is_at_least, w.age_unit == 'business_days') }}{% if w.is_stale %} <span style="background:#fde7e9;color:#b42318;border-radius:10px;padding:1px 8px;font-size:12px;">stale</span>{% endif %}</td>
     </tr>
   {% endfor %}
   </table>

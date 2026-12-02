@@ -45,7 +45,7 @@
       <td><a href="/?{{ urlencode({'engineer': e.user_id}) }}">{{ e.name }}</a></td>
       <td class="num">{% if e.actions %}<a href="/?{{ urlencode({'engineer': e.user_id}) }}">{{ e.actions }}</a>{% else %}0{% endif %}</td>
       <td class="num">{% if e.stale %}<a class="stale-pill" href="/?{{ urlencode({'engineer': e.user_id, 'stale': 'only'}) }}" aria-label="{{ e.stale }} stale for {{ e.name }}">{{ e.stale }}</a>{% else %}0{% endif %}</td>
-      <td class="num">{{ e.oldest_days|age(e.oldest_at_least) }}</td>
+      <td class="num">{{ e.oldest_days|age(e.oldest_at_least, e.oldest_business) }}</td>
       <td class="num">{% if e.waiting %}<a href="/?{{ urlencode({'engineer': e.user_id, 'tab': 'waiting'}) }}">{{ e.waiting }}</a>{% else %}0{% endif %}</td>
     </tr>{% endfor %}</tbody>
   </table></div>
@@ -61,7 +61,7 @@
       <td>{{ v.vendor }}</td>
       <td class="num"><a href="/?{{ urlencode({'court': 'vendor', 'vendor': v.vendor}) }}">{{ v.count }}</a></td>
       <td class="num">{% if v.stale %}<a class="stale-pill" href="/?{{ urlencode({'court': 'vendor', 'vendor': v.vendor, 'stale': 'only'}) }}" aria-label="{{ v.stale }} stale for {{ v.vendor }}">{{ v.stale }}</a>{% else %}0{% endif %}</td>
-      <td class="num">{{ v.oldest_days|age(v.oldest_at_least) }}</td>
+      <td class="num">{{ v.oldest_days|age(v.oldest_at_least, v.oldest_business) }}</td>
     </tr>{% endfor %}</tbody>
   </table></div>
 </section>
