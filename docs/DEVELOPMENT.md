@@ -3,6 +3,14 @@
 This guide maps the code and explains how to make a change without breaking the import, queue,
 access-control, or privacy boundaries. For setup and daily operation, see the [runbook](RUNBOOK.md).
 
+## Toolchain
+
+* **Python 3.12** is the supported version (CI, the Dockerfile and all test runs use it). On 3.13 the
+  pinned `pydantic-core` has no wheel and `pip install` fails trying to compile it.
+* **Ruff is pinned to 0.1.11.** A newer Ruff reports `UP045` on the `Optional[X]` annotations in
+  `cadence/cli.py`; Typer 0.9 needs them, so do not change them. `make install` installs the pinned version.
+* Dependencies are exact pins. A dependency advisory scan is recorded in [AUDIT.md](AUDIT.md).
+
 ## Product boundary
 
 Cadence is a local, read-only work-queue view over exported Light Plan data. Data enters through a
@@ -61,6 +69,7 @@ report so that totals agree.
 | `config/` | Placeholder users and markets, business rules, and lesson tags |
 | `migrations/` | Versioned schema changes |
 | `tests/` | Synthetic unit, API, security, concurrency, and end-to-end checks |
+| `docs/` | Runbook, decisions, open questions, audit, the user-stories workbook (`Cadence_user_stories_review.xlsx`) and the original brief |
 | `scripts/` | Synthetic demo, browser journeys, UI audits, load checks, and container checks |
 
 ## Change workflow

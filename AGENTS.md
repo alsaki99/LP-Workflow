@@ -1,6 +1,6 @@
 # Instructions for an AI (or new developer) continuing Cadence
 
-Read this first, then `docs/NEXT_STEPS.md`. The original brief is `docs/Cadence_MVP_Build_Handover.md`;
+Read this first, then `docs/NEXT_STEPS.md` and the latest `docs/AUDIT.md`. The original brief is `docs/Cadence_MVP_Build_Handover.md`;
 sections 2 (rules), 6 (data contract), 7 (rules format) and 9 (interfaces) still govern.
 
 ## The non-negotiable rules
@@ -77,6 +77,8 @@ weeks old when changing them, and record why in `docs/DECISIONS.md`.
 
 ## Pitfalls already hit (do not rediscover them)
 
+* **Use Python 3.12.** On 3.13 the pinned `pydantic-core` has no wheel and `make install` fails. Ruff is pinned to
+  0.1.11; a newer Ruff flags the `Optional[X]` annotations in `cli.py` (see the Typer note below), so do not "fix" them.
 * **Typer 0.9 + Click:** Click must stay at 8.1.7. In `cli.py` use `Optional[X]`, not `X | None`, and do
   not add `from __future__ import annotations`.
 * **Email addresses contain dots.** Never use `Path.with_suffix` on a file named after an address; it

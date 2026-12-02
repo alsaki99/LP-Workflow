@@ -1,15 +1,5 @@
 # Decisions
 
-## Verification and portability updates
-
-* **2026-12-02 — Pin `tzdata==2026.6`.** The first clean Python 3.12 run on Windows could not load
-  `America/New_York` because Windows does not provide the IANA database that `zoneinfo` expects.
-  This package supplies it on Windows and remains a fallback on other platforms; the version was
-  released more than two weeks before this change.
-* **2026-12-02 — Include nested static assets in built wheels.** A wheel inspection showed the package
-  data patterns omitted the vendored font and its license files. Added explicit patterns for both
-  directories so installed distributions keep the same local assets as source checkouts.
-
 One line of reasoning each. Dates are 25 Nov 2026 unless noted. "Deviation" means the build differs from
 `docs/Cadence_MVP_Build_Handover.md`.
 
@@ -112,3 +102,19 @@ One line of reasoning each. Dates are 25 Nov 2026 unless noted. "Deviation" mean
 * Docker: the image runs from `/app` source (not a wheel) because `alembic.ini` and `migrations/` live
   beside the package. `CADENCE_ENV=production` is the image default, so it will not start until SSO
   exists; the compose file overrides nothing, so set `CADENCE_ENV=dev` in `.env` for a local trial.
+
+## Verification and portability updates
+
+* **2026-12-02 — Pin `tzdata==2026.6`.** The first clean Python 3.12 run on Windows could not load
+  `America/New_York` because Windows does not provide the IANA database that `zoneinfo` expects.
+  This package supplies it on Windows and remains a fallback on other platforms; the version was
+  released more than two weeks before this change.
+* **2026-12-02 — Include nested static assets in built wheels.** A wheel inspection showed the package
+  data patterns omitted the vendored font and its license files. Added explicit patterns for both
+  directories so installed distributions keep the same local assets as source checkouts.
+* **2026-12-02 — Add the user-stories workbook with names replaced by roles.** `docs/Cadence_user_stories_review.xlsx`
+  came from a team review draft that named real people and a vendor. The repository rule is no real names, so each
+  was replaced by a role ("the engineering manager", "a vendor") before committing; formulas and layout are unchanged.
+* **2026-12-02 — Dependency advisories are recorded, not fixed, in the audit.** Upgrading `starlette` and `fastapi`
+  is a framework change that must be checked against the Typer and Click pins, so it is a separate task
+  (`docs/AUDIT.md`, `docs/NEXT_STEPS.md`).

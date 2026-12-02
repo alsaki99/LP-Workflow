@@ -20,6 +20,8 @@ stores or serves real Light Plan data.
 
 ## 2. Setup
 
+Use **Python 3.12**. The pinned dependencies do not install on 3.13 (`pydantic-core` fails to build).
+
 ```bash
 make install                 # installs pinned dependencies and the cadence command
 cp .env.example .env         # then set CADENCE_SECRET_KEY to a long random string
@@ -57,6 +59,28 @@ Age bases: `field:<date field>`, `first_seen_in_state` or `none`. `age_unit` can
 `emit_removed_events: false`.
 
 The shipped files are placeholders (`@example.com`). Do not commit real names to a shared repository.
+
+### Settings reference
+
+Every setting is an environment variable (or a line in `.env`) with the `CADENCE_` prefix, read only by
+`cadence/settings.py`. `.env.example` lists them all.
+
+| Variable | Default | What it does |
+|---|---|---|
+| `ENV` | `dev` | `dev`, `test` or `production`. Production refuses to start while only the dev login exists |
+| `SECRET_KEY` | none | Signs sessions and form tokens. Required outside `test`; 16 or more characters in production. All workers must share it |
+| `DATABASE_URL` | `sqlite:///data/cadence.db` | SQLite file or `postgresql+psycopg://...` (section 11) |
+| `CONFIG_DIR`, `DATA_DIR`, `OUTBOX_DIR` | `config`, `data`, `outbox` | Where config files, imports (`data/incoming/`) and digest files live |
+| `AUTH_MODE` | `dev` | `dev` login; `none` is for tests only; `sso` is reserved and refuses to start |
+| `BASE_URL` | `http://localhost:8000` | Used for links in digests. An `https://` value also marks session cookies secure |
+| `STALE_DATA_HOURS` | `30` | Age of the latest import after which every page and digest warns |
+| `EMAIL_BACKEND` | `file` | `file`, `smtp` or `disabled` |
+| `EMAIL_FROM`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_STARTTLS` | `cadence@example.com`, empty, `587`, empty, empty, `true` | SMTP relay details (only with `EMAIL_BACKEND=smtp`) |
+| `DIGEST_MAX_ITEMS` | `25` | Items listed per digest |
+| `TIMEZONE` | `America/New_York` | Business time zone for "today" and ages |
+| `FEATURE_LESSONS` | `true` | Turns lesson capture and the Lessons page on or off |
+| `MAX_UPLOAD_MB` | `20` | Largest file the Imports page accepts |
+| `SESSION_HOURS` | `12` | Idle time before signing in again (section 11) |
 
 ## 4. Importing real files
 
@@ -169,7 +193,7 @@ folder) and runs the app, an import and a digest; the CI `image` job does the re
 
 ## 10. Checks and tests
 
-`make check` runs `ruff check`, `ruff format --check` and the whole test suite (about 40 seconds,
+`make check` runs `ruff check`, `ruff format --check` and the whole test suite (1 to 2 minutes,
 no network). The end-to-end test generates three synthetic days, imports them, evolves the data,
 uploads through the UI and checks manager totals against the reconcile report.
 

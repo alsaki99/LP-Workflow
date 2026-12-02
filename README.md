@@ -23,9 +23,9 @@ browser. Data comes in only as exported files (`.json`, `.csv` or `.xlsx`). LP s
 ## Quick start
 
 ```bash
-python3.12 -m venv .venv && source .venv/bin/activate
+python3.12 -m venv .venv && source .venv/bin/activate   # use Python 3.12; 3.13 cannot build the pinned dependencies
 make install                 # pinned dependencies + the `cadence` command
-make check                   # lint, format check and all tests (about 40 s, no network)
+make check                   # lint, format check and all tests (1 to 2 minutes, no network)
 make demo                    # synthetic data: builds a demo database
 CADENCE_DATABASE_URL=sqlite:///data/demo.db make run     # http://127.0.0.1:8000
 ```
@@ -106,15 +106,20 @@ cadence/
   store/       tables, importer, differ, current state
   rules/       config loader, engine, assignment, aging, work items   (pure functions)
   lessons/     picks rejection records worth keeping
-  reports/     reconcile report
+  reports/     reconcile report, export profile
   digest/      builder, backends (file, SMTP, disabled), runner
   web/         FastAPI app, auth seam, JSON API, HTML views, templates, CSS
   services.py  the one place that turns database + config into what every screen shows
+  format.py    date and age formatting shared by pages, CLI and email
+  fixtures_gen.py  the synthetic export generator
   cli.py       the command line
 config/        rules.yaml, markets.yaml, users.yaml, lesson_tags.yaml (placeholders only)
 migrations/    Alembic
 tests/         pytest; synthetic data only
-docs/          runbook, decisions, open questions, swimlane mapping, original handover
+scripts/       demo, browser journeys, UI audit, brute-force crawler, scale and image checks
+docs/          runbook, decisions, open questions, swimlane mapping, audit, original handover
+.github/       CI workflow and pull request template
+Dockerfile, docker-compose.yml   the container image and its scheduled jobs
 ```
 
 ## Security model
@@ -138,9 +143,11 @@ docs/          runbook, decisions, open questions, swimlane mapping, original ha
 | `docs/DECISIONS.md` | Every deviation from the brief, with reasons |
 | `docs/QUESTIONS.md` | Open decisions for the team |
 | `docs/SWIMLANE_MAPPING.md` | How the engineering swimlanes map to the rules |
+| `docs/AUDIT.md` | The latest whole-repository audit: what was checked, what needs a decision |
 | `docs/WORKFLOWS.md` | What was found by using the app as an engineer and a manager, and what changed |
 | `docs/UI.md` | Design system, rules for the interface, how to audit it and how to rebrand it |
 | `docs/Cadence_MVP_Build_Handover.md` | The original build brief |
+| `docs/Cadence_user_stories_review.xlsx` | Who uses Cadence and what they need, with 27 open decisions, for the team review (names replaced with roles) |
 
 ## Licence
 

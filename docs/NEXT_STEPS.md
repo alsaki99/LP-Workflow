@@ -9,6 +9,10 @@ source, synthetic fixtures, and documentation. After the first push, review the 
 enable secret scanning and branch protection in GitHub if the owner wants those controls. The image
 and cross-browser jobs provide deployment and browser checks beyond the local SQLite suite.
 
+For the latest list of findings that need a decision, including dependency advisories, see `docs/AUDIT.md`.
+`docs/Cadence_user_stories_review.xlsx` is the working list of who needs what and 27 open decisions (D1 to D27);
+go through it with the team, then move the answers into `docs/QUESTIONS.md` and `config/`.
+
 ## 1. Needs a person with the real export (blocks everything below)
 
 * Run the four review gates in `docs/PROGRESS.md`. Start with `cadence reconcile` against the daily
@@ -24,16 +28,19 @@ and cross-browser jobs provide deployment and browser checks beyond the local SQ
    (probably OpenID Connect against the company's identity provider; ask IT which), map the signed-in
    email to `users.yaml`, allow `CADENCE_AUTH_MODE=sso` in `web/app.py:check_startup`, and add tests.
    Remove the dev login from any production configuration. Needs IT input.
-2. **Hosting and the container.** Get the image building in CI, then deploy to whatever container host
+2. **Upgrade the pinned web dependencies.** `starlette`, `fastapi`, `python-multipart` and `jinja2` have
+   published advisories (`docs/AUDIT.md`). Upgrade them together in one change, check the Typer and Click
+   pins still hold, and run the full check and the three user-level tools. Do this before any shared use.
+3. **Hosting and the container.** Get the image building in CI, then deploy to whatever container host
    IT approves. Persistent storage for the SQLite file (or move to Postgres, below) and scheduled jobs
    for `import-latest` and `digest run`.
-3. **Scheduled data access.** Today an admin uploads files. Agree with the team that produces the export
+4. **Scheduled data access.** Today an admin uploads files. Agree with the team that produces the export
    how a file reaches `data/incoming/` automatically. The digest is only as fresh as this.
-4. **Email.** `FileBackend` and `SmtpBackend` exist. Add a Microsoft Graph backend if SMTP relay is not
+5. **Email.** `FileBackend` and `SmtpBackend` exist. Add a Microsoft Graph backend if SMTP relay is not
    available (`EmailBackend` protocol; there is a fake-SMTP test to copy).
-5. **Managed Postgres validation.** The project has a Postgres 16 test suite and CI job. Validate the
+6. **Managed Postgres validation.** The project has a Postgres 16 test suite and CI job. Validate the
    approved hosted version, TLS, connection limits, backups, and restore procedure before use.
-6. **Tighten the reconcile report** once the real daily report's logic is known; the buckets are
+7. **Tighten the reconcile report** once the real daily report's logic is known; the buckets are
    approximations (`reports/reconcile.py`).
 
 ## 3. Features the brief deliberately left for later

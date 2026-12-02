@@ -3,6 +3,11 @@
 Nothing here blocks the build; each one changes config or one adapter, not the design. Items marked
 **(handover §12)** are the decisions the handover already left open.
 
+The user-stories workbook (`docs/Cadence_user_stories_review.xlsx`) holds a wider list of 27 decisions (D1 to D27)
+for the team review, covering scope, ownership, vendors, sign-in and rollout. Several restate the questions below
+(for example its D15 and D16 and questions 2 and 5 here). After the review, record each answer in this file or in
+`config/` so there is one list.
+
 ## Decisions for the team (handover §12)
 
 1. **Who owns "Permit Rejected while Engineering Approved" (rule R05)?** Currently the engineer

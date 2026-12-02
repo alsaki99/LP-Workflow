@@ -4,7 +4,7 @@
 on synthetic data. It does **not** mean validated against real Light Plan data; the four review gates at
 the bottom are still open and need a person with the real export.
 
-The imported MVP's historical checks and user-level walkthroughs are recorded below. A fresh Python
+A whole-repository audit is recorded in `docs/AUDIT.md`. The imported MVP's historical checks and user-level walkthroughs are recorded below. A fresh Python
 3.12 verification for the repository import is recorded at the end.
 
 - [x] 1 Repository skeleton: `pyproject.toml`, `Makefile`, `.gitignore`, `.env.example`, `requirements*.txt`
@@ -75,3 +75,13 @@ The imported MVP's historical checks and user-level walkthroughs are recorded be
   all passed; the report confirmed every kept record belongs to exactly one court.
 * The local Docker daemon was unavailable. The GitHub Actions image build remains the container
   verification gate.
+
+## Repository audit (2026-12-02)
+
+* Linux, Python 3.12, pinned tools: Ruff check and format passed; pytest passed (453 passed, 2 skipped).
+* Python 3.13 cannot install the pinned dependencies, and a newer Ruff fails the lint step on `cadence/cli.py`;
+  both are now stated in the docs.
+* `pip-audit` found advisories in `starlette`, `fastapi`, `python-multipart` and `jinja2` (and `pytest`, development
+  only). Not upgraded; tracked in `docs/NEXT_STEPS.md`.
+* Docs brought in line with the code (layout, settings reference, timings) and the user-stories workbook added.
+  Full list in `docs/AUDIT.md`.
