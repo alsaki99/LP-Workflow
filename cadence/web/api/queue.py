@@ -9,14 +9,14 @@ from fastapi import APIRouter, Depends, Query
 from cadence.core.models import User
 from cadence.rules.workitems import visible_markets
 from cadence.web.deps import AppContext, ctx, current_user
-from cadence.web.queries import QueueFilters, user_queue, work_item_json
+from cadence.web.queries import QueueFilters, markets_of, user_queue, work_item_json
 
 router = APIRouter(prefix="/api", tags=["queue"])
 
 
 @router.get("/me", summary="The signed-in user, their roles and markets")
 def me(user: User = Depends(current_user), c: AppContext = Depends(ctx)):
-    markets = visible_markets(user, c.cfg.markets)
+    markets = visible_markets(user, markets_of(c.view(), c.cfg))
     return {
         "id": user.id,
         "name": user.name,

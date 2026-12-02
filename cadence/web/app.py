@@ -241,7 +241,17 @@ def create_app(settings: Settings | None = None, clock: Clock | None = None) -> 
     from cadence.web.api import items as api_items
     from cadence.web.api import manager as api_manager
     from cadence.web.api import queue as api_queue
-    from cadence.web.views import admin, auth_views, export, find, items, lessons, manager, queue
+    from cadence.web.views import (
+        admin,
+        auth_views,
+        export,
+        find,
+        items,
+        lessons,
+        manager,
+        queue,
+        workflow,
+    )
 
     for r in (
         api_queue.router,
@@ -251,6 +261,7 @@ def create_app(settings: Settings | None = None, clock: Clock | None = None) -> 
         queue.router,
         find.router,
         export.router,
+        workflow.router,  # before items: /items/<job>/decide must not be read as a job ID
         items.router,
         manager.router,
         admin.router,

@@ -1,0 +1,154 @@
+"""Plain records for the workflow features. Pure data; no database types."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from datetime import date, datetime
+
+APPROVE, SEND_BACK, REOPEN = "approve", "send_back", "reopen"
+ACTIONS = (APPROVE, SEND_BACK, REOPEN)
+ACTION_LABELS = {
+    APPROVE: "Approve",
+    SEND_BACK: "Send back with a redline",
+    REOPEN: "Reopen for re-engineering",
+}
+ACTION_PAST = {APPROVE: "Approved", SEND_BACK: "Sent back", REOPEN: "Reopened"}
+# What Light Plan should show once a decision is applied (docs/LP_BOT.md).
+TARGET_STATUS = {
+    APPROVE: "Engineering Approved",
+    SEND_BACK: "Engineering Redline",
+    REOPEN: "Engineering in Progress",
+}
+OTHER = "other"  # the reason choice that takes the person's own words
+
+# Sync with Light Plan, worked out from the exports (never stored on the decision itself).
+PENDING, CONFIRMED, CONTRADICTED = "pending", "confirmed", "contradicted"
+SYNC_LABELS = {
+    PENDING: "Waiting for Light Plan",
+    CONFIRMED: "Confirmed by a Light Plan export",
+    CONTRADICTED: "Light Plan shows something else",
+}
+
+# Re-engineering stages (docs/PLAN.md). Closed and re-approved end an escalation.
+ESC_STAGES = (
+    ("raised", "Raised"),
+    ("triaged", "Triaged"),
+    ("with_vendor", "With the vendor"),
+    ("engineering_review", "Engineering review"),
+    ("reapproved", "Re-approved"),
+    ("closed", "Closed"),
+)
+ESC_STAGE_LABELS = dict(ESC_STAGES)
+ESC_DONE = ("reapproved", "closed")
+
+
+@dataclass(frozen=True)
+class Decision:
+    id: int
+    job_key: str
+    objectid: int
+    job_id: str
+    market: str
+    action: str
+    reason_code: str | None
+    reason_text: str | None
+    redline_due_on: date | None
+    based_on_status: str
+    based_on_permit_status: str
+    based_on_import_id: int
+    decided_by: str
+    decided_at: datetime
+    prev_hash: str
+    row_hash: str
+
+
+@dataclass(frozen=True)
+class Forecast:
+    id: int
+    job_key: str
+    for_status: str
+    for_permit_status: str
+    forecast_on: date
+    entered_by: str
+    entered_at: datetime
+
+
+@dataclass(frozen=True)
+class Note:
+    id: int
+    job_key: str
+    reason_code: str | None
+    reason_text: str | None
+    written_by: str
+    written_at: datetime
+
+    @property
+    def text(self) -> str:
+        """What to show: the reason from the list, the person's own words, or both."""
+        parts = [p for p in (self.reason_code, self.reason_text) if p]
+        return ": ".join(parts)
+
+
+@dataclass(frozen=True)
+class Cover:
+    """An engineer added to a market by a manager. Ended covers are kept for history."""
+
+    id: int
+    market: str
+    engineer: str
+    starts_on: date | None
+    ends_on: date | None
+    added_by: str
+    added_at: datetime
+    ended_by: str | None = None
+    ended_at: datetime | None = None
+
+    def active_on(self, day: date) -> bool:
+        if self.ended_at is not None:
+            return False
+        if self.starts_on is not None and day < self.starts_on:
+            return False
+        return self.ends_on is None or day <= self.ends_on
+
+
+@dataclass(frozen=True)
+class Step:
+    step: str  # triaged | closed
+    owner: str | None
+    note: str | None
+    taken_by: str
+    taken_at: datetime
+
+
+@dataclass(frozen=True)
+class Escalation:
+    id: int
+    job_key: str
+    objectid: int
+    job_id: str
+    market: str
+    source: str  # decision | detected
+    decision_id: int | None
+    reason_code: str | None
+    reason_text: str | None
+    raised_by: str | None
+    raised_at: datetime
+    steps: tuple[Step, ...] = field(default_factory=tuple)
+
+    @property
+    def owner(self) -> str | None:
+        owners = [s.owner for s in self.steps if s.step == "triaged" and s.owner]
+        return owners[-1] if owners else None
+
+
+@dataclass
+class WorkflowRecords:
+    """Everything LP-Workflow has recorded, as loaded from the database."""
+
+    decisions: list[Decision] = field(default_factory=list)
+    forecasts: list[Forecast] = field(default_factory=list)
+    notes: list[Note] = field(default_factory=list)
+    covers: list[Cover] = field(default_factory=list)
+    escalations: list[Escalation] = field(default_factory=list)
+    # (objectid, new engineering status, import id) for status changes seen after decisions
+    status_changes: set[tuple[int, str, int]] = field(default_factory=set)

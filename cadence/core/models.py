@@ -150,6 +150,20 @@ class WorkItem(BaseModel):
     segment: str | None = None  # job ID parts (MARKET.PROJECT.SEGMENT.SECTION.LETTER)
     section: str | None = None
     permit_letter: str | None = None
+    # Recorded in LP-Workflow itself (docs/PLAN.md). None when nothing is recorded.
+    covered_by: list[str] = Field(default_factory=list)  # engineers here through coverage
+    vendor_forecast: date | None = None  # the vendor's own date; late after it
+    redline_due: date | None = None  # a send-back's return date (2 business days)
+    note: str | None = None  # the latest note on why it is on a list
+    note_by: str | None = None
+    decision_id: int | None = None  # the latest decision made in LP-Workflow
+    decision_action: str | None = None
+    decision_sync: str | None = None  # pending | confirmed | contradicted
+    decision_by: str | None = None
+    decision_on: date | None = None
+    escalation_id: int | None = None  # the latest re-engineering escalation
+    escalation_stage: str | None = None
+    escalation_open: bool = False
 
 
 class User(BaseModel):

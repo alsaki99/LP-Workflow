@@ -27,6 +27,8 @@
         <a href="/manager" {% if nav == '/manager' %}aria-current="page"{% endif %}>{{ icon('users') }}Team</a>
         <a href="/exceptions" {% if nav == '/exceptions' %}aria-current="page"{% endif %}>{{ icon('triangle-alert') }}Exceptions</a>
       {% endif %}
+      {% if user.has_role('engineer', 'manager', 'admin') %}<a href="/reengineering" {% if nav == '/reengineering' %}aria-current="page"{% endif %}>{{ icon('pencil-ruler') }}Re-engineering</a>{% endif %}
+      {% if user.has_role('manager', 'admin') %}<a href="/coverage" {% if nav == '/coverage' %}aria-current="page"{% endif %}>{{ icon('users') }}Coverage</a>{% endif %}
       {% if feature_lessons %}<a href="/lessons" {% if nav == '/lessons' %}aria-current="page"{% endif %}>{{ icon('notebook-text') }}Lessons</a>{% endif %}
       {% if user.has_role('admin') %}<a href="/admin/imports" {% if nav == '/admin/imports' %}aria-current="page"{% endif %}>{{ icon('upload') }}Imports</a>{% endif %}
     </nav>

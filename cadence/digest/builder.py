@@ -75,7 +75,9 @@ def build_digest(
         "digest_date": digest_date,
     }
     if actions:
-        subject = f"LP-Workflow: {len(actions)} item{'s' if len(actions) != 1 else ''} waiting on you"
+        subject = (
+            f"LP-Workflow: {len(actions)} item{'s' if len(actions) != 1 else ''} waiting on you"
+        )
         if ctx["stale_count"]:
             subject += f" ({ctx['stale_count']} late)"
     else:

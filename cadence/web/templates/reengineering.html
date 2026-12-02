@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icon, jid, court %}
+{% block title %}Re-engineering{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Re-engineering</h1>
+    <p class="lead">Approved jobs sent back for more engineering. LP-Workflow tracks these itself: they start when someone reopens a job here, or when an export clears a job's engineering approved date.</p>
+  </div>
+</div>
+<nav class="tabs" aria-label="Which escalations">
+  <a href="/reengineering?show=open" {% if show == 'open' %}aria-current="page"{% endif %}>Open</a>
+  <a href="/reengineering?show=all" {% if show == 'all' %}aria-current="page"{% endif %}>All, including closed</a>
+</nav>
+{% if rows %}
+<div class="table-wrap" tabindex="0" role="region" aria-label="Re-engineering escalations">
+<table class="grid stack">
+  <caption class="sr-only">{{ rows|length }} escalations, newest first</caption>
+  <thead><tr><th scope="col">Job ID</th><th scope="col">Stage</th><th scope="col">Owner</th><th scope="col">Raised</th><th scope="col">Reason</th></tr></thead>
+  <tbody>
+  {% for r in rows %}
+  <tr>
+    <td data-label="Job ID">{{ jid(r.w.job_key, true) }}{% if r.w.municipality %}<div class="sub">{{ r.w.municipality }}</div>{% endif %}</td>
+    <td data-label="Stage"><span><strong>{{ r.label }}</strong><span class="sub waiting-on">{{ r.w.action }}</span></span></td>
+    <td data-label="Owner">{{ names.get(r.e.owner, r.e.owner) if r.e.owner else 'Not named yet' }}</td>
+    <td data-label="Raised" class="nowrap"><span>{{ r.e.raised_at|date }}<span class="sub waiting-on">{% if r.e.source == 'detected' %}Seen in a Light Plan export{% else %}By {{ names.get(r.e.raised_by, r.e.raised_by) }}{% endif %}</span></span></td>
+    <td data-label="Reason">{{ r.e.reason_code or r.e.reason_text or 'Not given' }}</td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+<p class="muted small">{{ rows|length }} escalation{{ 's' if rows|length != 1 }}. Open a job to name an owner or close it.</p>
+{% else %}
+<div class="empty"><h2>{% if show == 'open' %}No open re-engineering{% else %}No re-engineering yet{% endif %}</h2><p>Reopen an approved job from its page when it needs more engineering. It will show here until it is approved again or a manager closes it.</p></div>
+{% endif %}
+{% endblock %}

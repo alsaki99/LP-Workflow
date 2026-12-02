@@ -12,15 +12,19 @@ import typer
 from cadence.core.clock import SystemClock
 from cadence.settings import get_settings
 
-app = typer.Typer(help="LP-Workflow: work queues and decisions for OSP engineering.", no_args_is_help=True)
+app = typer.Typer(
+    help="LP-Workflow: work queues and decisions for OSP engineering.", no_args_is_help=True
+)
 fixtures_app = typer.Typer(help="Synthetic test data.", no_args_is_help=True)
 config_app = typer.Typer(help="Configuration.", no_args_is_help=True)
 db_app = typer.Typer(help="Database.", no_args_is_help=True)
 digest_app = typer.Typer(help="Daily email digest.", no_args_is_help=True)
+decisions_app = typer.Typer(help="The decision log.", no_args_is_help=True)
 app.add_typer(fixtures_app, name="fixtures")
 app.add_typer(config_app, name="config")
 app.add_typer(db_app, name="db")
 app.add_typer(digest_app, name="digest")
+app.add_typer(decisions_app, name="decisions")
 
 logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s %(message)s")
 
@@ -191,7 +195,7 @@ def reconcile_cmd(out: Optional[Path] = typer.Option(None, help="Also write CSV 
     if view.import_id is None:
         typer.echo("No imports yet.")
         raise typer.Exit(1)
-    report = build_report(view, cfg.get().markets, reader.clock.today())
+    report = build_report(view, view.markets or cfg.get().markets, reader.clock.today())
     typer.echo(f"Import {view.import_id}: {view.source_name} (as of {view.data_as_of})\n")
     typer.echo(report.as_text())
     if out:
@@ -236,3 +240,35 @@ def digest_run(
 
 if __name__ == "__main__":
     app()
+
+
+@decisions_app.command("verify")
+def decisions_verify():
+    """Check that no decision has been changed or removed (the hash chain is intact)."""
+    from cadence.store.workflow import chain_problems
+
+    n, problems = chain_problems(_sessions())
+    if problems:
+        typer.echo(f"PROBLEM: the decision log has {len(problems)} problem(s):")
+        for p in problems:
+            typer.echo(f"  {p}")
+        raise typer.Exit(1)
+    typer.echo(f"OK: {n} decision(s); the chain is intact.")
+
+
+@app.command("lp-updates")
+def lp_updates_cmd(
+    out: Optional[Path] = typer.Option(None, help="Write the CSV here instead of printing it"),
+):
+    """Decisions Light Plan does not show yet, with the exact field changes (docs/LP_BOT.md)."""
+    from cadence.web.queries import lp_update_rows
+    from cadence.web.views.workflow import lp_updates_csv
+
+    reader, _ = _reader()
+    rows = lp_update_rows(reader.view())
+    body = lp_updates_csv(rows)
+    if out:
+        Path(out).write_text("\ufeff" + body, encoding="utf-8")
+        typer.echo(f"OK: wrote {len(rows)} pending decision(s) to {out}")
+    else:
+        typer.echo(body, nl=False)

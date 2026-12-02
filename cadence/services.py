@@ -17,10 +17,13 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from cadence.core.clock import Clock
 from cadence.core.models import DQIssue, ItemState, WorkItem
-from cadence.rules.config import AppConfig, ConfigError, load_config
+from cadence.rules.config import AppConfig, ConfigError, MarketMap, load_config
 from cadence.rules.workitems import build_work_items
+from cadence.store import workflow as wf_store
 from cadence.store.state import latest_import, load_current_items
 from cadence.store.tables import DQIssueRow, ImportRow
+from cadence.workflow import logic as wf
+from cadence.workflow.model import Decision, WorkflowRecords
 
 log = logging.getLogger("cadence.config")
 
@@ -37,6 +40,13 @@ class DataView:
     work_items: list[WorkItem] = field(default_factory=list)
     stored_issues: list[DQIssue] = field(default_factory=list)
     computed_issues: list[DQIssue] = field(default_factory=list)
+    # Workflow records (docs/PLAN.md). `items` is what Light Plan exported; `effective` adds the
+    # decisions Light Plan does not show yet. `markets` is markets.yaml plus coverage.
+    effective: dict[str, ItemState] = field(default_factory=dict)
+    markets: MarketMap | None = None
+    records: WorkflowRecords = field(default_factory=WorkflowRecords)
+    decisions: dict[str, list[Decision]] = field(default_factory=dict)
+    coverers: dict[str, set[str]] = field(default_factory=dict)
 
     @property
     def by_key(self) -> dict[str, WorkItem]:
@@ -115,7 +125,12 @@ class Reader:
         cfg = self.config.get()
         with self.sessions() as s:
             latest = latest_import(s)
-            key = (latest.id if latest else None, self.config.signature(), self.clock.today())
+            key = (
+                latest.id if latest else None,
+                self.config.signature(),
+                self.clock.today(),
+                wf_store.signature(s),
+            )
             with self._lock:
                 if self._view is not None and key == self._key:
                     self._view.data_is_stale = self._is_stale(latest)
@@ -132,9 +147,15 @@ class Reader:
 
     def _build(self, s: Session, latest: ImportRow | None, cfg: AppConfig) -> DataView:
         if latest is None:
-            return DataView(None, None, None, True)
+            return DataView(None, None, None, True, markets=cfg.markets)
         items = load_current_items(s)
-        built = build_work_items(items, cfg.rules, cfg.markets, self.clock)
+        records = wf_store.load_records(s)
+        today = self.clock.today()
+        markets, coverers = wf.effective_markets(cfg.markets, records.covers, today)
+        ov = wf.overlay(items, records.decisions, latest.id, records.status_changes)
+        built = build_work_items(ov.items, cfg.rules, markets, self.clock)
+        effective = {i.job_key: i for i in ov.items}
+        work_items = wf.finish(built.items, effective, records, ov.latest, coverers, today)
         stored = [
             DQIssue(
                 code=r.code, objectid=r.objectid, job_id=r.job_id, field=r.field, message=r.message
@@ -149,7 +170,12 @@ class Reader:
             row_count=latest.row_count,
             record_count=latest.record_count,
             items={i.job_key: i for i in items},
-            work_items=built.items,
+            work_items=work_items,
             stored_issues=stored,
-            computed_issues=built.issues,
+            computed_issues=built.issues + ov.issues,
+            effective=effective,
+            markets=markets,
+            records=records,
+            decisions=ov.history,
+            coverers=coverers,
         )

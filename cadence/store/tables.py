@@ -169,3 +169,146 @@ class LessonCandidate(Base):
     reason_tag: Mapped[str | None] = mapped_column(Text, nullable=True)
     tagged_by: Mapped[str | None] = mapped_column(Text, nullable=True)
     tagged_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+
+
+# ---- Workflow records kept by LP-Workflow itself (docs/PLAN.md, Phases 2 to 4) ----------------
+# Every table below is append-only: rows are never changed or removed. A correction is a new row.
+# Database triggers enforce it (see APPEND_ONLY_TABLES and append_only_ddl), and decisions also
+# carry a hash chain so tampering outside the database's rules can be detected.
+
+
+class DecisionRow(Base):
+    """An engineering decision made in LP-Workflow. The official record (team decision D19)."""
+
+    __tablename__ = "decisions"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    job_key: Mapped[str] = mapped_column(Text, index=True)
+    objectid: Mapped[int] = mapped_column(BigInteger)
+    job_id: Mapped[str] = mapped_column(Text)
+    market: Mapped[str] = mapped_column(Text)
+    action: Mapped[str] = mapped_column(String(32))  # approve | send_back | reopen
+    reason_code: Mapped[str | None] = mapped_column(Text, nullable=True)
+    reason_text: Mapped[str | None] = mapped_column(Text, nullable=True)
+    redline_due_on: Mapped[date | None] = mapped_column(Date, nullable=True)
+    based_on_status: Mapped[str] = mapped_column(Text)
+    based_on_permit_status: Mapped[str] = mapped_column(Text)
+    based_on_import_id: Mapped[int] = mapped_column(Integer)
+    decided_by: Mapped[str] = mapped_column(String(255))
+    decided_at: Mapped[datetime] = mapped_column(UTCDateTime())
+    prev_hash: Mapped[str] = mapped_column(String(64))
+    row_hash: Mapped[str] = mapped_column(String(64), unique=True)
+
+
+class VendorForecastRow(Base):
+    """The date a vendor says it will finish the step it holds, entered by engineering."""
+
+    __tablename__ = "vendor_forecasts"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    job_key: Mapped[str] = mapped_column(Text, index=True)
+    objectid: Mapped[int] = mapped_column(BigInteger)
+    job_id: Mapped[str] = mapped_column(Text)
+    for_status: Mapped[str] = mapped_column(Text)
+    for_permit_status: Mapped[str] = mapped_column(Text)
+    forecast_on: Mapped[date] = mapped_column(Date)
+    entered_by: Mapped[str] = mapped_column(String(255))
+    entered_at: Mapped[datetime] = mapped_column(UTCDateTime())
+
+
+class ItemNoteRow(Base):
+    """Why an item is on someone's list, in their words or from the reason list."""
+
+    __tablename__ = "item_notes"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    job_key: Mapped[str] = mapped_column(Text, index=True)
+    objectid: Mapped[int] = mapped_column(BigInteger)
+    job_id: Mapped[str] = mapped_column(Text)
+    reason_code: Mapped[str | None] = mapped_column(Text, nullable=True)
+    reason_text: Mapped[str | None] = mapped_column(Text, nullable=True)
+    written_by: Mapped[str] = mapped_column(String(255))
+    written_at: Mapped[datetime] = mapped_column(UTCDateTime())
+
+
+class CoverageChangeRow(Base):
+    """A manager adding an engineer to a market (optionally for dates), or ending that cover."""
+
+    __tablename__ = "coverage_changes"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    action: Mapped[str] = mapped_column(String(16))  # add | end
+    market: Mapped[str] = mapped_column(Text)
+    engineer: Mapped[str] = mapped_column(String(255))
+    starts_on: Mapped[date | None] = mapped_column(Date, nullable=True)
+    ends_on: Mapped[date | None] = mapped_column(Date, nullable=True)
+    ends_change_id: Mapped[int | None] = mapped_column(Integer, nullable=True)  # for action=end
+    changed_by: Mapped[str] = mapped_column(String(255))
+    changed_at: Mapped[datetime] = mapped_column(UTCDateTime())
+
+
+class EscalationRow(Base):
+    """A job sent back for re-engineering after approval (E14, D17). Tracked only here."""
+
+    __tablename__ = "escalations"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    job_key: Mapped[str] = mapped_column(Text, index=True)
+    objectid: Mapped[int] = mapped_column(BigInteger)
+    job_id: Mapped[str] = mapped_column(Text, index=True)
+    market: Mapped[str] = mapped_column(Text)
+    source: Mapped[str] = mapped_column(String(16))  # decision | detected
+    decision_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    import_id: Mapped[int | None] = mapped_column(Integer, nullable=True)  # for detected
+    reason_code: Mapped[str | None] = mapped_column(Text, nullable=True)
+    reason_text: Mapped[str | None] = mapped_column(Text, nullable=True)
+    raised_by: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    raised_at: Mapped[datetime] = mapped_column(UTCDateTime())
+
+
+class EscalationStepRow(Base):
+    """A manager triaging (naming an owner) or closing a re-engineering escalation."""
+
+    __tablename__ = "escalation_steps"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    escalation_id: Mapped[int] = mapped_column(Integer, index=True)
+    step: Mapped[str] = mapped_column(String(16))  # triaged | closed
+    owner: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    note: Mapped[str | None] = mapped_column(Text, nullable=True)
+    taken_by: Mapped[str] = mapped_column(String(255))
+    taken_at: Mapped[datetime] = mapped_column(UTCDateTime())
+
+
+APPEND_ONLY_TABLES = (
+    "decisions",
+    "vendor_forecasts",
+    "item_notes",
+    "coverage_changes",
+    "escalations",
+    "escalation_steps",
+)
+
+
+def append_only_ddl(dialect: str) -> list[str]:
+    """SQL that makes the workflow tables refuse UPDATE and DELETE (used by create_all and the
+    migration, so tests and real databases get the same protection)."""
+    if dialect == "sqlite":
+        out = []
+        for t in APPEND_ONLY_TABLES:
+            for op in ("UPDATE", "DELETE"):
+                out.append(
+                    f"CREATE TRIGGER IF NOT EXISTS {t}_no_{op.lower()} BEFORE {op} ON {t} "
+                    f"BEGIN SELECT RAISE(ABORT, '{t} is append-only'); END"
+                )
+        return out
+    if dialect == "postgresql":
+        out = [
+            "CREATE OR REPLACE FUNCTION lpw_append_only() RETURNS trigger AS $$ BEGIN "
+            "RAISE EXCEPTION USING MESSAGE = TG_TABLE_NAME || ' is append-only'; END; $$ LANGUAGE plpgsql"
+        ]
+        for t in APPEND_ONLY_TABLES:
+            out.append(
+                f"CREATE TRIGGER {t}_append_only BEFORE UPDATE OR DELETE ON {t} "
+                "FOR EACH ROW EXECUTE FUNCTION lpw_append_only()"
+            )
+            out.append(
+                f"CREATE TRIGGER {t}_no_truncate BEFORE TRUNCATE ON {t} "
+                "FOR EACH STATEMENT EXECUTE FUNCTION lpw_append_only()"
+            )
+        return out
+    return []

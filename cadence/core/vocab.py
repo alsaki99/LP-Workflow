@@ -55,6 +55,7 @@ NO_RULE_MATCHED = "NO_RULE_MATCHED"
 NO_ENGINEER_FOR_MARKET = "NO_ENGINEER_FOR_MARKET"
 MISSING_AGE_DATE = "MISSING_AGE_DATE"
 DUPLICATE_OBJECTID = "DUPLICATE_OBJECTID"
+DECISION_NOT_IN_EXPORT = "DECISION_NOT_IN_EXPORT"
 EXCEPTION_CODES = (
     MISSING_REQUIRED_FIELD,
     BAD_DATE,
@@ -67,6 +68,7 @@ EXCEPTION_CODES = (
     NO_ENGINEER_FOR_MARKET,
     MISSING_AGE_DATE,
     DUPLICATE_OBJECTID,
+    DECISION_NOT_IN_EXPORT,
 )
 EXCEPTION_HELP = {
     MISSING_REQUIRED_FIELD: (
@@ -85,6 +87,10 @@ EXCEPTION_HELP = {
     NO_ENGINEER_FOR_MARKET: "The market has no engineer in markets.yaml.",
     MISSING_AGE_DATE: "The date used for age is blank, so time in state was used instead.",
     DUPLICATE_OBJECTID: "The same object ID appears more than once in the file. The most recently edited row was kept.",
+    DECISION_NOT_IN_EXPORT: (
+        "A decision made in LP-Workflow is not what the latest Light Plan export shows. "
+        "Check Light Plan and decide again if needed."
+    ),
 }
 
 # Fields tracked by the diff engine (handover Chunk 11).

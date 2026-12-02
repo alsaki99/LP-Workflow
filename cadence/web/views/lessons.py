@@ -13,7 +13,7 @@ from cadence.rules.workitems import visible_markets
 from cadence.store.tables import LessonCandidate
 from cadence.web.app import render
 from cadence.web.deps import AppContext, check_csrf, ctx, current_user, require_role
-from cadence.web.queries import page_number, paginate
+from cadence.web.queries import markets_of, page_number, paginate
 
 router = APIRouter(include_in_schema=False)
 
@@ -47,7 +47,7 @@ def lessons_page(
     stmt = select(LessonCandidate).order_by(
         LessonCandidate.captured_on.desc(), LessonCandidate.id.desc()
     )
-    allowed = visible_markets(user, c.cfg.markets)
+    allowed = visible_markets(user, markets_of(c.view(), c.cfg))
     if allowed is not None:
         stmt = stmt.where(LessonCandidate.market.in_(allowed))
     if market:

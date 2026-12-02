@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 from collections import Counter, defaultdict
 from dataclasses import dataclass, field
+from datetime import date, timedelta
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -23,8 +24,26 @@ from cadence.rules.workitems import (
 from cadence.services import DataView
 from cadence.store.state import history
 from cadence.store.tables import DQIssueRow, SnapshotRecord
+from cadence.workflow.logic import add_business_days, allowed_actions
+from cadence.workflow.model import (
+    ACTION_LABELS,
+    ACTION_PAST,
+    APPROVE,
+    ESC_STAGE_LABELS,
+    ESC_STAGES,
+    PENDING,
+    REOPEN,
+    SEND_BACK,
+    SYNC_LABELS,
+    TARGET_STATUS,
+)
 
 PAGE_SIZE = 50
+
+
+def markets_of(view: DataView, cfg: AppConfig):
+    """markets.yaml plus coverage added by managers (falls back to the file before any import)."""
+    return view.markets if view.markets is not None else cfg.markets
 
 
 @dataclass
@@ -117,7 +136,7 @@ class QueueResult:
 
 
 def user_queue(user: User, view: DataView, cfg: AppConfig, f: QueueFilters) -> QueueResult:
-    allowed = visible_markets(user, cfg.markets)
+    allowed = visible_markets(user, markets_of(view, cfg))
     tabs = {t: queue_for(user, view.work_items, t) for t in ("actions", "waiting")}
     if allowed is not None:  # engineers only ever get their own markets
         tabs = {t: [w for w in items if w.market in allowed] for t, items in tabs.items()}
@@ -284,9 +303,10 @@ def item_detail(s: Session, user: User, view: DataView, cfg: AppConfig, job_key:
     it = view.items.get(job_key)
     if w is None or it is None:
         raise NotFound(job_key)
-    if not can_view_item(user, w, cfg.markets):
+    if not can_view_item(user, w, markets_of(view, cfg)):
         raise Forbidden(job_key)
-    cls = cfg.rules.classify(it)
+    eff = view.effective.get(job_key, it)
+    cls = cfg.rules.classify(eff)
     superseded = []
     if it.superseded_ids and view.import_id is not None:
         for r in s.scalars(
@@ -312,7 +332,7 @@ def item_detail(s: Session, user: User, view: DataView, cfg: AppConfig, job_key:
     return {
         "work_item": w,
         "item": it,
-        "why": cfg.rules.explain(it, cls),
+        "why": cfg.rules.explain(eff, cls),
         "age_basis_text": basis_text,
         "assignees": [(uid, _name(cfg, uid)) for uid in w.assignees],
         "watchers": [(uid, _name(cfg, uid)) for uid in w.watchers],
@@ -320,7 +340,155 @@ def item_detail(s: Session, user: User, view: DataView, cfg: AppConfig, job_key:
         "events": events,
         "issues": issues,
         "route": route_for(StageInfo(w.stage, w.stage_flag)),
+        "effective": eff,
+    } | workflow_detail(user, view, cfg, w, eff)
+
+
+# ---- workflow: decisions, forecasts, notes, coverage, re-engineering ---------------------------
+
+
+def can_act(user: User, w: WorkItem, markets) -> bool:
+    """Engineers on the job's market (including covering engineers) and managers (answer 7)."""
+    if user.has_role("manager"):
+        return True
+    return user.has_role("engineer") and w.market in markets.markets_for(user.id)
+
+
+def redline_due(cfg: AppConfig, eff, today: date) -> date:
+    """When a redline sent back today is due: the redline rule's threshold (2 business days)."""
+    probe = eff.model_copy(update={"status": TARGET_STATUS[SEND_BACK], "internal_redline": today})
+    c = cfg.rules.classify(probe)
+    n = c.stale_days if c.stale_days is not None else cfg.rules.default_stale_days
+    if (c.age_unit or cfg.rules.age_unit) == "business_days":
+        return add_business_days(today, n, cfg.rules.holidays)
+    return today + timedelta(days=n)
+
+
+def workflow_detail(user: User, view: DataView, cfg: AppConfig, w: WorkItem, eff) -> dict:
+    markets = markets_of(view, cfg)
+    acting = can_act(user, w, markets)
+    actions = allowed_actions(eff) if acting else []
+    history = list(reversed(view.decisions.get(w.job_key, [])))
+    escalation = next(
+        (e for e in reversed(view.records.escalations) if e.job_key == w.job_key), None
+    )
+    market = markets.markets.get(w.market)
+    forecasts = [f for f in view.records.forecasts if f.job_key == w.job_key]
+    notes = [n for n in view.records.notes if n.job_key == w.job_key]
+    timeline = [
+        {
+            "at": d.decided_at,
+            "what": ACTION_PAST[d.action],
+            "by": d.decided_by,
+            "detail": ". ".join(x for x in (d.reason_code, d.reason_text) if x),
+            "sub": (
+                SYNC_LABELS.get(w.decision_sync or "")
+                if history and d.id == history[0].id
+                else ("Due back " + d.redline_due_on.isoformat() if d.redline_due_on else "")
+            ),
+            "due": d.redline_due_on,
+            "decision": True,
+        }
+        for d in history
+    ]
+    timeline += [
+        {
+            "at": f.entered_at,
+            "what": "Vendor forecast",
+            "by": f.entered_by,
+            "forecast": f.forecast_on,
+            "sub": f"While {f.for_status.lower()}",
+        }
+        for f in forecasts
+    ]
+    timeline += [
+        {"at": n.written_at, "what": "Note", "by": n.written_by, "detail": n.text} for n in notes
+    ]
+    timeline.sort(key=lambda r: r["at"], reverse=True)
+    return {
+        "timeline": timeline,
+        "can_act": acting,
+        "actions": [(a, ACTION_LABELS[a]) for a in actions],
+        "action_past": ACTION_PAST,
+        "reasons": cfg.reasons,
+        "seen_decision": history[0].id if history else "",
+        "decision_history": history,
+        "sync_labels": SYNC_LABELS,
+        "can_forecast": acting and w.court == "vendor",
+        "escalation": escalation,
+        "esc_stages": ESC_STAGES,
+        "esc_labels": ESC_STAGE_LABELS,
+        "can_manage": user.has_role("manager", "admin"),
+        "market_engineers": list(market.engineers) if market else [],
+        "names": {u.id: u.name for u in cfg.users.users.values()},
     }
+
+
+def reengineering_rows(user: User, view: DataView, cfg: AppConfig, show: str = "open") -> list:
+    """Re-engineering escalations the person may see, newest first, with their stage."""
+    markets = markets_of(view, cfg)
+    by_key = view.by_key
+    out = []
+    for e in reversed(view.records.escalations):
+        w = by_key.get(e.job_key)
+        if w is None or not can_view_item(user, w, markets):
+            continue
+        if w.escalation_id != e.id:  # an older escalation on the same job: superseded
+            continue
+        stage = w.escalation_stage or "raised"
+        if show == "open" and not w.escalation_open:
+            continue
+        out.append({"e": e, "w": w, "stage": stage, "label": ESC_STAGE_LABELS[stage]})
+    return out
+
+
+def coverage_rows(view: DataView, cfg: AppConfig, today: date) -> list[dict]:
+    """Every market with its permanent engineers (markets.yaml) and managers' cover."""
+    out = []
+    covers = [c for c in view.records.covers if c.ended_at is None]
+    for code, m in sorted(cfg.markets.markets.items()):
+        mine = [c for c in covers if c.market == code and (c.ends_on is None or c.ends_on >= today)]
+        out.append(
+            {
+                "code": code,
+                "name": m.name,
+                "region": m.region,
+                "permanent": list(m.engineers),
+                "covers": [{"c": c, "active": c.active_on(today)} for c in mine],
+            }
+        )
+    return out
+
+
+def lp_update_rows(view: DataView) -> list[dict]:
+    """Decisions Light Plan does not show yet, with the exact field changes (docs/LP_BOT.md)."""
+    rows = []
+    for w in view.work_items:
+        if w.decision_sync != PENDING or w.decision_id is None:
+            continue
+        d = view.decisions[w.job_key][-1]
+        day = d.decided_at.date().isoformat()
+        rows.append(
+            {
+                "decision_id": d.id,
+                "job_id": d.job_id,
+                "objectid": d.objectid,
+                "action": d.action,
+                "set_status": TARGET_STATUS[d.action],
+                "set_engineering_approved": day if d.action == APPROVE else "",
+                "clear_engineering_approved": "yes" if d.action == REOPEN else "",
+                "set_internal_redline": day if d.action == SEND_BACK else "",
+                "set_engineering_in_progress": day if d.action == REOPEN else "",
+                "expect_status": d.based_on_status,
+                "expect_permit_status": d.based_on_permit_status,
+                "reason": ": ".join(x for x in (d.reason_code, d.reason_text) if x),
+                "decided_by": d.decided_by,
+                "decided_at": d.decided_at.isoformat(),
+                "row_hash": d.row_hash,
+            }
+        )
+    rows.sort(key=lambda r: r["decision_id"])
+    return rows
 
 
 def list_exceptions(
@@ -431,7 +599,8 @@ def find_jobs(user: User, view: DataView, cfg: AppConfig, q: str) -> list[WorkIt
     s = clean_job_query(q)
     if not s:
         return []
-    mine = [w for w in view.work_items if can_view_item(user, w, cfg.markets)]
+    markets = markets_of(view, cfg)
+    mine = [w for w in view.work_items if can_view_item(user, w, markets)]
     exact = [w for w in mine if w.job_id.lower() == s.lower() or w.job_key.lower() == s.lower()]
     return sort_queue(exact or [w for w in mine if matches_text(w, s)])
 

@@ -74,8 +74,23 @@ p { margin: 0; }
 .btn-ghost:hover { color: var(--ink); }
 .btn-sm { padding: 0.35rem 0.65rem; min-height: 1.9rem; }
 .btn.is-disabled { opacity: 0.5; pointer-events: none; }
-input, select { font: inherit; font-size: var(--fs-sm); color: var(--ink); background: var(--sheet); border: 1px solid var(--rule-strong); border-radius: var(--r-control); padding: 0.45rem 0.6rem; min-height: 2.25rem; }
-input:hover, select:hover { border-color: var(--ink); }
+input, select, textarea { font: inherit; font-size: var(--fs-sm); color: var(--ink); background: var(--sheet); border: 1px solid var(--rule-strong); border-radius: var(--r-control); padding: 0.45rem 0.6rem; min-height: 2.25rem; }
+input:hover, select:hover, textarea:hover { border-color: var(--ink); }
+textarea { resize: vertical; min-height: 3.5rem; width: 100%; }
+
+/* ---- Recording decisions, forecasts, notes, re-engineering ---------------------------- */
+.act-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: 1rem; margin-top: 1rem; }
+.act-card { display: flex; flex-direction: column; gap: 0.6rem; border: 1px solid var(--rule-strong); border-radius: var(--r-data); background: var(--sheet); padding: 1rem; }
+.act-card h3 { font-size: var(--fs-md); margin: 0; }
+.act-card p { margin: 0; }
+.act-card label { display: flex; flex-direction: column; gap: 0.25rem; font-size: var(--fs-xs); color: var(--pencil); font-weight: 600; }
+.act-card .btn { align-self: flex-start; margin-top: auto; }
+.decision-state { margin-top: 1.25rem; }
+.esc-stages { display: flex; flex-wrap: wrap; gap: 0.5rem; list-style: none; padding: 0; margin: 0.75rem 0; }
+.esc-stages li { border: 1px solid var(--rule-strong); border-radius: var(--r-pill); padding: 0.2rem 0.75rem; font-size: var(--fs-sm); color: var(--pencil); background: var(--sheet); }
+.esc-stages li.is-current { border-color: var(--locate); color: var(--ink); font-weight: 700; box-shadow: inset 0 0 0 1px var(--locate); }
+.cover-row { display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; align-items: center; justify-content: space-between; padding: 0.2rem 0; }
+.form-row { border-bottom: 0; }
 
 /* ---- Prose summary and tabs ---------------------------------------------------------- */
 .tabs { display: flex; gap: 0.25rem; border-bottom: 1px solid var(--rule); margin: 1.75rem 0 0; }

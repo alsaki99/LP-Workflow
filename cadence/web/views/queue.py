@@ -9,7 +9,14 @@ from cadence.core.models import User
 from cadence.rules.stages import STAGES
 from cadence.web.app import render
 from cadence.web.deps import AppContext, ctx, current_user
-from cadence.web.queries import QueueFilters, page_number, paginate, queue_summary, user_queue
+from cadence.web.queries import (
+    QueueFilters,
+    markets_of,
+    page_number,
+    paginate,
+    queue_summary,
+    user_queue,
+)
 
 router = APIRouter(include_in_schema=False)
 
@@ -62,7 +69,7 @@ def my_list(
             ),
             "no_markets": user.has_role("engineer")
             and not user.sees_everything
-            and not c.cfg.markets.markets_for(user.id),
+            and not markets_of(view, c.cfg).markets_for(user.id),
             "filtered": any(
                 (f.market, f.vendor, f.action, f.q, f.court, f.stage, f.engineer, f.stale != "all")
                 + (f.project, f.segment, f.section, f.letter)

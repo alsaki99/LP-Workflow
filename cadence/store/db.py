@@ -8,7 +8,7 @@ from sqlalchemy import create_engine, event
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session, sessionmaker
 
-from cadence.store.tables import Base
+from cadence.store.tables import Base, append_only_ddl
 
 
 def make_engine(url: str) -> Engine:
@@ -40,6 +40,9 @@ def make_session_factory(engine: Engine) -> sessionmaker[Session]:
 def create_all(engine: Engine) -> None:
     """Tests and throwaway demos only. Real databases use `cadence db upgrade`."""
     Base.metadata.create_all(engine)
+    with engine.begin() as c:
+        for sql in append_only_ddl(engine.dialect.name):
+            c.exec_driver_sql(sql)
 
 
 def _project_root() -> Path:

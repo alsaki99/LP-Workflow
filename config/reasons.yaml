@@ -1,0 +1,30 @@
+# Built-in reasons offered on LP-Workflow forms. PLACEHOLDERS: the team edits these.
+# Every form also offers "Other", which takes the person's own words. Managers can see how often
+# each custom reason is typed (Team page) and add the common ones here.
+#
+# on_list:    why an item is on someone's list (a note on the job)
+# approve:    why plans were approved (optional on the form)
+# send_back:  why plans go back to the vendor with a redline
+# reopen:     why an approved job goes back for re-engineering
+
+on_list:
+  - Waiting on information from the vendor
+  - Waiting on a field visit
+  - Needs a manager's decision
+  - Blocked by another job
+
+approve:
+  - Meets the design standards
+  - Approved with minor comments
+
+send_back:
+  - Missing or incomplete drawings
+  - Route conflicts with existing plant
+  - Permit authority comments not addressed
+  - Does not meet the design standards
+
+reopen:
+  - Field conditions changed
+  - Permit authority asked for a redesign
+  - Construction found a conflict
+  - Customer or route change

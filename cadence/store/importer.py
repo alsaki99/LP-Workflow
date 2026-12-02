@@ -10,7 +10,7 @@ import logging
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from sqlalchemy import delete, insert, select, text
+from sqlalchemy import delete, func, insert, select, text
 from sqlalchemy.orm import Session, sessionmaker
 
 from cadence.core.clock import Clock
@@ -25,11 +25,13 @@ from cadence.store.convert import record_to_row
 from cadence.store.state import latest_import, records_for
 from cadence.store.tables import (
     DQIssueRow,
+    EscalationRow,
     EventRow,
     ImportRow,
     LessonCandidate,
     SnapshotRecord,
 )
+from cadence.workflow.logic import detect_reengineering
 
 log = logging.getLogger("cadence.import")
 
@@ -210,7 +212,12 @@ def _run(
             )
             lessons += 1
 
+    reengineering = 0
+    if prev_import is not None:
+        reengineering = _record_reengineering(s, prev_import, imp, prev_map, dd, batch.taken_at)
+
     counts = {
+        "reengineering": reengineering,
         "rows": len(batch.rows),
         "records": len(norm.records),
         "kept": len(dd.kept),
@@ -227,6 +234,40 @@ def _run(
         source_name=batch.source_name,
         counts=counts,
     )
+
+
+def _record_reengineering(s, prev_import, imp, prev_map, dd, taken_at) -> int:
+    """An export that clears a job's engineering approved date means re-engineering (team answer,
+    December 2026). Raise an escalation, unless a reopen decision made since the previous export
+    already raised one (the export is then just Light Plan catching up)."""
+    keys = {k.record.objectid: k.job_key for k in dd.kept}
+    found = detect_reengineering(prev_map, [k.record for k in dd.kept])
+    n = 0
+    for r in found:
+        recent = s.scalar(
+            select(func.count())
+            .select_from(EscalationRow)
+            .where(
+                EscalationRow.job_id == r.job_id,
+                EscalationRow.source == "decision",
+                EscalationRow.raised_at >= prev_import.taken_at,
+            )
+        )
+        if recent:
+            continue
+        s.add(
+            EscalationRow(
+                job_key=keys[r.objectid],
+                objectid=r.objectid,
+                job_id=r.job_id,
+                market=r.market,
+                source="detected",
+                import_id=imp.id,
+                raised_at=taken_at,
+            )
+        )
+        n += 1
+    return n
 
 
 def delete_import(s: Session, import_id: int) -> None:

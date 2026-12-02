@@ -20,6 +20,7 @@ from cadence.web.queries import (
     neighbours,
     page_number,
     paginate,
+    redline_due,
 )
 
 router = APIRouter(include_in_schema=False)
@@ -30,6 +31,7 @@ BACK_LABELS = {
     "/exceptions": "exceptions",
     "/lessons": "lessons",
     "/find": "search results",
+    "/reengineering": "re-engineering",
 }
 
 
@@ -83,7 +85,15 @@ def item_page(
             ) from None
     back = back_link(request)
     steps = neighbours(user, view, c.cfg, job_key, back["query"]) if back["path"] == "/" else None
-    return render(request, "item.html", d | {"key_dates": KEY_DATES, "back": back, "steps": steps})
+    today = c.clock.today()
+    extra = {
+        "key_dates": KEY_DATES,
+        "back": back,
+        "steps": steps,
+        "redline_due_preview": redline_due(c.cfg, d["effective"], today),
+        "today": today,
+    }
+    return render(request, "item.html", d | extra)
 
 
 @router.get("/exceptions")

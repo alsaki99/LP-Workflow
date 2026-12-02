@@ -222,6 +222,33 @@ class AppConfig:
     markets: MarketMap
     users: UserDirectory
     lesson_tags: list[str]
+    reasons: dict[str, list[str]] = field(default_factory=dict)  # config/reasons.yaml
+
+
+REASON_PURPOSES = ("on_list", "approve", "send_back", "reopen")
+
+
+def parse_reasons(data: object) -> tuple[dict[str, list[str]], list[str]]:
+    """config/reasons.yaml: a list of built-in reasons per purpose. The file is optional."""
+    out: dict[str, list[str]] = {p: [] for p in REASON_PURPOSES}
+    if data is None:
+        return out, []
+    if not isinstance(data, dict):
+        return out, ["reasons.yaml must be a mapping of purpose to a list of reasons"]
+    problems = []
+    for key, value in data.items():
+        if key not in REASON_PURPOSES:
+            problems.append(
+                f"reasons.yaml: unknown purpose '{key}' (use {', '.join(REASON_PURPOSES)})"
+            )
+            continue
+        if not isinstance(value, list) or not all(isinstance(v, str) and v.strip() for v in value):
+            problems.append(f"reasons.yaml: '{key}' must be a list of non-empty text")
+            continue
+        if len(set(value)) != len(value):
+            problems.append(f"reasons.yaml: '{key}' lists a reason twice")
+        out[key] = [v.strip() for v in value]
+    return out, problems
 
 
 def check_config(config_dir: Path) -> list[str]:
@@ -242,6 +269,8 @@ def load_config(config_dir: Path) -> AppConfig:
     markets_data = _load_yaml(config_dir / "markets.yaml", problems)
     users_data = _load_yaml(config_dir / "users.yaml", problems)
     tags_data = _load_yaml(config_dir / "lesson_tags.yaml", problems)
+    reasons_path = config_dir / "reasons.yaml"
+    reasons_data = _load_yaml(reasons_path, problems) if reasons_path.exists() else None
 
     header, specs, p = parse_rules(rules_data) if rules_data is not None else (None, [], [])
     problems += p
@@ -255,7 +284,9 @@ def load_config(config_dir: Path) -> AppConfig:
         tags = [str(t) for t in tags_data["tags"]]
     elif tags_data is not None:
         problems.append("lesson_tags.yaml must have a 'tags' list")
+    reasons, p = parse_reasons(reasons_data)
+    problems += p
     if problems:
         raise ConfigError(problems)
     assert header is not None
-    return AppConfig(RuleSet(header, specs), markets, users, tags)
+    return AppConfig(RuleSet(header, specs), markets, users, tags, reasons)

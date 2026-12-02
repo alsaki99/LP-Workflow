@@ -28,7 +28,13 @@
   <div class="tb-cell"><dt class="tb-label">With</dt><dd class="tb-value">{{ court(w.court) }}{% if w.waiting_on %}<div class="sub">{{ w.waiting_on }}</div>{% endif %}</dd></div>
   <div class="tb-cell"><dt class="tb-label">Rule</dt><dd class="tb-value">{{ w.rule_id or 'None matched' }}</dd></div>
   <div class="tb-cell"><dt class="tb-label">Waiting</dt><dd class="tb-value">{{ age(w) }}</dd></div>
+  {% if w.vendor_forecast %}
+  <div class="tb-cell"><dt class="tb-label">Late after</dt><dd class="tb-value">The vendor's date, {{ w.vendor_forecast|date }}</dd></div>
+  {% elif w.redline_due %}
+  <div class="tb-cell"><dt class="tb-label">Redline due back</dt><dd class="tb-value">{{ w.redline_due|date }}</dd></div>
+  {% else %}
   <div class="tb-cell"><dt class="tb-label">Late after</dt><dd class="tb-value">{{ (w.stale_days ~ (' business' if w.age_unit == 'business_days' else '') ~ (' day' if w.stale_days == 1 else ' days')) if w.stale_days else 'Not applicable' }}</dd></div>
+  {% endif %}
   <div class="tb-cell"><dt class="tb-label">{{ 'Assigned to' if w.court == 'engineer' else 'Engineers watching' }}</dt>
     <dd class="tb-value">{% set people = assignees if w.court == 'engineer' else watchers %}{% for uid, name in people %}{{ name }}{% if loop.first and w.court == 'engineer' and people|length > 1 %} (primary){% endif %}{% if not loop.last %}, {% endif %}{% else %}{{ 'Unassigned' if w.court == 'engineer' else 'None' }}{% endfor %}</dd></div>
 </dl></section>
@@ -38,6 +44,109 @@
   <p>{{ why }}</p>
   <p class="muted small">Measured: {{ age_basis_text|lower }}{% if w.age_from %}, from {{ w.age_from|date }}{% endif %}.</p>
 </section>
+
+{% if w.decision_sync == 'pending' %}
+<div class="alert alert-info decision-state" role="status">{{ icon('clock') }}<div><strong>{{ action_past[w.decision_action] }} in LP-Workflow by {{ names.get(w.decision_by, w.decision_by) }} on {{ w.decision_on|date }}.</strong> Light Plan does not show it yet, so this page shows the job as decided. It clears when an export catches up.</div></div>
+{% elif w.decision_sync == 'contradicted' %}
+<div class="alert alert-error decision-state" role="alert">{{ icon('triangle-alert') }}<div><strong>Light Plan shows something other than the decision made here.</strong> {{ action_past[w.decision_action] }} by {{ names.get(w.decision_by, w.decision_by) }} on {{ w.decision_on|date }}. Check Light Plan and decide again if needed.</div></div>
+{% endif %}
+
+{% if actions or can_forecast or can_act %}
+<section class="section" aria-labelledby="act-h">
+  <h2 id="act-h">Record a decision or update</h2>
+  <p class="muted">Decisions made here are the official engineering record. They cannot be edited or deleted; a new decision replaces an earlier one.</p>
+  <div class="act-grid">
+  {% for a, label in actions %}
+    <form class="act-card" method="post" action="/items/{{ w.job_key|urlq }}/decide">
+      <h3>{{ label }}</h3>
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <input type="hidden" name="action" value="{{ a }}">
+      <input type="hidden" name="seen_decision" value="{{ seen_decision }}">
+      <input type="hidden" name="back" value="{{ back.url }}">
+      {% if a == 'send_back' %}<p class="muted small">Due back from the vendor by <strong>{{ redline_due_preview|date }}</strong>. After that it shows as late.</p>{% endif %}
+      {% if a == 'reopen' %}<p class="muted small">In Light Plan the engineering approved date is cleared and Engineering in Progress is populated. LP-Workflow tracks it under Re-engineering.</p>{% endif %}
+      {% if a == 'approve' %}<p class="muted small">The job moves to permitting.</p>{% endif %}
+      <label for="r-{{ a }}">Reason{% if a == 'approve' %} (optional){% endif %}
+        <select id="r-{{ a }}" name="reason_code"{% if a != 'approve' %} required{% endif %}>
+          <option value="">Choose a reason</option>
+          {% for r in reasons.get(a, []) %}<option>{{ r }}</option>{% endfor %}
+          <option value="other">Other (write your own)</option>
+        </select></label>
+      <label for="t-{{ a }}">In your words{% if a == 'approve' %} (optional){% else %} (needed for Other){% endif %}
+        <textarea id="t-{{ a }}" name="reason_text" rows="2" maxlength="1000"></textarea></label>
+      <button class="btn btn-primary" type="submit">{{ label }}</button>
+    </form>
+  {% endfor %}
+  {% if can_forecast %}
+    <form class="act-card" method="post" action="/items/{{ w.job_key|urlq }}/forecast">
+      <h3>Vendor's forecast</h3>
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <input type="hidden" name="back" value="{{ back.url }}">
+      <p class="muted small">{% if w.vendor_forecast %}The vendor said {{ w.vendor_forecast|date }}.{% else %}No date from the vendor yet, so the usual limit applies.{% endif %} The job is late after the vendor's date.</p>
+      <label for="fc-date">Vendor's date
+        <input id="fc-date" type="date" name="forecast_on" min="{{ today.isoformat() }}" required></label>
+      <button class="btn btn-primary" type="submit">Save forecast</button>
+    </form>
+  {% endif %}
+  {% if can_act %}
+    <form class="act-card" method="post" action="/items/{{ w.job_key|urlq }}/note">
+      <h3>Note why it is here</h3>
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <input type="hidden" name="back" value="{{ back.url }}">
+      <label for="n-reason">Reason
+        <select id="n-reason" name="reason_code" required>
+          <option value="">Choose a reason</option>
+          {% for r in reasons.get('on_list', []) %}<option>{{ r }}</option>{% endfor %}
+          <option value="other">Other (write your own)</option>
+        </select></label>
+      <label for="n-text">In your words (needed for Other)
+        <textarea id="n-text" name="reason_text" rows="2" maxlength="1000"></textarea></label>
+      <button class="btn btn-primary" type="submit">Save note</button>
+    </form>
+  {% endif %}
+  </div>
+</section>
+{% endif %}
+
+{% if escalation %}
+<section class="section" aria-labelledby="esc-h">
+  <h2 id="esc-h">Re-engineering</h2>
+  <p class="muted">{% if escalation.source == 'detected' %}Seen in the Light Plan export of {{ escalation.raised_at|date }}: the engineering approved date was cleared.{% else %}Reopened by {{ names.get(escalation.raised_by, escalation.raised_by) }} on {{ escalation.raised_at|date }}{% if escalation.reason_code or escalation.reason_text %}: {{ escalation.reason_code or '' }}{% if escalation.reason_code and escalation.reason_text %}. {% endif %}{{ escalation.reason_text or '' }}{% endif %}.{% endif %}</p>
+  {% set current = w.escalation_stage %}
+  <ol class="esc-stages" aria-label="Re-engineering stages">
+    {% for sid, slabel in esc_stages %}{% if sid != 'closed' or current == 'closed' %}{% if sid != 'reapproved' or current != 'closed' %}
+    <li class="{% if sid == current %}is-current{% endif %}"{% if sid == current %} aria-current="step"{% endif %}>{{ slabel }}</li>
+    {% endif %}{% endif %}{% endfor %}
+  </ol>
+  <dl class="kv">
+    <dt>Owner</dt><dd>{{ names.get(escalation.owner, escalation.owner) if escalation.owner else 'Not named yet' }}</dd>
+    {% for s in escalation.steps %}<dt>{{ 'Triaged' if s.step == 'triaged' else 'Closed' }} {{ s.taken_at|date }}</dt><dd>By {{ names.get(s.taken_by, s.taken_by) }}{% if s.owner %}, owner {{ names.get(s.owner, s.owner) }}{% endif %}{% if s.note %}. {{ s.note }}{% endif %}</dd>{% endfor %}
+  </dl>
+  {% if can_manage and w.escalation_open %}
+  <div class="act-grid">
+    <form class="act-card" method="post" action="/reengineering/{{ escalation.id }}/triage">
+      <h3>Name an owner</h3>
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <input type="hidden" name="back" value="{{ back.url }}">
+      <label for="esc-owner">Engineer
+        <select id="esc-owner" name="owner">{% for e in market_engineers %}<option value="{{ e }}" {% if escalation.owner == e %}selected{% endif %}>{{ names.get(e, e) }}</option>{% endfor %}</select></label>
+      <label for="esc-note">Note (optional)
+        <textarea id="esc-note" name="note_text" rows="2" maxlength="1000"></textarea></label>
+      <button class="btn btn-primary" type="submit">Save owner</button>
+    </form>
+    <form class="act-card" method="post" action="/reengineering/{{ escalation.id }}/close">
+      <h3>Close it</h3>
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <input type="hidden" name="back" value="{{ back.url }}">
+      <p class="muted small">Only when no more engineering is needed. A re-approved job closes on its own.</p>
+      <label for="esc-close">Why it is closed
+        <textarea id="esc-close" name="note_text" rows="2" maxlength="1000" required></textarea></label>
+      <button class="btn" type="submit">Close re-engineering</button>
+    </form>
+  </div>
+  {% endif %}
+</section>
+{% endif %}
 
 {% if issues %}
 <section class="notice" aria-label="Data problems">
@@ -85,6 +194,21 @@
   <h3>Redline summary</h3>
   <p class="notes">{{ item.redline_summary or 'None recorded.' }}</p>
 </details>
+
+{% if timeline %}
+<section class="section" aria-labelledby="rec-h">
+  <h2 id="rec-h">Recorded in LP-Workflow</h2>
+  <p class="muted">Newest first. Nothing here can be changed or deleted.</p>
+  <div class="table-wrap" tabindex="0" role="region" aria-label="Recorded in LP-Workflow"><table class="grid dense">
+    <thead><tr><th scope="col">When</th><th scope="col">What</th><th scope="col">By</th><th scope="col">Detail</th></tr></thead>
+    <tbody>
+    {% for r in timeline %}
+    <tr><td class="nowrap">{{ r.at|datetime }}</td><td><strong>{{ r.what }}</strong>{% if r.decision and r.sub and not r.due %}<div class="sub">{{ r.sub }}</div>{% endif %}</td><td>{{ names.get(r.by, r.by) }}</td>
+      <td>{% if r.forecast %}{{ r.forecast|date }}{% else %}{{ r.detail or 'No reason given' }}{% endif %}{% if r.due %}<div class="sub">Due back {{ r.due|date }}</div>{% elif r.sub and not r.decision %}<div class="sub">{{ r.sub }}</div>{% endif %}</td></tr>
+    {% endfor %}
+    </tbody></table></div>
+</section>
+{% endif %}
 
 <section class="section" aria-labelledby="hist-h">
   <h2 id="hist-h">Revisions</h2>

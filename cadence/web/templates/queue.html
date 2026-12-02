@@ -119,7 +119,7 @@
   {% for w in rows %}
   <tr role="row" class="{% if w.is_stale %}row-stale{% endif %}">
     <td data-label="Job ID">{{ jid(w.job_key, true) }}{% if w.municipality %}<div class="sub">{{ w.municipality }}</div>{% endif %}</td>
-    <td data-label="Needed"><strong>{{ w.action }}</strong><div class="sub">{{ w.status|sentence }}, {{ w.permit_status|permit }}</div></td>
+    <td data-label="Needed"><span><strong>{{ w.action }}</strong>{% if w.decision_sync == 'pending' %}<span class="sub waiting-on">Decided in LP-Workflow, waiting for Light Plan</span>{% endif %}{% if w.vendor_forecast %}<span class="sub waiting-on">Vendor's date {{ w.vendor_forecast|date }}</span>{% endif %}{% if w.redline_due %}<span class="sub waiting-on">Due back {{ w.redline_due|date }}</span>{% endif %}{% if w.note %}<span class="sub waiting-on">Note: {{ w.note }}</span>{% endif %}{% if user.id in w.covered_by %}<span class="sub waiting-on">You are covering this market</span>{% endif %}</span><div class="sub">{{ w.status|sentence }}, {{ w.permit_status|permit }}</div></td>
     <td class="nowrap" data-label="Vendor">{{ w.vendor or 'No vendor' }}</td>
     {% if f.tab == 'waiting' or user.sees_everything %}<td data-label="With"><span>{{ court(w.court) }}{% if w.waiting_on %}<span class="sub waiting-on">{{ w.waiting_on }}</span>{% endif %}</span></td>{% endif %}
     {% if user.sees_everything %}<td data-label="Engineer">{{ names.get(w.primary_assignee, w.primary_assignee) if w.primary_assignee else ('Unassigned' if w.court == 'engineer' else 'Not applicable') }}</td>{% endif %}

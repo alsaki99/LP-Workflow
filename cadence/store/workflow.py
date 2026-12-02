@@ -1,0 +1,293 @@
+"""Read and write the records LP-Workflow keeps itself. Every write appends; nothing is updated.
+
+Decisions are written one at a time under a lock, each carrying the hash of the one before it.
+"""
+
+from __future__ import annotations
+
+import logging
+from collections import defaultdict
+from dataclasses import dataclass
+from datetime import date, datetime
+
+from sqlalchemy import func, select, text
+from sqlalchemy.orm import Session, sessionmaker
+
+from cadence.store.tables import (
+    CoverageChangeRow,
+    DecisionRow,
+    EscalationRow,
+    EscalationStepRow,
+    EventRow,
+    ItemNoteRow,
+    VendorForecastRow,
+)
+from cadence.workflow.logic import GENESIS, decision_hash, verify_chain
+from cadence.workflow.model import (
+    REOPEN,
+    Cover,
+    Decision,
+    Escalation,
+    Forecast,
+    Note,
+    Step,
+    WorkflowRecords,
+)
+
+log = logging.getLogger("cadence.workflow")
+DECISION_LOCK_KEY = 7312002
+MAX_TEXT = 1000
+
+
+class Conflict(Exception):
+    """Someone else recorded a decision on this job a moment ago."""
+
+
+def clean_text(value: str | None, limit: int = MAX_TEXT) -> str | None:
+    """Free text from a form: trimmed, no NUL bytes (Postgres rejects them), bounded length."""
+    if value is None:
+        return None
+    v = value.replace("\x00", "").strip()
+    return v[:limit] or None
+
+
+def _lock(s: Session) -> None:
+    dialect = s.get_bind().dialect.name
+    if dialect == "postgresql":
+        s.execute(text("SELECT pg_advisory_xact_lock(:k)"), {"k": DECISION_LOCK_KEY})
+    elif dialect == "sqlite":
+        s.execute(text("BEGIN IMMEDIATE"))
+
+
+# ---- reading ---------------------------------------------------------------------------------
+
+
+def signature(s: Session) -> tuple:
+    """Changes whenever any workflow record is added (all tables are append-only)."""
+    tables = (
+        DecisionRow,
+        VendorForecastRow,
+        ItemNoteRow,
+        CoverageChangeRow,
+        EscalationRow,
+        EscalationStepRow,
+    )
+    q = select(*[select(func.max(t.id)).scalar_subquery() for t in tables])
+    return tuple(s.execute(q).one())
+
+
+def _decision(r: DecisionRow) -> Decision:
+    return Decision(
+        id=r.id,
+        job_key=r.job_key,
+        objectid=r.objectid,
+        job_id=r.job_id,
+        market=r.market,
+        action=r.action,
+        reason_code=r.reason_code,
+        reason_text=r.reason_text,
+        redline_due_on=r.redline_due_on,
+        based_on_status=r.based_on_status,
+        based_on_permit_status=r.based_on_permit_status,
+        based_on_import_id=r.based_on_import_id,
+        decided_by=r.decided_by,
+        decided_at=r.decided_at,
+        prev_hash=r.prev_hash,
+        row_hash=r.row_hash,
+    )
+
+
+def load_decisions(s: Session) -> list[Decision]:
+    return [_decision(r) for r in s.scalars(select(DecisionRow).order_by(DecisionRow.id))]
+
+
+def load_records(s: Session) -> WorkflowRecords:
+    out = WorkflowRecords()
+    out.decisions = load_decisions(s)
+    out.forecasts = [
+        Forecast(
+            r.id,
+            r.job_key,
+            r.for_status,
+            r.for_permit_status,
+            r.forecast_on,
+            r.entered_by,
+            r.entered_at,
+        )
+        for r in s.scalars(select(VendorForecastRow).order_by(VendorForecastRow.id))
+    ]
+    out.notes = [
+        Note(r.id, r.job_key, r.reason_code, r.reason_text, r.written_by, r.written_at)
+        for r in s.scalars(select(ItemNoteRow).order_by(ItemNoteRow.id))
+    ]
+    out.covers = _covers(list(s.scalars(select(CoverageChangeRow).order_by(CoverageChangeRow.id))))
+    steps: dict[int, list[Step]] = defaultdict(list)
+    for r in s.scalars(select(EscalationStepRow).order_by(EscalationStepRow.id)):
+        steps[r.escalation_id].append(Step(r.step, r.owner, r.note, r.taken_by, r.taken_at))
+    out.escalations = [
+        Escalation(
+            id=r.id,
+            job_key=r.job_key,
+            objectid=r.objectid,
+            job_id=r.job_id,
+            market=r.market,
+            source=r.source,
+            decision_id=r.decision_id,
+            reason_code=r.reason_code,
+            reason_text=r.reason_text,
+            raised_by=r.raised_by,
+            raised_at=r.raised_at,
+            steps=tuple(steps.get(r.id, [])),
+        )
+        for r in s.scalars(select(EscalationRow).order_by(EscalationRow.id))
+    ]
+    if out.decisions:
+        oids = {d.objectid for d in out.decisions}
+        since = min(d.based_on_import_id for d in out.decisions)
+        q = select(EventRow.objectid, EventRow.new_value, EventRow.import_id).where(
+            EventRow.field == "status",
+            EventRow.import_id > since,
+            EventRow.objectid.in_(oids),
+        )
+        out.status_changes = {(o, v, i) for o, v, i in s.execute(q).all() if v}
+    return out
+
+
+def _covers(rows: list[CoverageChangeRow]) -> list[Cover]:
+    ended = {r.ends_change_id: r for r in rows if r.action == "end" and r.ends_change_id}
+    out = []
+    for r in rows:
+        if r.action != "add":
+            continue
+        e = ended.get(r.id)
+        out.append(
+            Cover(
+                id=r.id,
+                market=r.market,
+                engineer=r.engineer,
+                starts_on=r.starts_on,
+                ends_on=r.ends_on,
+                added_by=r.changed_by,
+                added_at=r.changed_at,
+                ended_by=e.changed_by if e else None,
+                ended_at=e.changed_at if e else None,
+            )
+        )
+    return out
+
+
+def chain_problems(sessions: sessionmaker[Session]) -> tuple[int, list[str]]:
+    with sessions() as s:
+        decisions = load_decisions(s)
+    return len(decisions), verify_chain(decisions)
+
+
+# ---- writing ---------------------------------------------------------------------------------
+
+
+@dataclass
+class NewDecision:
+    job_key: str
+    objectid: int
+    job_id: str
+    market: str
+    action: str
+    reason_code: str | None
+    reason_text: str | None
+    redline_due_on: date | None
+    based_on_status: str
+    based_on_permit_status: str
+    based_on_import_id: int
+    decided_by: str
+    decided_at: datetime
+
+
+def record_decision(
+    sessions: sessionmaker[Session], new: NewDecision, seen_decision_id: int | None
+) -> int:
+    """Append one decision to the chain. `seen_decision_id` is the latest decision on this job the
+    person saw; if another one was recorded since, refuse instead of deciding twice."""
+    with sessions.begin() as s:
+        _lock(s)
+        latest_here = s.scalar(
+            select(func.max(DecisionRow.id)).where(DecisionRow.job_key == new.job_key)
+        )
+        if (latest_here or None) != (seen_decision_id or None):
+            raise Conflict(new.job_key)
+        last = s.scalars(select(DecisionRow).order_by(DecisionRow.id.desc()).limit(1)).first()
+        prev = last.row_hash if last else GENESIS
+        fields = new.__dict__ | {
+            "decided_at": new.decided_at.replace(microsecond=0),
+            "prev_hash": prev,
+        }
+        row = DecisionRow(**fields, row_hash=decision_hash(fields))
+        s.add(row)
+        s.flush()
+        if new.action == REOPEN:
+            s.add(
+                EscalationRow(
+                    job_key=new.job_key,
+                    objectid=new.objectid,
+                    job_id=new.job_id,
+                    market=new.market,
+                    source="decision",
+                    decision_id=row.id,
+                    reason_code=new.reason_code,
+                    reason_text=new.reason_text,
+                    raised_by=new.decided_by,
+                    raised_at=fields["decided_at"],
+                )
+            )
+        decision_id = row.id
+    log.info("decision recorded id=%s job=%s action=%s", decision_id, new.job_id, new.action)
+    return decision_id
+
+
+def add_forecast(sessions, **kw) -> None:
+    with sessions.begin() as s:
+        s.add(VendorForecastRow(**kw))
+    log.info("vendor forecast recorded job=%s", kw.get("job_id"))
+
+
+def add_note(sessions, **kw) -> None:
+    with sessions.begin() as s:
+        s.add(ItemNoteRow(**kw))
+    log.info("note recorded job=%s", kw.get("job_id"))
+
+
+def add_cover(sessions, **kw) -> None:
+    with sessions.begin() as s:
+        s.add(CoverageChangeRow(action="add", **kw))
+    log.info("coverage added market=%s", kw.get("market"))
+
+
+def end_cover(sessions, cover_id: int, by: str, at: datetime) -> bool:
+    with sessions.begin() as s:
+        row = s.get(CoverageChangeRow, cover_id)
+        if row is None or row.action != "add":
+            return False
+        already = s.scalar(
+            select(func.count())
+            .select_from(CoverageChangeRow)
+            .where(CoverageChangeRow.action == "end", CoverageChangeRow.ends_change_id == cover_id)
+        )
+        if already:
+            return True
+        s.add(
+            CoverageChangeRow(
+                action="end",
+                market=row.market,
+                engineer=row.engineer,
+                ends_change_id=cover_id,
+                changed_by=by,
+                changed_at=at,
+            )
+        )
+    log.info("coverage ended id=%s", cover_id)
+    return True
+
+
+def add_step(sessions, **kw) -> None:
+    with sessions.begin() as s:
+        s.add(EscalationStepRow(**kw))
+    log.info("re-engineering step=%s escalation=%s", kw.get("step"), kw.get("escalation_id"))
