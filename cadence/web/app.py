@@ -194,7 +194,7 @@ def render(request: Request, name: str, context: dict | None = None, status: int
         "config_problem": (c.config.error if user and user.has_role("admin") else None),
         "nav": request.url.path,
     }
-    return templates.TemplateResponse(name, base | (context or {}), status_code=status)
+    return templates.TemplateResponse(request, name, base | (context or {}), status_code=status)
 
 
 def create_app(settings: Settings | None = None, clock: Clock | None = None) -> FastAPI:

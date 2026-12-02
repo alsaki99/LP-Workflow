@@ -137,3 +137,9 @@ One line of reasoning each. Dates are 25 Nov 2026 unless noted. "Deviation" mean
   "Permitting". No new data; a better authority name needs a field the export does not have.
 * **2026-12-02 — The job ID's fourth part is called "Section".** The team confirmed it is the export's `section`
   field.
+* **2026-12-02 — Web stack upgraded to clear every advisory.** `fastapi` 0.141.1, `starlette` 1.10.0, `uvicorn`
+  0.54.0, `pydantic` 2.14.3, `pydantic-settings` 2.16.3, `python-multipart` 0.0.34, `jinja2` 3.1.6; dev: `pytest`
+  9.2.0, `httpx` 0.28.1. All released at least two weeks ago. `pip-audit` now reports nothing, transitive packages
+  included. **fastapi is held at 0.141.1** because every later release depends on `opentelemetry-api`, a telemetry
+  library; it sends nothing by itself, but AGENTS.md rule 4 says no telemetry, so it is kept out. Starlette 1.x
+  needs `TemplateResponse(request, name, context)`; the one call was updated. Typer 0.9 and Click 8.1.7 unchanged.

@@ -1,4 +1,4 @@
 -r requirements.txt
-pytest==7.4.3
-httpx==0.25.2
+pytest==9.2.0
+httpx==0.28.1
 ruff==0.1.11
