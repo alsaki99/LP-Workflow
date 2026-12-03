@@ -1,0 +1,96 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icon %}
+{% block title %}Team performance{% endblock %}
+{% macro pct(v) %}{% if v is none %}<span class="muted">None yet</span>{% else %}{{ (v * 100)|round|int }}%{% endif %}{% endmacro %}
+{% macro days_(v) %}{% if v is none %}<span class="muted">None yet</span>{% else %}{{ v|round(1) }}{% endif %}{% endmacro %}
+{% macro line_chart(c, idx) -%}
+<figure class="chart" aria-labelledby="ch-{{ idx }}">
+  <figcaption id="ch-{{ idx }}"><strong>{{ c.title }}</strong></figcaption>
+  {% if c.empty %}
+  <p class="muted">Not enough history yet. Trends start once there are exports from at least two weeks.</p>
+  {% else %}
+  {% if c.series|length > 1 %}<ul class="chart-legend" aria-label="Series">{% for s in c.series %}<li><span class="swatch s-{{ s.slot }}" aria-hidden="true"></span>{{ s.name }}</li>{% endfor %}</ul>{% endif %}
+  <svg class="chart-svg" viewBox="0 0 {{ c.width }} {{ c.height }}" role="img" aria-label="{{ c.title }}. The numbers are in the table below.">
+    {% for t in c.ticks %}<line class="grid-line" x1="{{ t.x1 }}" x2="{{ t.x2 }}" y1="{{ t.y }}" y2="{{ t.y }}"></line><text class="axis-label" x="{{ t.x1 - 6 }}" y="{{ t.y + 4 }}" text-anchor="end">{{ t.label }}</text>{% endfor %}
+    {% for x in c.xs %}{% if x.show %}<text class="axis-label" x="{{ x.x }}" y="{{ c.height - 8 }}" text-anchor="middle">{{ x.label }}</text>{% endif %}{% endfor %}
+    {% for l in c.lines %}
+      {% for d in l.paths %}<path class="series-line s-{{ l.slot }}" d="{{ d }}"></path>{% endfor %}
+      {% for p in l.points %}<circle class="series-dot s-{{ l.slot }}" cx="{{ p.x }}" cy="{{ p.y }}" r="4"></circle><circle class="hit" cx="{{ p.x }}" cy="{{ p.y }}" r="11"><title>{{ p.title }}</title></circle>{% endfor %}
+    {% endfor %}
+    {% for e in c.end_labels %}<circle class="series-dot s-{{ e.slot }}" cx="{{ e.x }}" cy="{{ e.y - 4 }}" r="4"></circle><text class="end-label" x="{{ e.x + 8 }}" y="{{ e.y }}">{{ e.text }}</text>{% endfor %}
+  </svg>
+  <details class="chart-table">
+    <summary>Show the numbers</summary>
+    <div class="table-wrap" tabindex="0" role="region" aria-label="{{ c.title }}, as a table"><table class="grid dense">
+      <thead><tr><th scope="col">Week of</th>{% for s in c.series %}<th scope="col" class="num">{{ s.name }}</th>{% endfor %}</tr></thead>
+      <tbody>{% for lab in c.labels %}{% set i = loop.index0 %}<tr><td>{{ lab }}</td>{% for s in c.series %}<td class="num">{% if s.values[i] is none %}<span class="muted">No data</span>{% elif c.percent %}{{ (s.values[i] * 100)|round|int }}%{% else %}{{ s.values[i] }}{% endif %}</td>{% endfor %}</tr>{% endfor %}</tbody>
+    </table></div>
+  </details>
+  {% endif %}
+</figure>
+{%- endmacro %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Team performance</h1>
+    <p class="lead">How engineering decisions and vendor returns are going, from {{ start|date }} to {{ end|date }}. Built from the exports and the decisions recorded here; definitions are in the runbook.</p>
+  </div>
+  <nav class="page-actions" aria-label="Period">
+    {% for p in periods %}<a class="btn btn-sm{% if p == days %} btn-primary{% endif %}" href="/performance?days={{ p }}" {% if p == days %}aria-current="page"{% endif %}>Last {{ p }} days</a>{% endfor %}
+    <a class="btn btn-sm" href="/api/manager/performance?days={{ days }}">{{ icon('file-json') }}Open as JSON</a>
+  </nav>
+</div>
+
+<section class="section" aria-labelledby="eng-h">
+  <h2 id="eng-h">Engineers</h2>
+  <p class="muted">Decisions counted when made (in LP-Workflow, or seen in an export). Target: decide within {{ targets.review_days }} business days.</p>
+  <div class="table-wrap" tabindex="0" role="region" aria-label="Engineer KPIs"><table class="grid stack">
+    <thead><tr>
+      <th scope="col">Engineer</th><th scope="col" class="num">Decisions</th><th scope="col" class="num">Median days to decide</th>
+      <th scope="col" class="num">Within {{ targets.review_days }} days</th><th scope="col" class="num">Send-back rate</th>
+      <th scope="col" class="num">Permit rejections on their approvals</th><th scope="col" class="num">Re-engineered</th>
+      <th scope="col" class="num">Open now</th><th scope="col" class="num">Late now</th>
+    </tr></thead>
+    <tbody>{% for e in engineers %}
+    <tr>
+      <td data-label="Engineer"><a href="/?{{ urlencode({'engineer': e.id}) }}">{{ e.name }}</a></td>
+      <td class="num" data-label="Decisions">{{ e.reviews }}{% if e.reviews %}<div class="sub">{{ e.approved }} approved, {{ e.sent_back }} sent back</div>{% endif %}</td>
+      <td class="num" data-label="Median days">{{ days_(e.median_days) }}</td>
+      <td class="num" data-label="Within target">{{ pct(e.within_rate) }}</td>
+      <td class="num" data-label="Send-back rate">{{ pct(e.send_back_rate) }}</td>
+      <td class="num" data-label="Permit rejections">{{ pct(e.permit_rejection_rate) }}{% if e.permit_decided %}<div class="sub">{{ e.permit_rejected }} of {{ e.permit_decided }} decided permits</div>{% endif %}</td>
+      <td class="num" data-label="Re-engineered">{{ pct(e.reengineering_rate) }}</td>
+      <td class="num" data-label="Open now">{{ e.open }}</td>
+      <td class="num" data-label="Late now">{% if e.late %}<a href="/?{{ urlencode({'engineer': e.id, 'stale': 'only'}) }}">{{ e.late }}</a>{% else %}0{% endif %}</td>
+    </tr>{% endfor %}</tbody>
+  </table></div>
+</section>
+
+<section class="section" aria-labelledby="ven-h">
+  <h2 id="ven-h">Vendors</h2>
+  <p class="muted">Redlines are due back in {{ targets.return_days }} business days. "Met their own date" counts jobs where the vendor gave a forecast in LP-Workflow.</p>
+  {% if vendors %}
+  <div class="table-wrap" tabindex="0" role="region" aria-label="Vendor KPIs"><table class="grid stack">
+    <thead><tr><th scope="col">Vendor</th><th scope="col" class="num">Jobs with them now</th><th scope="col" class="num">Submissions decided</th><th scope="col" class="num">Sent back</th><th scope="col" class="num">Median days to return a redline</th><th scope="col" class="num">Returned within {{ targets.return_days }} days</th><th scope="col" class="num">Met their own date</th></tr></thead>
+    <tbody>{% for v in vendors %}
+    <tr>
+      <td data-label="Vendor"><a href="/?{{ urlencode({'court': 'vendor', 'vendor': v.vendor}) }}">{{ v.vendor }}</a></td>
+      <td class="num" data-label="With them now">{{ v.holding }}</td>
+      <td class="num" data-label="Decided">{{ v.reviews }}</td>
+      <td class="num" data-label="Sent back">{{ pct(v.send_back_rate) }}</td>
+      <td class="num" data-label="Median return">{{ days_(v.median_return_days) }}</td>
+      <td class="num" data-label="On time">{{ pct(v.on_time_rate) }}</td>
+      <td class="num" data-label="Met own date">{{ pct(v.forecast_rate) }}</td>
+    </tr>{% endfor %}</tbody>
+  </table></div>
+  {% else %}<p class="muted">No vendor activity in this period.</p>{% endif %}
+</section>
+
+<section class="section" aria-labelledby="tr-h">
+  <h2 id="tr-h">Trends</h2>
+  <p class="muted">Week by week, worked out by LP-Workflow from the daily exports. Hover a point for its value, or open the numbers under each chart.</p>
+  <div class="chart-grid">
+    {% for c in charts %}{{ line_chart(c, loop.index) }}{% endfor %}
+  </div>
+</section>
+{% endblock %}

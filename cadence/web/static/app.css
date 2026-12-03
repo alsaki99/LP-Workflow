@@ -117,6 +117,36 @@ textarea { resize: vertical; min-height: 3.5rem; width: 100%; }
 .saved-view { display: inline-flex; align-items: center; gap: 0.15rem; }
 .save-view { display: inline-flex; gap: 0.4rem; align-items: center; margin-left: auto; }
 
+/* ---- Charts (Team performance). Colours only from the --series-N tokens. ----------------- */
+.chart-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(22rem, 1fr)); gap: 1.25rem; margin-top: 1rem; }
+.chart { margin: 0; border: 1px solid var(--rule-strong); border-radius: var(--r-data); background: var(--sheet); padding: 1rem; min-width: 0; }
+.chart figcaption { margin-bottom: 0.5rem; }
+.chart-svg { width: 100%; height: auto; display: block; overflow: visible; }
+.chart-legend { display: flex; flex-wrap: wrap; gap: 0.35rem 1rem; list-style: none; padding: 0; margin: 0 0 0.5rem; font-size: var(--fs-sm); color: var(--ink); }
+.chart-legend li { display: inline-flex; align-items: center; gap: 0.4rem; }
+.swatch { display: inline-block; width: 0.8rem; height: 0.8rem; border-radius: 2px; }
+.swatch.s-1 { background: var(--series-1); }
+.swatch.s-2 { background: var(--series-2); }
+.swatch.s-3 { background: var(--series-3); }
+.swatch.s-4 { background: var(--series-4); }
+.grid-line { stroke: var(--rule); stroke-width: 1; }
+.axis-label { fill: var(--pencil); font-size: 11px; }
+.end-label { fill: var(--ink); font-size: 11px; font-weight: 600; }
+.series-line { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.series-line.s-1 { stroke: var(--series-1); }
+.series-line.s-2 { stroke: var(--series-2); }
+.series-line.s-3 { stroke: var(--series-3); }
+.series-line.s-4 { stroke: var(--series-4); }
+.series-dot { stroke: var(--sheet); stroke-width: 2; }
+.series-dot.s-1 { fill: var(--series-1); }
+.series-dot.s-2 { fill: var(--series-2); }
+.series-dot.s-3 { fill: var(--series-3); }
+.series-dot.s-4 { fill: var(--series-4); }
+.hit { fill: transparent; }
+.hit:hover { fill: var(--rule); fill-opacity: 0.35; }
+.chart-table { margin-top: 0.5rem; }
+.chart-table > summary { cursor: pointer; font-size: var(--fs-sm); color: var(--pencil); font-weight: 600; }
+
 /* ---- Prose summary and tabs ---------------------------------------------------------- */
 .tabs { display: flex; gap: 0.25rem; border-bottom: 1px solid var(--rule); margin: 1.75rem 0 0; }
 .tabs a { display: inline-flex; gap: 0.5rem; align-items: baseline; padding: 0.6rem 0.9rem; color: var(--pencil); font-weight: 600; text-decoration: none; border-bottom: 3px solid transparent; margin-bottom: -1px; }

@@ -27,6 +27,7 @@ from cadence.web.queries import (
     manager_todo,
     market_rows,
     markets_of,
+    performance,
     redline_due,
     reengineering_rows,
     unlinked_markets,
@@ -632,3 +633,57 @@ def delete_view(
     if not store.delete_view(c.sessions, user.id, view_id):
         raise HTTPException(404)
     return RedirectResponse("/", status_code=303)
+
+
+# ---- team performance (M9, M12) --------------------------------------------------------------
+
+
+def _performance_charts(d: dict) -> list:
+    from cadence.web.charts import Series, line_chart
+
+    labels = [r["week"].strftime("%-d %b") for r in d["open_work"]]
+    open_rows = d["open_work"]
+
+    def col(rows, key, when="has_data"):
+        return [r[key] if r.get(when, True) else None for r in rows]
+
+    flow = d["flow"]
+    return [
+        line_chart(
+            "Open jobs by whose move, end of each week",
+            labels,
+            [
+                Series("Engineer", 1, col(open_rows, "engineer")),
+                Series("Vendor", 2, col(open_rows, "vendor")),
+                Series("Permitting", 3, col(open_rows, "permitting")),
+                Series("Authority", 4, col(open_rows, "authority")),
+            ],
+        ),
+        line_chart(
+            "Submissions decided each week",
+            labels,
+            [
+                Series("Approved", 1, col(flow, "approved")),
+                Series("Sent back", 2, col(flow, "sent_back")),
+            ],
+        ),
+        line_chart(
+            "Permit rejection rate each week",
+            labels,
+            [Series("Rejected", 1, [r["rejection_rate"] for r in flow])],
+            percent=True,
+        ),
+    ]
+
+
+@router.get("/performance")
+def performance_page(
+    request: Request,
+    days: int | None = None,
+    user: User = Depends(require_role("manager", "admin")),
+    c: AppContext = Depends(ctx),
+):
+    view = c.view()
+    with c.sessions() as s:
+        d = performance(s, view, c.cfg, c.clock.today(), days)
+    return render(request, "performance.html", d | {"charts": _performance_charts(d)})

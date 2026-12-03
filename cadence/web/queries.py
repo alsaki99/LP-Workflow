@@ -924,3 +924,114 @@ def todo_count(view: DataView, cfg: AppConfig) -> int:
         and not e.owner
     )
     return n
+
+
+# ---- team performance (M9) and weekly trends (M12) -------------------------------------------
+
+
+EMPTY_ENGINEER_KPI = {
+    "reviews": 0, "approved": 0, "sent_back": 0, "within": 0, "timed": 0, "permit_decided": 0,
+    "permit_rejected": 0, "reengineered": 0, "median_days": None, "within_rate": None,
+    "send_back_rate": None, "permit_rejection_rate": None, "reengineering_rate": None,
+}  # fmt: skip
+EMPTY_VENDOR_KPI = {
+    "reviews": 0, "sent_back": 0, "forecast_hit": 0, "forecast_missed": 0, "returned": 0,
+    "median_return_days": None, "on_time_rate": None, "send_back_rate": None, "forecast_rate": None,
+}  # fmt: skip
+
+
+def performance(s: Session, view: DataView, cfg: AppConfig, today: date, days: int | None) -> dict:
+    """Everything on the Team performance page, also served by /api/performance."""
+    from datetime import datetime, time
+    from types import SimpleNamespace
+
+    from cadence.core.clock import BUSINESS_TZ
+    from cadence.store.workflow import snapshot_counts_since, status_changes_since
+    from cadence.workflow import performance as perf
+
+    k = cfg.kpis or {"review_days": 2, "return_days": 2, "weeks": 12, "periods": [7, 30, 90, 365]}
+    targets = perf.Targets(k["review_days"], k["return_days"], k["weeks"], tuple(k["periods"]))
+    if days not in targets.periods:
+        days = 30 if 30 in targets.periods else targets.periods[0]
+    start, end = today - timedelta(days=days - 1), today
+    weeks = perf.trend_weeks(today, targets.weeks)
+    since = min(start, weeks[0]) - timedelta(days=365)  # received dates can be months earlier
+    changes = status_changes_since(s, since)
+    jobs = {
+        w.objectid: perf.JobFacts(
+            engineer=(w.assignees or w.watchers or [None])[0],
+            vendor=w.vendor,
+            received_on=view.items[w.job_key].engineering_received
+            if w.job_key in view.items
+            else None,
+        )
+        for w in view.work_items
+    }
+    by_key = view.by_key
+    decisions = [
+        perf.AppDecision(
+            d.objectid,
+            d.action,
+            d.decided_by,
+            d.decided_at.date(),
+            pending=(
+                d.job_key in by_key
+                and by_key[d.job_key].decision_id == d.id
+                and by_key[d.job_key].decision_sync == PENDING
+            ),
+        )
+        for d in view.records.decisions
+    ]
+    revs = perf.reviews(changes, decisions, jobs)
+    reeng: dict[int, list[date]] = defaultdict(list)
+    for e in view.records.escalations:
+        reeng[e.objectid].append(e.raised_at.date())
+    holidays = cfg.rules.holidays
+    kpi = perf.engineer_kpis(revs, changes, reeng, start, end, holidays, targets)
+    engineers = []
+    for u in sorted(cfg.users.with_role("engineer"), key=lambda u: u.name):
+        acts = queue_for(u, view.work_items, "actions")
+        first = oldest(acts)
+        engineers.append(
+            {
+                "id": u.id,
+                "name": u.name,
+                "open": len(acts),
+                "late": sum(1 for w in acts if w.is_stale),
+                "oldest_days": first.age_days if first else None,
+                "oldest_business": bool(first and first.age_unit == "business_days"),
+            }
+            | (kpi.get(u.id) or EMPTY_ENGINEER_KPI)
+        )
+    forecasts = [
+        SimpleNamespace(
+            objectid=by_key[f.job_key].objectid,
+            forecast_on=f.forecast_on,
+            entered_on=f.entered_at.date(),
+        )
+        for f in view.records.forecasts
+        if f.job_key in by_key
+    ]
+    vend = perf.vendor_kpis(revs, changes, jobs, forecasts, start, end, holidays, targets)
+    holding = Counter(w.vendor for w in view.work_items if w.court == "vendor" and w.vendor)
+    vendors = sorted(
+        (
+            {"vendor": v, "holding": holding.get(v, 0)} | (vend.get(v) or EMPTY_VENDOR_KPI)
+            for v in set(vend) | set(holding)
+        ),
+        key=lambda r: (-r.get("reviews", 0), r["vendor"]),
+    )
+    counts = snapshot_counts_since(s, datetime.combine(weeks[0], time.min, tzinfo=BUSINESS_TZ))
+    open_work = perf.weekly_open_work(counts, lambda p: cfg.rules.classify(p).court, weeks)
+    flow = perf.weekly_flow(revs, changes, weeks)
+    return {
+        "days": days,
+        "periods": list(targets.periods),
+        "start": start,
+        "end": end,
+        "targets": {"review_days": targets.review_days, "return_days": targets.return_days},
+        "engineers": engineers,
+        "vendors": vendors,
+        "open_work": open_work,
+        "flow": flow,
+    }

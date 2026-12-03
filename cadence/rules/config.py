@@ -242,6 +242,37 @@ class AppConfig:
     users: UserDirectory
     lesson_tags: list[str]
     reasons: dict[str, list[str]] = field(default_factory=dict)  # config/reasons.yaml
+    kpis: dict = field(default_factory=dict)  # config/kpis.yaml, checked by parse_kpis
+
+
+KPI_DEFAULTS = {"review_days": 2, "return_days": 2, "weeks": 12, "periods": [7, 30, 90, 365]}
+
+
+def parse_kpis(data: object) -> tuple[dict, list[str]]:
+    """config/kpis.yaml: targets for the Team performance page. Optional; defaults above."""
+    out = dict(KPI_DEFAULTS)
+    if data is None:
+        return out, []
+    if not isinstance(data, dict):
+        return out, ["kpis.yaml must be a mapping"]
+    problems = []
+    for key, value in data.items():
+        if key not in KPI_DEFAULTS:
+            problems.append(f"kpis.yaml: unknown key '{key}'")
+        elif key == "periods":
+            if not (
+                isinstance(value, list)
+                and value
+                and all(isinstance(v, int) and 1 <= v <= 3650 for v in value)
+            ):
+                problems.append("kpis.yaml: periods must be a list of days between 1 and 3650")
+            else:
+                out[key] = sorted(set(value))
+        elif not isinstance(value, int) or not 1 <= value <= (104 if key == "weeks" else 60):
+            problems.append(f"kpis.yaml: {key} must be a whole number in range")
+        else:
+            out[key] = value
+    return out, problems
 
 
 REASON_PURPOSES = ("on_list", "approve", "send_back", "reopen", "reassign")
@@ -290,6 +321,8 @@ def load_config(config_dir: Path) -> AppConfig:
     tags_data = _load_yaml(config_dir / "lesson_tags.yaml", problems)
     reasons_path = config_dir / "reasons.yaml"
     reasons_data = _load_yaml(reasons_path, problems) if reasons_path.exists() else None
+    kpis_path = config_dir / "kpis.yaml"
+    kpis_data = _load_yaml(kpis_path, problems) if kpis_path.exists() else None
 
     header, specs, p = parse_rules(rules_data) if rules_data is not None else (None, [], [])
     problems += p
@@ -305,7 +338,9 @@ def load_config(config_dir: Path) -> AppConfig:
         problems.append("lesson_tags.yaml must have a 'tags' list")
     reasons, p = parse_reasons(reasons_data)
     problems += p
+    kpis, p = parse_kpis(kpis_data)
+    problems += p
     if problems:
         raise ConfigError(problems)
     assert header is not None
-    return AppConfig(RuleSet(header, specs), markets, users, tags, reasons)
+    return AppConfig(RuleSet(header, specs), markets, users, tags, reasons, kpis)

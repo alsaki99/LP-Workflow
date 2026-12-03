@@ -38,6 +38,12 @@
   --hold-soft: #fbf0cf;
   --link: #1650a0;
   --on-ink: #ffffff;        /* text on --ink fills */
+  /* Chart series, fixed order (validated with the data-viz palette check; orange and red are kept
+     out because they already mean "current stage" and "late") */
+  --series-1: #257de0;
+  --series-2: #00b894;
+  --series-3: #6a4ce2;
+  --series-4: #f2a600;
 
   /* Type: one family, chosen so similar characters (0 O, 1 l I, A09 vs AO9) stay distinct */
   --font: "Atkinson Hyperlegible Next", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
@@ -78,5 +84,9 @@
     --hold-soft: #332a10;
     --link: #8fb9ff;
     --on-ink: #0f1418;
+    --series-1: #338ced;
+    --series-2: #00a888;
+    --series-3: #9887ef;
+    --series-4: #d28e05;
   }
 }

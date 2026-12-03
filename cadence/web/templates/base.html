@@ -26,6 +26,7 @@
       {% if user.sees_everything %}
         <a href="/manager" {% if nav == '/manager' %}aria-current="page"{% endif %}>{{ icon('users') }}Team</a>
         <a href="/exceptions" {% if nav == '/exceptions' %}aria-current="page"{% endif %}>{{ icon('triangle-alert') }}Exceptions</a>
+        <a href="/performance" {% if nav == '/performance' %}aria-current="page"{% endif %}>{{ icon('rows-4') }}Performance</a>
       {% endif %}
       {% if todo_count is not none %}<a href="/todo" {% if nav == '/todo' %}aria-current="page"{% endif %}>{{ icon('list-checks') }}To-do{% if todo_count %} <span class="count">{{ todo_count }}</span>{% endif %}</a>{% endif %}
       {% if user.has_role('engineer', 'manager', 'admin') %}<a href="/reengineering" {% if nav == '/reengineering' %}aria-current="page"{% endif %}>{{ icon('pencil-ruler') }}Re-engineering</a>{% endif %}

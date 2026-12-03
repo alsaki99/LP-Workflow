@@ -411,3 +411,50 @@ def delete_view(sessions, user_id: str, view_id: int) -> bool:
             return False
         s.delete(v)
     return True
+
+
+# ---- what the performance page reads ---------------------------------------------------------
+
+
+def status_changes_since(s: Session, since: date) -> list:
+    """Engineering and permit status changes seen in exports on or after `since`."""
+    from cadence.workflow.performance import Change
+
+    q = select(
+        EventRow.objectid,
+        EventRow.field,
+        EventRow.old_value,
+        EventRow.new_value,
+        EventRow.occurred_on,
+    ).where(
+        EventRow.kind == "STATUS_CHANGED",
+        EventRow.field.in_(("status", "permit_status")),
+        EventRow.occurred_on >= since,
+    )
+    return [Change(o, f, old, new, on) for o, f, old, new, on in s.execute(q).all()]
+
+
+def snapshot_counts_since(s: Session, since: datetime) -> list[tuple]:
+    """(export date, status, permit status, as-builts blank, rows) for each export since `since`."""
+    from cadence.store.tables import ImportRow, SnapshotRecord
+
+    blank = SnapshotRecord.as_builts_received.is_(None)
+    q = (
+        select(
+            ImportRow.taken_at,
+            SnapshotRecord.status,
+            SnapshotRecord.permit_status,
+            blank,
+            func.count(),
+        )
+        .join(ImportRow, ImportRow.id == SnapshotRecord.import_id)
+        .where(ImportRow.status == "ok", ImportRow.taken_at >= since)
+        .group_by(
+            ImportRow.id,
+            ImportRow.taken_at,
+            SnapshotRecord.status,
+            SnapshotRecord.permit_status,
+            blank,
+        )
+    )
+    return [(t.date(), st, ps, bool(b), n) for t, st, ps, b, n in s.execute(q).all()]
