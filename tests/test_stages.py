@@ -123,9 +123,23 @@ def test_route_and_rules_agree_for_every_status_pair():
     }
     for status in ENG_STATUSES:
         for permit in PERMIT_STATUSES:
-            r = rec(status=status, permit=permit)
-            stage = stage_for(r).stage
-            if stage is None:
-                continue
-            court = RULES.classify(r).court
-            assert court in expected[stage], (status, permit, stage, court)
+            for extra in ({}, {"as_builts_received": date(2026, 11, 2)}):
+                r = rec(status=status, permit=permit, **extra)
+                stage = stage_for(r).stage
+                court = RULES.classify(r).court
+                # off the route exactly when nobody has a move to make
+                off = court in ("on_hold", "excluded", "needs_look")
+                assert (stage is None) == off, (status, permit, extra, stage, court)
+                if stage is not None:
+                    assert court in expected[stage], (status, permit, stage, court)
+
+
+def test_the_stages_document_matches_the_rules():
+    """docs/STAGES.md carries the generated table; regenerate it with `cadence stages`."""
+    from cadence.reports.stages_table import exceptions_markdown, stages_markdown
+    from tests.conftest import ROOT
+    from tests.test_rules import RULES
+
+    doc = (ROOT / "docs" / "STAGES.md").read_text()
+    assert stages_markdown(RULES) in doc, "docs/STAGES.md is out of date: paste `cadence stages`"
+    assert exceptions_markdown() in doc

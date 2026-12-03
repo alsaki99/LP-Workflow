@@ -214,3 +214,22 @@ One line of reasoning each. Dates are 25 Nov 2026 unless noted. "Deviation" mean
 * **Found by the browser checks and fixed:** a saved-view name with no spaces made the phone list scroll sideways;
   the Markets page's "Make primary" button had a spoken name without its visible words; three charts per row made
   their text unreadably small.
+
+## Manager walk-through (4 Dec 2026)
+
+* **The Team page leads with what needs a manager**: to-do, late with engineering, late with vendors, waiting for
+  Light Plan, Light Plan disagrees, in re-engineering (`attention` in `/api/manager/summary`, one source of
+  numbers). Each tile opens the jobs behind it.
+* **Each route stop says who holds its jobs.** "Engineering review: 110" hid 45 redlines that were with the vendor;
+  stops holding more than one court now show each court's count and late count, each a link.
+* **The list names the job's engineer for every job** ("waiting on others" when the job is with someone else),
+  instead of "Not applicable", and no longer repeats the vendor's name in the With column.
+* **The job page reads why, where, then what to do:** the route and data problems come before the forms, and
+  reassignment is folded under "Change who has it" (open when a job was reassigned).
+* **The route now follows the rules in every combination.** Generating `docs/STAGES.md` found four pairs where they
+  disagreed (design or redline work on a held permit; Pending Executed SOW with an issued permit). The route was
+  changed, not the rules; the test now asserts "off the route" exactly when nobody has a move.
+* **Decisions follow the engineering status only.** Engineering Received with a closed permit was on the engineer's
+  list with no way to decide it. Now only a cancelled job offers no decision; a held or closed permit does not stop
+  engineering, and a finished job can be reopened when the field finds a problem.
+* **`docs/STAGES.md` is generated** (`cadence stages`) and a test fails when it falls behind `rules.yaml`.

@@ -127,7 +127,8 @@ weeks old when changing them, and record why in `docs/DECISIONS.md`.
 * **People per market come from `view.base_markets`** (the Markets page, or `markets.yaml` until its first change),
   plus cover in `view.markets`. Never read `cfg.markets` for access or assignment; it is only the seed.
 * **The route follows engineering status first**, exactly like the rules; `tests/test_stages.py` checks every
-  status pair, so change `stages.py` and `rules.yaml` together.
+  status pair, so change `stages.py` and `rules.yaml` together. After any rule change run `cadence stages` and
+  paste the table into `docs/STAGES.md` (a test fails until you do).
 * **Saved views are not append-only** (preferences); every other workflow table is. New Light Plan update file
   columns go at the end.
 * **Chart colours** are the `--series-N` tokens, validated with the data-viz palette script in both themes. Add a

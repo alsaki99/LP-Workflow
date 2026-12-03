@@ -272,3 +272,13 @@ def lp_updates_cmd(
         typer.echo(f"OK: wrote {len(rows)} pending decision(s) to {out}")
     else:
         typer.echo(body, nl=False)
+
+
+@app.command("stages")
+def stages_cmd():
+    """Every stage a job can be in, from the live rules (the table in docs/STAGES.md)."""
+    from cadence.reports.stages_table import stages_markdown
+    from cadence.services import ConfigProvider
+
+    cfg = ConfigProvider(get_settings().config_dir).get()
+    typer.echo(stages_markdown(cfg.rules), nl=False)

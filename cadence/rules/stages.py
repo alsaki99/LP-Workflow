@@ -48,20 +48,24 @@ def stage_for(it: Record) -> StageInfo:
     status, permit = it.status, it.permit_status
     if status == "Cancelled" or permit == "Canceled":
         return StageInfo(None)
-    if status == "Engineering On Hold" or permit == "On Hold":
+    if status == "Engineering On Hold":
         return StageInfo(None)
+    # The rules let design and redline work carry on while a permit is on hold (R07, R08 come
+    # before R12), so the route does too. A received submission on a held permit is on hold (R04).
     if status == "Engineering in Progress":
         return StageInfo("design")
-    if status == "Engineering Received":
-        return StageInfo("review")
     if status == "Engineering Redline":
         return StageInfo("review", "redline")
+    if permit == "On Hold":
+        return StageInfo(None)
+    if status == "Engineering Received":
+        return StageInfo("review")
     if permit == "Closed":
         return StageInfo(COMPLETE)
+    if permit == "Permit Issued":  # R13A and R13 read the permit only
+        return StageInfo(COMPLETE) if it.as_builts_received else StageInfo("gdbs")
     if status != "Engineering Approved":
         return StageInfo(None)
-    if permit == "Permit Issued":
-        return StageInfo(COMPLETE) if it.as_builts_received else StageInfo("gdbs")
     if permit == "Permit Approved":
         return StageInfo("issued", "awaiting_issue")
     if permit == "Permit Rejected":

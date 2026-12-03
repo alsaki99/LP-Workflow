@@ -30,6 +30,9 @@ Plan) still holds for this application.
 
 ## Stages a project can be in
 
+The complete, always-current list is `docs/STAGES.md` (generated from the rules). The summary below is from
+when this plan was written.
+
 ### Light Plan values (from the export)
 
 * Engineering status: Engineering in Progress, Engineering Received, Engineering Redline, Engineering

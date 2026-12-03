@@ -29,6 +29,7 @@ def summary(user: User = Depends(require_role("manager", "admin")), c: AppContex
         "totals": s.totals,
         "pipeline": s.pipeline,
         "vendors": s.vendors,
+        "attention": s.attention,
     }
 
 

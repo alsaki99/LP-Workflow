@@ -51,6 +51,23 @@
 <div class="alert alert-error decision-state" role="alert">{{ icon('triangle-alert') }}<div><strong>Light Plan shows something other than the decision made here.</strong> {{ action_past[w.decision_action] }} by {{ names.get(w.decision_by, w.decision_by) }} on {{ w.decision_on|date }}. Check Light Plan and decide again if needed.</div></div>
 {% endif %}
 
+{% if issues %}
+<section class="notice" aria-label="Data problems">
+  <h2>{{ icon('triangle-alert') }}Problems with this row's data</h2>
+  <ul>{% for i in issues %}<li><span class="code">{{ i.code }}</span> {{ i.message }}</li>{% endfor %}</ul>
+</section>
+{% endif %}
+
+<section class="section" aria-labelledby="route-h">
+  <h2 id="route-h">Where it is on the route</h2>
+  {% if route %}
+    <p class="muted">{% if w.stage == 'complete' %}This job has completed every stop.{% else %}The six stops of the engineering process. Whoever owns the current stop has the next move.{% endif %}</p>
+    {% import "_macros.html" as m %}{{ m.route(route) }}
+  {% else %}
+    <p class="muted">This job is not on the route right now (cancelled, on hold, or waiting for a status LP-Workflow does not know).</p>
+  {% endif %}
+</section>
+
 {% if actions or can_forecast or can_act %}
 <section class="section" aria-labelledby="act-h">
   <h2 id="act-h">Record a decision or update</h2>
@@ -116,6 +133,8 @@
     <dt>Vendor</dt><dd>{{ w.vendor or 'No vendor' }}{% if w.vendor_change == 'pending' %} <span class="tag">Waiting for Light Plan</span> <span class="muted small">(Light Plan says {{ lp_vendor or 'no vendor' }})</span>{% elif w.vendor_change == 'contradicted' %} <span class="tag">Light Plan shows another vendor</span>{% endif %}</dd>
   </dl>
   {% if can_assign %}
+  <details class="reassign"{% if w.engineer_reassigned or w.permitting_reassigned or w.vendor_change %} open{% endif %}>
+  <summary>Change who has it</summary>
   <div class="act-grid">
     {% for role, people in (('engineer', assign_engineers), ('permitting', assign_permitting), ('vendor', assign_vendors)) %}
     <form class="act-card" method="post" action="/items/{{ w.job_key|urlq }}/assign">
@@ -141,6 +160,7 @@
     </form>
     {% endfor %}
   </div>
+  </details>
   {% endif %}
 </section>
 
@@ -184,22 +204,7 @@
 </section>
 {% endif %}
 
-{% if issues %}
-<section class="notice" aria-label="Data problems">
-  <h2>{{ icon('triangle-alert') }}Problems with this row's data</h2>
-  <ul>{% for i in issues %}<li><span class="code">{{ i.code }}</span> {{ i.message }}</li>{% endfor %}</ul>
-</section>
-{% endif %}
 
-<section class="section" aria-labelledby="route-h">
-  <h2 id="route-h">Where it is on the route</h2>
-  {% if route %}
-    <p class="muted">{% if w.stage == 'complete' %}This job has completed every stop.{% else %}The six stops of the engineering process. Whoever owns the current stop has the next move.{% endif %}</p>
-    {% import "_macros.html" as m %}{{ m.route(route) }}
-  {% else %}
-    <p class="muted">This job is not on the route right now (cancelled, on hold, or waiting for a status LP-Workflow does not know).</p>
-  {% endif %}
-</section>
 
 <div class="section two-col">
   <section aria-labelledby="lp-h">

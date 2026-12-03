@@ -373,3 +373,39 @@ def test_saved_views_belong_to_their_owner(client):
     )
     assert post(client, ENGINEER, f"/views/{vid}/delete", {}).status_code == 303
     assert "Late ones" not in as_user(client, ENGINEER).get("/").text
+
+
+# ---- the walk-through as a manager (December 2026) -------------------------------------------
+
+
+def test_team_page_leads_with_what_needs_a_manager(client):
+    s = as_user(client, MANAGER).get("/api/manager/summary").json()
+    a = s["attention"]
+    every = items(client, MANAGER, "court=any")
+    assert a["late_engineer"] == sum(1 for i in every if i["court"] == "engineer" and i["is_stale"])
+    assert a["late_vendor"] == sum(1 for i in every if i["court"] == "vendor" and i["is_stale"])
+    assert a["todo"] >= 1  # the demo's unlinked market at least
+    page = as_user(client, MANAGER).get("/manager").text
+    assert (
+        "on your to-do" in page
+        and "late with engineering" in page
+        and "waiting for Light Plan" in page
+    )
+
+
+def test_each_route_stop_says_who_holds_its_jobs(client):
+    s = as_user(client, MANAGER).get("/api/manager/summary").json()
+    for stop in s["pipeline"]:
+        assert sum(b["count"] for b in stop["by_court"]) == stop["count"]
+    review = next(p for p in s["pipeline"] if p["id"] == "review")
+    courts = {b["court"] for b in review["by_court"]}
+    assert courts <= {"engineer", "vendor"}
+    if len(courts) > 1:  # the link opens exactly those jobs
+        b = next(b for b in review["by_court"] if b["court"] == "vendor")
+        got = items(client, MANAGER, "stage=review&court=vendor")
+        assert len(got) == b["count"]
+
+
+def test_the_list_names_the_engineer_for_every_job(client):
+    html = as_user(client, MANAGER).get("/?court=vendor").text
+    assert "Not applicable" not in html and "waiting on others" in html

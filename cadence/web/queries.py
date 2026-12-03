@@ -342,6 +342,7 @@ class ManagerSummary:
     totals: dict[str, int] = field(default_factory=dict)
     pipeline: list[dict] = field(default_factory=list)
     vendors: list[dict] = field(default_factory=list)
+    attention: dict[str, int] = field(default_factory=dict)
 
 
 def manager_summary(view: DataView, cfg: AppConfig) -> ManagerSummary:
@@ -391,6 +392,16 @@ def manager_summary(view: DataView, cfg: AppConfig) -> ManagerSummary:
                     if flag_key
                     else ""
                 ),
+                # Who actually holds the jobs at this stop. At Engineering review some are with
+                # engineering and some are redlines with the vendor; a manager needs both numbers.
+                "by_court": [
+                    {
+                        "court": c,
+                        "count": n,
+                        "late": sum(1 for w in here if w.court == c and w.is_stale),
+                    }
+                    for c, n in Counter(w.court for w in here).most_common()
+                ],
             }
         )
     return ManagerSummary(
@@ -402,7 +413,25 @@ def manager_summary(view: DataView, cfg: AppConfig) -> ManagerSummary:
         totals={c: courts.get(c, 0) for c in COURTS} | {"items": len(view.work_items)},
         pipeline=pipeline,
         vendors=vendor_rows(view.work_items),
+        attention=attention(view, cfg),
     )
+
+
+def attention(view: DataView, cfg: AppConfig) -> dict[str, int]:
+    """The few numbers a manager acts on first, for the top of the Team page."""
+    open_items = [w for w in view.work_items if w.court not in ("done", "excluded")]
+    return {
+        "todo": todo_count(view, cfg),
+        "late_engineer": sum(1 for w in open_items if w.court == "engineer" and w.is_stale),
+        "late_vendor": sum(1 for w in open_items if w.court == "vendor" and w.is_stale),
+        "waiting_light_plan": sum(
+            1 for w in open_items if PENDING in (w.decision_sync, w.vendor_change)
+        ),
+        "light_plan_disagrees": sum(
+            1 for i in view.computed_issues if i.code == "DECISION_NOT_IN_EXPORT"
+        ),
+        "reengineering_open": sum(1 for w in open_items if w.escalation_open),
+    }
 
 
 class NotFound(Exception):

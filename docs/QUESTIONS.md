@@ -51,6 +51,10 @@ The plan that follows from these is `docs/PLAN.md`.
 
 ## Still open
 
+* **Should a permit on hold stop vendor work too?** Today a received submission on a held permit is on hold
+  (R04 excludes it), but design and redline work carry on (R07 and R08 come before R12). If a held permit should
+  hold everything, add `permit_status_not: ["On Hold"]` to R07 and R08 in `rules.yaml`.
+
 * **KPI targets:** are 2 business days to decide and 2 to return a redline the right targets for the Team
   performance page (`config/kpis.yaml`)? Should any KPI be shown against a goal, not only as a number?
 * **Daily export audit (M7):** a bot will be planned; it should drop the export into `data/incoming/` and run

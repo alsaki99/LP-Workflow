@@ -41,7 +41,6 @@ from cadence.workflow.model import (
 
 GENESIS = "0" * 64
 NO_DECISION_FROM = ("Cancelled", "Engineering On Hold")
-CLOSED_PERMITS = ("Closed", "Canceled")
 
 
 # ---- business days ---------------------------------------------------------------------------
@@ -62,8 +61,11 @@ def add_business_days(start: date, n: int, holidays: frozenset[date] = frozenset
 
 
 def allowed_actions(item: Record) -> list[str]:
-    """What an engineer or manager may decide for a job in this state."""
-    if item.status in NO_DECISION_FROM or item.permit_status in CLOSED_PERMITS:
+    """What an engineer or manager may decide for a job in this state. Decisions follow the
+    engineering status; only a cancelled job (either status) offers none. A permit on hold or
+    closed does not stop engineering: a submission still needs a review, and a finished job can
+    still be reopened when the field finds a problem."""
+    if item.status in NO_DECISION_FROM or item.permit_status == "Canceled":
         return []
     if item.status == "Engineering Received":
         return [APPROVE, SEND_BACK]

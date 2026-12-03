@@ -89,7 +89,12 @@ def test_allowed_actions_follow_the_status():
     ]
     for status in ("Engineering in Progress", "Engineering Redline", "Cancelled"):
         assert allowed_actions(rec(status=status)) == []
-    assert allowed_actions(rec(status="Engineering Approved", permit="Closed")) == []
+    assert allowed_actions(rec(status="Engineering Approved", permit="Closed")) == ["reopen"]
+    assert allowed_actions(rec(status="Engineering Received", permit="Closed")) == [
+        "approve",
+        "send_back",
+    ]
+    assert allowed_actions(rec(status="Engineering Approved", permit="Canceled")) == []
 
 
 def test_detect_reengineering_when_the_approved_date_is_cleared():
