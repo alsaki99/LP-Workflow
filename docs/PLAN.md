@@ -177,3 +177,32 @@ See `docs/LP_BOT.md`. Needs IT approval, a deliberate change to AGENTS.md rule 1
 * Mail: sender mailbox, which events send email, and how often (deferred by the team).
 * `lesson_tags.yaml` was kept separate from `reasons.yaml` rather than folded in, so existing lesson tags keep
   working. Fold them together if the team wants one list.
+
+---
+
+# Manager round (December 2026 review, Manager tab)
+
+Answers recorded in `docs/QUESTIONS.md` ("Manager tab"). Items M1 to M12 and D4, D7, D12, D16 refer to the
+workbook.
+
+| Item | Team said | Built as |
+|---|---|---|
+| M1, M5, M6 | Works | Unchanged |
+| M2 | More filters, very searchable | More filters (permitting member, Light Plan status, permit status, town, decision state, re-engineering, older than N days, received between) in a "More filters" fold, and saved views per person |
+| M3 | Auto-assign by market; link markets to engineers and permitting members in the app | **Markets & people** page. Several engineers (first is primary) and several permitting members per market. `markets.yaml` seeds it once, then the page is the only place |
+| M4 | Permit rejected goes to the engineering redline stage | The job sits at Engineering review with a "permit rejected" flag; the engineer sends it back with a redline (answer 1: b); the vendor then has 2 business days |
+| M7 | Daily audit | Not built: the team will plan a bot (answer 5) |
+| M8 | Everyone gets their own list | Already true for engineers; manager e-mail not now (answer 7) |
+| M9 | KPI and rejection-rate dashboard | **Team performance** page: engineer and vendor KPIs, both rejection rates (answer 6) |
+| M10, D12 | No region limit | Nothing to build |
+| M11 | Reassign engineer, vendor, permitting member | Per-job reassignment by managers; a vendor change goes to Light Plan through the update file (answer 4) |
+| M12 | Our own analysis | Weekly trends on the Team performance page, not a copy of the daily report (answer 8) |
+| D7 | No coordinator role | Managers assign; nothing to build |
+| D16 | Unassigned goes on the manager's to-do | **Manager to-do** page |
+
+## Who a job belongs to
+
+Newest first wins: a manager's reassignment of that job, then active market cover, then the market's linked
+people. Nobody left means **Unassigned** on the manager to-do. A market in the export that is not on the Markets
+page is listed there too. Every change is an append-only row with who, when and why.
+

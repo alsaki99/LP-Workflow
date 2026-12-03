@@ -36,6 +36,19 @@ The plan that follows from these is `docs/PLAN.md`.
 * **Wording:** the screen says "Late", not "Stale".
 * **Name:** the product is called LP-Workflow.
 
+## Answered: Manager tab (December 2026)
+
+* **M4:** a permit rejection goes back to engineering; the engineer sends it to the vendor with a redline.
+* **Markets:** linked in the app; `markets.yaml` only seeds the first list.
+* **Permitting members:** several per market are allowed.
+* **Vendor reassignment:** goes to Light Plan through the update file and waits for an export to confirm it.
+* **Daily audit (M7):** not now; a bot will be planned.
+* **Rejection rate:** show both the permit rejection rate on an engineer's approvals and their send-back rate.
+* **Manager e-mail:** not now.
+* **D4 (Tableau):** build our own trends; do not copy the daily report.
+* **D7:** no coordinator role. **D12:** every manager sees every region. **D16:** unassigned jobs go on the
+  manager's to-do.
+
 ## Still open
 
 * **Real sign-in.** Which identity provider (IT)? Until it exists the decision log cannot prove who decided.
