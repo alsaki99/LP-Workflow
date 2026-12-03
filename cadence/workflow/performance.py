@@ -280,8 +280,14 @@ def weekly_open_work(snapshot_counts: list[tuple], classify, weeks: list[date]) 
     ]
 
 
-def weekly_flow(all_reviews: list[Review], changes: list[Change], weeks: list[date]) -> list[dict]:
-    """Per week: submissions approved, sent back, and the permit rejection rate."""
+def weekly_flow(
+    all_reviews: list[Review],
+    changes: list[Change],
+    weeks: list[date],
+    history_from: date | None = None,
+) -> list[dict]:
+    """Per week: submissions approved, sent back, and the permit rejection rate. Weeks before the
+    first export (`history_from`) have no data, which is not the same as zero."""
     rows = {w: {"approved": 0, "sent_back": 0, "rejected": 0, "permit_decided": 0} for w in weeks}
     for r in all_reviews:
         w = week_of(r.on)
@@ -292,8 +298,14 @@ def weekly_flow(all_reviews: list[Review], changes: list[Change], weeks: list[da
         if w in rows and c.field == "permit_status" and c.new in PERMIT_DECIDED:
             rows[w]["permit_decided"] += 1
             rows[w]["rejected"] += c.new == REJECTED
+    start = week_of(history_from) if history_from else None
     return [
-        {"week": w, **v, "rejection_rate": _rate(v["rejected"], v["permit_decided"])}
+        {
+            "week": w,
+            "has_data": start is not None and w >= start,
+            **v,
+            "rejection_rate": _rate(v["rejected"], v["permit_decided"]),
+        }
         for w, v in rows.items()
     ]
 

@@ -182,6 +182,8 @@ See `docs/LP_BOT.md`. Needs IT approval, a deliberate change to AGENTS.md rule 1
 
 # Manager round (December 2026 review, Manager tab)
 
+**Status (3 Dec 2026): built.** Everything in the table below except M7 and M8, which the team deferred.
+
 Answers recorded in `docs/QUESTIONS.md` ("Manager tab"). Items M1 to M12 and D4, D7, D12, D16 refer to the
 workbook.
 

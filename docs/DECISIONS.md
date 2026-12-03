@@ -177,3 +177,40 @@ One line of reasoning each. Dates are 25 Nov 2026 unless noted. "Deviation" mean
   needs about 1,450 px; the links used to scroll out of sight. Found by screenshot.
 * **Python 3.13 still unsupported:** with the new pins it installs, but SQLAlchemy 2.0.23 fails at import on
   3.13. Moving SQLAlchemy is a separate change.
+
+## Manager round (3 Dec 2026, see docs/PLAN.md)
+
+* **The route reads engineering status first**, like the rules: a job in design, review or redline is at that
+  stop whatever its permit says. This settled the open "route or rules?" question, and a test now checks every
+  status pair. Approved with Permit Rejected sits at Engineering review with the flag "Permit rejected, back with
+  engineering" (team answer: the engineer sends it back). R05's action reads "Permit rejected: send back with a
+  redline"; R06 (vendor revising after a permit rejection) has the same 2-business-day clock as R07.
+* **Markets and people live in `market_changes`** (append-only). The first change on the Markets page copies
+  `markets.yaml` in as `seed` rows inside the same locked transaction; after that the file is not read for people.
+  `markets.yaml` and `config check` still validate the file, which now accepts `permitting:`.
+* **Several permitting members per market.** Permitting people now see only their markets' jobs ("My actions" for
+  permitting items, "Waiting on others" for authority items), instead of every permitting job. A permitting member
+  linked to no market sees an empty list, and those jobs go on the manager to-do.
+* **Who holds a job:** a manager's reassignment of that job, then active cover, then the market's people. A
+  reassignment survives stage changes. `NO_ENGINEER_FOR_MARKET` is not raised for a job a manager has assigned.
+* **A vendor change is handled like a decision:** shown at once, written to the Light Plan update file
+  (`set_vendor`), confirmed by the next export that shows it, and flagged as `DECISION_NOT_IN_EXPORT` if an export
+  shows another vendor. No new exception code: the meaning is the same, a change made here that Light Plan does not
+  show. The update file gained three columns at the end (`assignment_id`, `set_vendor`, `expect_vendor`).
+* **No reason is needed to give an unheld job to someone** (the to-do's assign-in-place); taking a job from someone,
+  or changing the vendor, needs one (`reasons.yaml` purpose `reassign`).
+* **Saved views are preferences, not records,** so that table is not append-only: people may delete their own.
+  Saved queries are re-cleaned through `QueueFilters`, so a view can only hold known filters.
+* **List pages read their filters from the query string** (`QueueFilters.from_query`), so the page, the CSV and
+  previous/next can never disagree about which filters exist; the API keeps explicit, documented parameters.
+* **Performance numbers are worked out on request** from status-change events, decisions, escalations and snapshot
+  counts (one grouped query), not stored, so they always match the data. A decision belongs to whoever made it in
+  LP-Workflow; one seen only in Light Plan belongs to the job's engineer now. Definitions are in the runbook.
+* **Charts are drawn as SVG on the server** (`web/charts.py`): no chart library and no inline script or style.
+  Series colours are four `--series-N` tokens checked with the data-viz palette validator in both themes (adjacent
+  pairs pass; orange and red are kept out because they mean "current stage" and "late"). Each chart has a legend,
+  end labels, a hover title per point and a table of the numbers, which also answers the light-mode contrast
+  warning for the lighter two colours. Weeks before the first export show "No data", not zero.
+* **Found by the browser checks and fixed:** a saved-view name with no spaces made the phone list scroll sideways;
+  the Markets page's "Make primary" button had a spoken name without its visible words; three charts per row made
+  their text unreadably small.

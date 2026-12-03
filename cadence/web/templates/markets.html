@@ -31,7 +31,7 @@
         {% for e in r.engineers %}
           <li><span>{{ names.get(e, e) }}{% if loop.first %} <span class="tag">Primary</span>{% endif %}</span>
             <span class="people-actions">
-            {% if not loop.first %}<form method="post" action="/markets/{{ r.code|urlq }}/people" class="inline"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="action" value="primary"><input type="hidden" name="role" value="engineer"><input type="hidden" name="person" value="{{ e }}"><button class="btn btn-sm" type="submit" aria-label="Make {{ names.get(e, e) }} primary for {{ r.code }}">Make primary</button></form>{% endif %}
+            {% if not loop.first %}<form method="post" action="/markets/{{ r.code|urlq }}/people" class="inline"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="action" value="primary"><input type="hidden" name="role" value="engineer"><input type="hidden" name="person" value="{{ e }}"><button class="btn btn-sm" type="submit" aria-label="Make primary: {{ names.get(e, e) }}, {{ r.code }}">Make primary</button></form>{% endif %}
             <form method="post" action="/markets/{{ r.code|urlq }}/people" class="inline"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="action" value="unlink"><input type="hidden" name="role" value="engineer"><input type="hidden" name="person" value="{{ e }}"><button class="btn btn-sm" type="submit" aria-label="Remove {{ names.get(e, e) }} from {{ r.code }}">Remove</button></form>
             </span></li>
         {% else %}<li class="muted">Nobody. Engineer jobs here are unassigned.</li>{% endfor %}

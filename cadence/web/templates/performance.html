@@ -2,7 +2,7 @@
 {% from "_macros.html" import icon %}
 {% block title %}Team performance{% endblock %}
 {% macro pct(v) %}{% if v is none %}<span class="muted">None yet</span>{% else %}{{ (v * 100)|round|int }}%{% endif %}{% endmacro %}
-{% macro days_(v) %}{% if v is none %}<span class="muted">None yet</span>{% else %}{{ v|round(1) }}{% endif %}{% endmacro %}
+{% macro days_(v) %}{% if v is none %}<span class="muted">None yet</span>{% else %}{{ '%g'|format(v|round(1)) }}{% endif %}{% endmacro %}
 {% macro line_chart(c, idx) -%}
 <figure class="chart" aria-labelledby="ch-{{ idx }}">
   <figcaption id="ch-{{ idx }}"><strong>{{ c.title }}</strong></figcaption>
@@ -10,6 +10,7 @@
   <p class="muted">Not enough history yet. Trends start once there are exports from at least two weeks.</p>
   {% else %}
   {% if c.series|length > 1 %}<ul class="chart-legend" aria-label="Series">{% for s in c.series %}<li><span class="swatch s-{{ s.slot }}" aria-hidden="true"></span>{{ s.name }}</li>{% endfor %}</ul>{% endif %}
+  <div class="chart-scroll" tabindex="0" role="region" aria-label="{{ c.title }}, chart">
   <svg class="chart-svg" viewBox="0 0 {{ c.width }} {{ c.height }}" role="img" aria-label="{{ c.title }}. The numbers are in the table below.">
     {% for t in c.ticks %}<line class="grid-line" x1="{{ t.x1 }}" x2="{{ t.x2 }}" y1="{{ t.y }}" y2="{{ t.y }}"></line><text class="axis-label" x="{{ t.x1 - 6 }}" y="{{ t.y + 4 }}" text-anchor="end">{{ t.label }}</text>{% endfor %}
     {% for x in c.xs %}{% if x.show %}<text class="axis-label" x="{{ x.x }}" y="{{ c.height - 8 }}" text-anchor="middle">{{ x.label }}</text>{% endif %}{% endfor %}
@@ -17,8 +18,9 @@
       {% for d in l.paths %}<path class="series-line s-{{ l.slot }}" d="{{ d }}"></path>{% endfor %}
       {% for p in l.points %}<circle class="series-dot s-{{ l.slot }}" cx="{{ p.x }}" cy="{{ p.y }}" r="4"></circle><circle class="hit" cx="{{ p.x }}" cy="{{ p.y }}" r="11"><title>{{ p.title }}</title></circle>{% endfor %}
     {% endfor %}
-    {% for e in c.end_labels %}<circle class="series-dot s-{{ e.slot }}" cx="{{ e.x }}" cy="{{ e.y - 4 }}" r="4"></circle><text class="end-label" x="{{ e.x + 8 }}" y="{{ e.y }}">{{ e.text }}</text>{% endfor %}
+    {% for e in c.end_labels %}<text class="end-label" x="{{ e.x }}" y="{{ e.y + 4 }}">{{ e.text }}</text>{% endfor %}
   </svg>
+  </div>
   <details class="chart-table">
     <summary>Show the numbers</summary>
     <div class="table-wrap" tabindex="0" role="region" aria-label="{{ c.title }}, as a table"><table class="grid dense">
@@ -43,23 +45,23 @@
 
 <section class="section" aria-labelledby="eng-h">
   <h2 id="eng-h">Engineers</h2>
-  <p class="muted">Decisions counted when made (in LP-Workflow, or seen in an export). Target: decide within {{ targets.review_days }} business days.</p>
+  <p class="muted">Decisions are counted when made, in LP-Workflow or seen in an export. Median days: business days from received to decision (target {{ targets.review_days }}). Permit rejected later: of their approvals that reached a permit decision, the share the authority rejected. Reopened: of their approvals, the share sent back for re-engineering.</p>
   <div class="table-wrap" tabindex="0" role="region" aria-label="Engineer KPIs"><table class="grid stack">
     <thead><tr>
-      <th scope="col">Engineer</th><th scope="col" class="num">Decisions</th><th scope="col" class="num">Median days to decide</th>
-      <th scope="col" class="num">Within {{ targets.review_days }} days</th><th scope="col" class="num">Send-back rate</th>
-      <th scope="col" class="num">Permit rejections on their approvals</th><th scope="col" class="num">Re-engineered</th>
+      <th scope="col">Engineer</th><th scope="col" class="num">Decisions</th><th scope="col" class="num">Median days</th>
+      <th scope="col" class="num">Within {{ targets.review_days }} days</th><th scope="col" class="num">Sent back</th>
+      <th scope="col" class="num">Permit rejected later</th><th scope="col" class="num">Reopened</th>
       <th scope="col" class="num">Open now</th><th scope="col" class="num">Late now</th>
     </tr></thead>
     <tbody>{% for e in engineers %}
     <tr>
-      <td data-label="Engineer"><a href="/?{{ urlencode({'engineer': e.id}) }}">{{ e.name }}</a></td>
-      <td class="num" data-label="Decisions">{{ e.reviews }}{% if e.reviews %}<div class="sub">{{ e.approved }} approved, {{ e.sent_back }} sent back</div>{% endif %}</td>
+      <td class="nowrap" data-label="Engineer"><a href="/?{{ urlencode({'engineer': e.id}) }}">{{ e.name }}</a></td>
+      <td class="num" data-label="Decisions"><span>{{ e.reviews }}{% if e.reviews %}<span class="sub waiting-on nowrap">{{ e.approved }} approved</span><span class="sub waiting-on nowrap">{{ e.sent_back }} sent back</span>{% endif %}</span></td>
       <td class="num" data-label="Median days">{{ days_(e.median_days) }}</td>
-      <td class="num" data-label="Within target">{{ pct(e.within_rate) }}</td>
-      <td class="num" data-label="Send-back rate">{{ pct(e.send_back_rate) }}</td>
-      <td class="num" data-label="Permit rejections">{{ pct(e.permit_rejection_rate) }}{% if e.permit_decided %}<div class="sub">{{ e.permit_rejected }} of {{ e.permit_decided }} decided permits</div>{% endif %}</td>
-      <td class="num" data-label="Re-engineered">{{ pct(e.reengineering_rate) }}</td>
+      <td class="num" data-label="Within {{ targets.review_days }} days">{{ pct(e.within_rate) }}</td>
+      <td class="num" data-label="Sent back">{{ pct(e.send_back_rate) }}</td>
+      <td class="num" data-label="Permit rejected later"><span>{{ pct(e.permit_rejection_rate) }}{% if e.permit_decided %}<span class="sub waiting-on">{{ e.permit_rejected }} of {{ e.permit_decided }} permits</span>{% endif %}</span></td>
+      <td class="num" data-label="Reopened">{{ pct(e.reengineering_rate) }}</td>
       <td class="num" data-label="Open now">{{ e.open }}</td>
       <td class="num" data-label="Late now">{% if e.late %}<a href="/?{{ urlencode({'engineer': e.id, 'stale': 'only'}) }}">{{ e.late }}</a>{% else %}0{% endif %}</td>
     </tr>{% endfor %}</tbody>

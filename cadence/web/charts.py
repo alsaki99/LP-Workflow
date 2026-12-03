@@ -37,13 +37,15 @@ class Chart:
 
 
 def _nice_max(v: float) -> float:
+    """The top of a four-step axis whose steps are 1, 2 or 5 times a power of ten (whole counts)."""
     if v <= 0:
-        return 1.0
-    mag = 10 ** math.floor(math.log10(v))
-    for step in (1, 2, 2.5, 5, 10):
-        if v <= step * mag:
-            return step * mag
-    return 10 * mag
+        return 4.0
+    raw = v / 4
+    mag = 10 ** math.floor(math.log10(raw)) if raw >= 1 else 1
+    for step in (1, 2, 5, 10):
+        if raw <= step * mag:
+            return 4 * step * mag
+    return 40 * mag
 
 
 def fmt(v: float | None, percent: bool) -> str:

@@ -114,14 +114,16 @@ textarea { resize: vertical; min-height: 3.5rem; width: 100%; }
 .more-grid { display: flex; flex-wrap: wrap; gap: 0.75rem 1rem; align-items: flex-end; padding-top: 0.5rem; }
 .more-grid label { display: flex; flex-direction: column; gap: 0.25rem; font-size: var(--fs-xs); color: var(--pencil); font-weight: 600; }
 .saved-views { display: flex; flex-wrap: wrap; gap: 0.5rem 0.75rem; align-items: center; padding: 0.75rem 0 0; }
-.saved-view { display: inline-flex; align-items: center; gap: 0.15rem; }
+.saved-view { display: inline-flex; align-items: center; gap: 0.15rem; max-width: 100%; min-width: 0; }
+.saved-view .chip-link { max-width: 100%; overflow-wrap: anywhere; }
 .save-view { display: inline-flex; gap: 0.4rem; align-items: center; margin-left: auto; }
 
 /* ---- Charts (Team performance). Colours only from the --series-N tokens. ----------------- */
-.chart-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(22rem, 1fr)); gap: 1.25rem; margin-top: 1rem; }
+.chart-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(34rem, 1fr)); gap: 1.25rem; margin-top: 1rem; }
+.chart-scroll { overflow-x: auto; }
 .chart { margin: 0; border: 1px solid var(--rule-strong); border-radius: var(--r-data); background: var(--sheet); padding: 1rem; min-width: 0; }
 .chart figcaption { margin-bottom: 0.5rem; }
-.chart-svg { width: 100%; height: auto; display: block; overflow: visible; }
+.chart-svg { width: 100%; min-width: 34rem; height: auto; display: block; overflow: visible; }
 .chart-legend { display: flex; flex-wrap: wrap; gap: 0.35rem 1rem; list-style: none; padding: 0; margin: 0 0 0.5rem; font-size: var(--fs-sm); color: var(--ink); }
 .chart-legend li { display: inline-flex; align-items: center; gap: 0.4rem; }
 .swatch { display: inline-block; width: 0.8rem; height: 0.8rem; border-radius: 2px; }
@@ -370,6 +372,7 @@ kbd { font: 600 var(--fs-sm) var(--font); border: 1px solid var(--rule-strong); 
   .topbar-inner { flex-wrap: wrap; }
   .findbox { order: 3; flex: 1 1 100%; padding-bottom: 0.6rem; min-height: 0; }
   .brand, .who { min-height: 3.25rem; }
+  .chart-grid { grid-template-columns: 1fr; }
   .findbox input { width: 100%; }
   .who-name { display: none; }
   .mainnav a { padding: 0 0.6rem; min-height: 2.5rem; }

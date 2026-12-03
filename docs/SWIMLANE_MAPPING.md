@@ -28,7 +28,7 @@ turn those field changes into "whose move is it".
 | 13b | Vendor revisions, then back to step 10 | Vendor | `status` stays Redline until Engineering Received is set again | Yes | **R07** until the vendor resubmits |
 | 14 | Plans approved? **Engineering approved populated.** Plans moved to approved folder in SharePoint | Engineering | `status = Engineering Approved`, `engineering_approved` date | Yes | **R09** permitting: "Submit permit" (when permit status is Not Started) |
 | 15 | Goes to permitting for submission | Permitting | `permitstatus` becomes Permit Submitted | Yes | **R10** authority: "Awaiting authority decision" |
-| 16 | "Rejected?" decision | Permitting | `permitstatus = Permit Rejected` | Yes | **R05** engineer if engineering is still Approved; **R06** vendor once engineering moves back to Redline |
+| 16 | "Rejected?" decision | Permitting | `permitstatus = Permit Rejected` | Yes | **R05** engineer ("Permit rejected: send back with a redline"; the route shows Engineering review); **R06** vendor once engineering moves back to Redline, 2 business days |
 | 17 | "Approved" decision | Permitting | `permitstatus = Permit Approved`, then Permit Issued | Yes | **R11** permitting: "Permit approved, awaiting issue"; **R13/R13A** after issue |
 | 18 | Request GDBs | Engineering | none directly | Partly | **R13A** (provisional, see below) |
 | 19 | Provides GDBs. Vendor invoices us | GIS / Vendor | possibly `as_builts_received` | Unknown | **R13A** vendor: "GDBs and as-builts outstanding" |

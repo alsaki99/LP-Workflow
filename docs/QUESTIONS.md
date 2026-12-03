@@ -51,9 +51,12 @@ The plan that follows from these is `docs/PLAN.md`.
 
 ## Still open
 
+* **KPI targets:** are 2 business days to decide and 2 to return a redline the right targets for the Team
+  performance page (`config/kpis.yaml`)? Should any KPI be shown against a goal, not only as a number?
+* **Daily export audit (M7):** a bot will be planned; it should drop the export into `data/incoming/` and run
+  `cadence import-latest`, `cadence reconcile` and `cadence decisions verify`.
+
 * **Real sign-in.** Which identity provider (IT)? Until it exists the decision log cannot prove who decided.
-* **Route or rules?** For Engineering Redline or Engineering in Progress with Permit Submitted, the route shows
-  "Authority review" but the rules give the job to the vendor. Which is right?
 * **Light Plan bot:** IT approval, mechanism and service account (`docs/LP_BOT.md`).
 * **Mail:** sender mailbox, which events email people, and how often (deferred by the team).
 * **Should send-back reasons go into Light Plan's internal-redline notes** when the bot applies them?

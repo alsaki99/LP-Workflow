@@ -307,8 +307,27 @@ def run(base: str, max_pages: int, quick: bool = False) -> list[str]:
                                                   "reason_text": "<script>alert(1)</script>"})
         if "<script>alert(1)</script>" in mgr.get(f"/items/{key}").text:
             report("[manager] a note's text reached the page unescaped")
+        for bad in odd:
+            for path, data in (
+                ("/markets/add", {"code": bad, "name": bad}),
+                ("/markets/MKTA1/people", {"action": bad, "person": bad, "role": bad}),
+                (f"/markets/{quote(bad, safe='') or 'X'}/people", {"action": "link", "person": bad, "role": "engineer"}),
+                (f"/items/{key}/assign", {"role": bad, "person": bad}),
+                (f"/items/{key}/assign", {"role": "vendor", "person": bad, "reason_code": "other", "reason_text": bad}),
+                ("/views/save", {"name": bad, "query": bad}),
+                (f"/views/{quote(bad, safe='') or '0'}/delete", {}),
+            ):
+                r = mgr.post(path, data={"csrf": mtok, **data})
+                for p in looks_broken(path, r):
+                    report(f"[manager] POST {path[:40]} {bad[:12]!r}: {p}")
+                if r.status_code >= 500:
+                    report(f"[manager] POST {path[:40]} {bad[:12]!r}: server error {r.status_code}")
+        for path in ("/performance?days=abc", "/performance?days=-1", "/performance?days=99999"):
+            r = mgr.get(path)
+            if r.status_code >= 500:
+                report(f"[manager] GET {path}: server error {r.status_code}")
         eng = signin(base, USERS["engineer"])
-        for path in ("/coverage", "/admin/lp-updates.csv"):
+        for path in ("/markets", "/todo", "/performance", "/api/manager/performance", "/admin/lp-updates.csv"):
             if eng.get(path).status_code != 403:
                 report(f"[engineer] {path} should be managers only")
 

@@ -92,3 +92,10 @@ Everything in `docs/PLAN.md` Phases 0 to 4 except real sign-in: dependency upgra
 LP-Workflow name, 2-business-day clocks, waiting-on and job ID filters, the immutable decision log with the Light
 Plan update file, vendor forecasts, notes and reasons, market coverage and re-engineering. Python 3.12: 495 tests
 passed on SQLite and 496 on Postgres 16; brute force 0 problems; journeys 32 of 32; UI audit 0 findings.
+
+## Manager round built (2026-12-03)
+
+M2 to M4, M9, M11, M12 and D16 from the review (`docs/PLAN.md`, "Manager round"): permit rejections back to
+engineering, Markets & people with permitting members, per-job reassignment including vendor changes, the manager
+to-do, more filters and saved views, and Team performance with engineer and vendor KPIs and weekly trends. 527 tests
+on SQLite, 528 on Postgres 16; journeys 37 of 37; brute force 0 problems; UI audit 0 findings.

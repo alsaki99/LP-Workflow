@@ -167,3 +167,11 @@ def test_a_decision_made_here_counts_at_once(client):
         for e in as_user(client, MANAGER).get("/api/manager/performance").json()["engineers"]
     }
     assert after[ENGINEER] == before[ENGINEER] + 1
+
+
+def test_axis_steps_are_whole_and_readable():
+    from cadence.web.charts import _nice_max
+
+    assert [_nice_max(v) for v in (0, 3, 5, 9, 138, 210)] == [4.0, 4, 8, 20, 200, 400]
+    c = line_chart("x", ["a", "b"], [Series("One", 1, [5, 4])])
+    assert [t["label"] for t in c.ticks] == ["0", "2", "4", "6", "8"]

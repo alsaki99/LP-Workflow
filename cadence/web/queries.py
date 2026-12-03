@@ -7,7 +7,7 @@ from collections import Counter, defaultdict
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from cadence.core.models import DQIssue, User, WorkItem
@@ -23,7 +23,7 @@ from cadence.rules.workitems import (
 )
 from cadence.services import DataView
 from cadence.store.state import history
-from cadence.store.tables import DQIssueRow, SnapshotRecord
+from cadence.store.tables import DQIssueRow, ImportRow, SnapshotRecord
 from cadence.workflow.logic import add_business_days, allowed_actions, latest_assignments
 from cadence.workflow.model import (
     ACTION_LABELS,
@@ -1023,7 +1023,8 @@ def performance(s: Session, view: DataView, cfg: AppConfig, today: date, days: i
     )
     counts = snapshot_counts_since(s, datetime.combine(weeks[0], time.min, tzinfo=BUSINESS_TZ))
     open_work = perf.weekly_open_work(counts, lambda p: cfg.rules.classify(p).court, weeks)
-    flow = perf.weekly_flow(revs, changes, weeks)
+    first = s.scalar(select(func.min(ImportRow.taken_at)).where(ImportRow.status == "ok"))
+    flow = perf.weekly_flow(revs, changes, weeks, first.date() if first else None)
     return {
         "days": days,
         "periods": list(targets.periods),

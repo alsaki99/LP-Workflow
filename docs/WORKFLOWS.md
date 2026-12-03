@@ -47,7 +47,18 @@ Hostile-file and abuse cases that now pass: empty database; a file with repeated
 notes, formula and HTML text in fields, Unicode and null bytes, impossible dates and numbers; a settings typo
 while running; blank, huge and malformed uploads; path-traversal file names.
 
-## Results of the last run (2 Dec 2026, after the decision log, coverage and re-engineering)
+## Results of the last run (3 Dec 2026, manager round)
+
+* `user_journeys.py`: 37 of 37 steps, adding: assigning a job from the manager to-do, opening Team performance,
+  narrowing a list with More filters and saving the view.
+* `brute_force.py`: 0 problems, with odd input on the Markets page, reassignment, saved views and the performance
+  period.
+* `ui_audit.py`: 0 axe findings and no sideways scrolling across To-do, Markets and Performance in light, dark,
+  768 and 390 px. Found and fixed: a long saved-view name scrolling the phone list sideways, a button whose spoken
+  name lacked its visible words, and chart text too small at three charts per row.
+* `make check`: 527 passed on SQLite; 528 passed on Postgres 16.
+
+## Results of the run before (2 Dec 2026, after the decision log, coverage and re-engineering)
 
 * `brute_force.py`: 0 problems, including odd input on every new form (decisions, forecasts, notes, coverage,
   re-engineering) and a check that note text is escaped.

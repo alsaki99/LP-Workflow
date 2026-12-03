@@ -119,3 +119,12 @@ feature against Firefox, Safari 15+ and iOS support data. Fixes are listed in `d
 * English only; the font is vendored for Latin characters only.
 * Mobile is a read-and-navigate layout. Uploading files and tagging lessons on a phone is untested.
 * The email digest uses inline styles (email clients require it) and has not been restyled with the route.
+
+## Charts (Team performance)
+
+Drawn as SVG on the server (`cadence/web/charts.py`, macro in `templates/performance.html`): one y axis, 2px lines,
+8px markers, a legend plus end labels (nudged apart so they never overlap), a hover title on every point with a
+larger invisible hit target, and a "Show the numbers" table under each chart. Colours are `--series-1` to
+`--series-4` in `tokens.css` (blue, aqua, violet, amber), checked with the data-viz validator against the sheet
+colour in both themes; orange and red stay reserved for "current stage" and "late". Two charts per row on wide
+screens, one on phones, where a chart scrolls inside its own card rather than shrinking its text.

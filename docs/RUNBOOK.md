@@ -51,10 +51,11 @@ Everything the team has not decided yet lives in `config/`, never in code. After
 
 | File | What to put in it |
 |---|---|
-| `markets.yaml` | Real market codes, region (East or West) and engineers. First engineer is primary. Every engineer must exist in `users.yaml` with the `engineer` role. |
+| `markets.yaml` | Real market codes, region (East or West), engineers (first is primary) and `permitting:` members. **Only the starting point:** the first change on the Markets page copies it in, and from then on people are linked to markets on that page. |
 | `users.yaml` | Real people and roles: `engineer`, `manager`, `permitting`, `admin`. The `id` is the email address used by the digest. |
 | `rules.yaml` | Whose move each status combination is. **Provisional.** Rules are checked top to bottom; the first match wins. Change `court`, `action`, `age_basis` and `stale_days` freely. |
 | `lesson_tags.yaml` | The reason tags managers can put on permit rejections. |
+| `kpis.yaml` | Targets for the Team performance page: `review_days` and `return_days` (2 business days each), `weeks` of trends, and the `periods` offered. Optional file. |
 | `reasons.yaml` | Built-in reasons for notes (`on_list`), `approve`, `send_back` and `reopen`. Every form also offers "Other" for the person's own words; the Coverage page lists the custom reasons typed in the last 90 days so common ones can be added. Optional file. |
 
 Courts: `engineer`, `vendor`, `permitting`, `authority`, `on_hold`, `done`, `excluded`, `needs_look`.
@@ -169,6 +170,45 @@ the daily Engineering Export Report.
 * **Coverage** (managers): add an engineer to a market, with optional first and last days, and end it when the
   person is back. Everyone on a market sees all of its jobs, in their list, digest and searches.
 
+### For managers
+
+* **To-do** (`/todo`, with a count in the menu): jobs nobody holds (assign them in place), markets in the export
+  that nobody is linked to, decisions or vendor changes Light Plan disagrees with, re-engineering with no owner,
+  late engineer jobs with no note, cover ending in the next 3 days, vendor changes waiting for Light Plan, and the
+  reasons people typed themselves.
+* **Markets** (`/markets`): link engineers (the first is primary; "Make primary" to change it) and permitting
+  members (several allowed) to each market, add a new market, and add or end cover. Everyone linked to a market
+  sees all its jobs. Permitting members see only their markets' permitting and authority jobs.
+* **Reassign one job** from its page ("Who has it"): its engineer, its permitting member, or its vendor. A reason
+  is needed unless nobody held the job. A vendor change goes into the Light Plan update file and shows "Waiting for
+  Light Plan" until an export shows it.
+* **More filters** on any list: permitting member, engineering and permit status, town, decided in LP-Workflow,
+  re-engineering, waiting more than N days, received between two dates, and (managers) engineer and assignment.
+  **Save view** keeps the current filters under a name, for you only.
+* **Performance** (`/performance`): see "Team performance" below.
+
+### Team performance: what each number means
+
+Over the chosen period (7, 30, 90 or 365 days):
+
+* **Decisions**: submissions approved or sent back, in LP-Workflow or seen in an export (Engineering Received to
+  Approved or Redline). Each counts once. It belongs to whoever decided in LP-Workflow, otherwise to the job's
+  engineer now.
+* **Median days**: business days from received to the decision. **Within 2 days**: the share decided within the
+  target (`kpis.yaml`).
+* **Sent back**: send-backs as a share of decisions.
+* **Permit rejected later**: of the engineer's approvals that have since had a permit decision (rejected, approved
+  or issued), the share rejected. Read it with its "n of m": small numbers swing.
+* **Reopened**: of the engineer's approvals, the share later reopened for re-engineering.
+* **Open now / Late now**: their list today.
+* **Vendors**: decisions on their submissions and the share sent back; median business days to return a redline
+  (Redline to Received again) and the share returned within 2; how often a job moved on by the date the vendor gave.
+* **Trends** (12 weeks): open jobs by whose move at the last export of each week, decisions per week, and the
+  permit rejection rate per week (rejected out of permit decisions that week). Weeks before the first export say
+  "No data".
+
+The same numbers are at `/api/manager/performance?days=N`; the to-do is at `/api/manager/todo`.
+
 ### Applying decisions to Light Plan
 
 Until the bot in `docs/LP_BOT.md` exists, a person applies decisions by hand:
@@ -177,7 +217,8 @@ Until the bot in `docs/LP_BOT.md` exists, a person applies decisions by hand:
 cadence lp-updates --out lp-updates.csv     # or Download "Light Plan updates" at /admin/lp-updates.csv
 ```
 
-Each row is one decision Light Plan does not show yet, with the fields to set or clear and the status Light Plan
+Vendor changes made by managers are in the same file as `set_vendor` rows. Each row is one decision Light Plan
+does not show yet, with the fields to set or clear and the status Light Plan
 should still show (if it does not, do not apply it; ask the person who decided). Rows disappear once an export
 shows the change.
 

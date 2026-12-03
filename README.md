@@ -23,6 +23,9 @@ It also keeps records Light Plan does not:
   moves on at once, and later exports confirm it or raise an exception if Light Plan disagrees;
 * **vendor forecasts**, **notes** on why a job is on a list, **market coverage** that managers add with dates,
   and **re-engineering** tracking with its own stages;
+* for managers: a **to-do** of everything only they can sort out, a **Markets** page linking engineers and
+  permitting members to markets, **reassignment** of a job's engineer, permitting member or vendor, **saved
+  views** and many more filters, and **Team performance**: engineer and vendor KPIs and weekly trends;
 * every daily snapshot, with **changes as events**.
 
 **It never writes to Light Plan.** It does not log in to LP, call an API or drive a browser. Data comes in only
@@ -129,7 +132,7 @@ cadence/
   format.py    date and age formatting shared by pages, CLI and email
   fixtures_gen.py  the synthetic export generator
   cli.py       the command line
-config/        rules.yaml, markets.yaml, users.yaml, lesson_tags.yaml, reasons.yaml (placeholders only)
+config/        rules.yaml, markets.yaml, users.yaml, lesson_tags.yaml, reasons.yaml, kpis.yaml (placeholders only)
 migrations/    Alembic
 tests/         pytest; synthetic data only
 scripts/       demo, browser journeys, UI audit, brute-force crawler, scale and image checks

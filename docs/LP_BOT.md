@@ -34,8 +34,13 @@ automation.
 `cadence lp-updates` (or `/admin/lp-updates.csv`) writes one row per pending decision with these columns:
 `decision_id`, `job_id`, `objectid`, `action`, `set_status`, `set_engineering_approved`,
 `clear_engineering_approved`, `set_internal_redline`, `set_engineering_in_progress`, `expect_status`,
-`expect_permit_status`, `reason`, `decided_by`, `decided_at`, `row_hash`. Dates are ISO (`YYYY-MM-DD`). A row
-leaves the file once an export shows the change, so the file is always "what Light Plan still needs".
+`expect_permit_status`, `reason`, `decided_by`, `decided_at`, `row_hash`, `assignment_id`, `set_vendor`,
+`expect_vendor`. Dates are ISO (`YYYY-MM-DD`). A row leaves the file once an export shows the change, so the file
+is always "what Light Plan still needs".
+
+Vendor changes made by managers (since 3 Dec 2026) are rows with `action` = `set_vendor`: no `decision_id`, an
+`assignment_id`, the new vendor in `set_vendor` and the vendor Light Plan should still show in `expect_vendor`.
+They carry no hash: the reassignment table is append-only but not chained.
 
 ## What it changes in Light Plan
 
@@ -46,6 +51,8 @@ Field names are the export's own column names.
 | Approve | Engineering Approved | set `engineering_approved` to the decision date | none |
 | Send back (redline) | Engineering Redline | set `internal_redline` to the decision date | the reason goes to the internal-redline notes field, if the team approves that |
 | Reopen (re-engineering) | Engineering in Progress | clear `engineering_approved`; set `engineering_in_progress` to the decision date | none |
+
+| Vendor change (`set_vendor`) | unchanged | none | `engineering_vendor` set to `set_vendor`, only if it still shows `expect_vendor` |
 
 Nothing else is written. Permit fields are never touched.
 

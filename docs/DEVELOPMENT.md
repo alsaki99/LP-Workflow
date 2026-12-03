@@ -62,6 +62,8 @@ report so that totals agree.
 | `cadence/store/` | SQLAlchemy schema, Alembic-backed database setup, snapshots, events, import transactions, and current state |
 | `cadence/rules/` | YAML validation, first-match classification, assignment, age calculations, and queue membership |
 | `cadence/workflow/` | Pure logic for what LP-Workflow records itself: the decision overlay and its sync with Light Plan, the hash chain, coverage, vendor forecasts, re-engineering stages |
+| `cadence/workflow/performance.py` | Pure KPI and weekly-trend calculations for the Team performance page |
+| `cadence/web/charts.py` | Server-drawn SVG line charts (coordinates only; the template draws them) |
 | `cadence/store/workflow.py` | Reading and appending those records (decisions under a lock, with the hash chain) |
 | `cadence/services.py` | Cached shared view of database state, workflow records and current config |
 | `cadence/web/queries.py` | Shared filtering, access checks, summaries, find, and item detail logic |
