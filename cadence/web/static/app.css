@@ -92,6 +92,23 @@ textarea { resize: vertical; min-height: 3.5rem; width: 100%; }
 .cover-row { display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; align-items: center; justify-content: space-between; padding: 0.2rem 0; }
 .form-row { border-bottom: 0; }
 
+/* ---- Markets and people ---------------------------------------------------------------- */
+.market-card { border: 1px solid var(--rule-strong); border-radius: var(--r-data); background: var(--sheet); padding: 1rem; margin-top: 1rem; }
+.market-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0.5rem 1rem; }
+.market-head h3 { font-size: var(--fs-lg); margin: 0; }
+.market-people { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: 1rem 2rem; margin-top: 0.75rem; }
+.market-people h4 { font-size: var(--fs-sm); color: var(--pencil); margin: 0 0 0.35rem; }
+.people { list-style: none; padding: 0; margin: 0 0 0.6rem; }
+.people li { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.35rem 0.75rem; padding: 0.3rem 0; border-bottom: 1px solid var(--rule); }
+.people-actions { display: inline-flex; gap: 0.4rem; }
+.add-person { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0.5rem; }
+.add-person label { display: flex; flex-direction: column; gap: 0.25rem; font-size: var(--fs-xs); color: var(--pencil); font-weight: 600; }
+
+.assign-inline { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; }
+.todo-list { margin: 0.5rem 0 0; padding-left: 1.2rem; }
+.todo-list li { padding: 0.2rem 0; }
+.section > h2 .count, .mainnav .count { color: var(--pencil); font-weight: 400; }
+
 /* ---- Prose summary and tabs ---------------------------------------------------------- */
 .tabs { display: flex; gap: 0.25rem; border-bottom: 1px solid var(--rule); margin: 1.75rem 0 0; }
 .tabs a { display: inline-flex; gap: 0.5rem; align-items: baseline; padding: 0.6rem 0.9rem; color: var(--pencil); font-weight: 600; text-decoration: none; border-bottom: 3px solid transparent; margin-bottom: -1px; }

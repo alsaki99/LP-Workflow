@@ -45,7 +45,7 @@ rules:
     # internal redline and IR notes and sends it to the vendor.
     when: {status: ["Engineering Approved"], permit_status: ["Permit Rejected"]}
     court: engineer
-    action: Respond to permit rejection
+    action: "Permit rejected: send back with a redline"
     age_basis: first_seen_in_state
     age_unit: business_days      # E2: engineer items are late after 2 business days
     stale_days: 2
@@ -54,7 +54,9 @@ rules:
     court: vendor
     action: Vendor revising after permit rejection
     age_basis: first_seen_in_state
-    stale_days: 14
+    # The same redline clock as R07 (D18): 2 business days, counted from when it went back.
+    age_unit: business_days
+    stale_days: 2
   - id: R07
     when: {status: ["Engineering Redline"]}
     court: vendor

@@ -29,10 +29,12 @@ from cadence.workflow.model import (
     REOPEN,
     SEND_BACK,
     TARGET_STATUS,
+    Assignment,
     Cover,
     Decision,
     Escalation,
     Forecast,
+    MarketChange,
     Note,
     WorkflowRecords,
 )
@@ -218,8 +220,99 @@ def effective_markets(
         return base, {}
     merged = MarketMap()
     for code, m in base.markets.items():
-        merged.markets[code] = Market(m.code, m.name, m.region, m.engineers + tuple(extra[code]))
+        merged.markets[code] = Market(
+            m.code, m.name, m.region, m.engineers + tuple(extra[code]), m.permitting
+        )
     return merged, {k: set(v) for k, v in extra.items()}
+
+
+def market_state(base: MarketMap, changes: list[MarketChange]) -> MarketMap:
+    """The markets and their people. Until a manager changes anything, markets.yaml (`base`); after
+    that, only the recorded changes, which start with a copy of the file (team answer, M3)."""
+    if not changes:
+        return base
+    state: dict[str, dict] = {}
+    for ch in sorted(changes, key=lambda c: c.id):
+        if ch.kind == "market":
+            m = state.setdefault(
+                ch.market, {"name": ch.market, "region": None, "engineer": [], "permitting": []}
+            )
+            m["name"] = ch.name or m["name"]
+            m["region"] = ch.region if ch.region else m["region"]
+            continue
+        m = state.get(ch.market)
+        if m is None or ch.person is None or ch.role not in ("engineer", "permitting"):
+            continue
+        people = m[ch.role]
+        if ch.kind == "link" and ch.person not in people:
+            people.append(ch.person)
+        elif ch.kind == "unlink" and ch.person in people:
+            people.remove(ch.person)
+        elif ch.kind == "primary" and ch.person in people:
+            people.remove(ch.person)
+            people.insert(0, ch.person)
+    out = MarketMap()
+    for code, m in state.items():
+        out.markets[code] = Market(
+            code, m["name"], m["region"], tuple(m["engineer"]), tuple(m["permitting"])
+        )
+    return out
+
+
+# ---- per-job reassignment (M11) --------------------------------------------------------------
+
+
+def latest_assignments(assignments: list[Assignment]) -> dict[tuple[str, str], Assignment]:
+    """The newest reassignment per (job, role)."""
+    out: dict[tuple[str, str], Assignment] = {}
+    for a in sorted(assignments, key=lambda x: x.id):
+        out[(a.job_key, a.role)] = a
+    return out
+
+
+@dataclass
+class VendorOverlay:
+    items: list[ItemState]
+    states: dict[str, str] = field(
+        default_factory=dict
+    )  # job_key -> pending | confirmed | contradicted
+    issues: list[DQIssue] = field(default_factory=list)
+
+
+def vendor_overlay(
+    items: list[ItemState], assignments: list[Assignment], latest_import_id: int
+) -> VendorOverlay:
+    """A vendor change made here shows at once and waits for Light Plan, like a decision."""
+    latest = {k: a for (k, role), a in latest_assignments(assignments).items() if role == "vendor"}
+    out = VendorOverlay(items=[])
+    for it in items:
+        a = latest.get(it.job_key)
+        if a is None or a.person is None:
+            out.items.append(it)
+            continue
+        newer = latest_import_id > a.based_on_import_id
+        if it.vendor == a.person and newer:
+            out.states[it.job_key] = CONFIRMED
+            out.items.append(it)
+        elif it.vendor == a.based_on_vendor or not newer:
+            out.states[it.job_key] = PENDING
+            out.items.append(it.model_copy(update={"vendor": a.person}))
+        else:
+            out.states[it.job_key] = CONTRADICTED
+            out.issues.append(
+                DQIssue(
+                    code=DECISION_NOT_IN_EXPORT,
+                    objectid=it.objectid,
+                    job_id=it.job_id,
+                    field="engineering_vendor",
+                    message=(
+                        f"Vendor change {a.id} expected '{a.person}' but the latest export shows "
+                        "another vendor"
+                    ),
+                )
+            )
+            out.items.append(it)
+    return out
 
 
 # ---- finishing work items --------------------------------------------------------------------
@@ -260,8 +353,12 @@ def finish(
     latest: dict[str, tuple[Decision, str]],
     coverers: dict[str, set[str]],
     today: date,
+    markets: MarketMap | None = None,
+    vendor_states: dict[str, str] | None = None,
 ) -> list[WorkItem]:
-    """Add forecasts, notes, decisions, coverage and re-engineering to each work item."""
+    """Add reassignments, forecasts, notes, decisions, coverage and re-engineering to each item."""
+    chosen = latest_assignments(records.assignments)
+    vendor_states = vendor_states or {}
     forecasts: dict[str, list[Forecast]] = defaultdict(list)
     for f in records.forecasts:
         forecasts[f.job_key].append(f)
@@ -275,6 +372,20 @@ def finish(
     for w in work_items:
         it = effective.get(w.job_key)
         update: dict = {}
+        eng = chosen.get((w.job_key, "engineer"))
+        if eng is not None and eng.person:
+            update["engineer_reassigned"] = True
+            if w.court == "engineer":
+                update.update(assignees=[eng.person], primary_assignee=eng.person)
+            elif w.court in ("vendor", "permitting", "authority"):
+                update["watchers"] = [eng.person]
+        perm = chosen.get((w.job_key, "permitting"))
+        if perm is not None and perm.person:
+            update.update(permitting_assignees=[perm.person], permitting_reassigned=True)
+        elif markets is not None:
+            update["permitting_assignees"] = markets.permitting_for(w.market)
+        if w.job_key in vendor_states:
+            update["vendor_change"] = vendor_states[w.job_key]
         if it is not None and w.court == "vendor":
             f = latest_forecast(forecasts.get(w.job_key, []), it)
             if f is not None:
@@ -298,7 +409,8 @@ def finish(
                 update["redline_due"] = d.redline_due_on
         cover = coverers.get(w.market, set())
         if cover:
-            update["covered_by"] = [p for p in (w.assignees or w.watchers) if p in cover]
+            people = update.get("assignees") or update.get("watchers") or w.assignees or w.watchers
+            update["covered_by"] = [p for p in people if p in cover]
         e = escalations.get(w.job_key)
         if e is not None:
             stage = escalation_stage(e, it)

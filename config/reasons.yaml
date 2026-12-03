@@ -6,6 +6,7 @@
 # approve:    why plans were approved (optional on the form)
 # send_back:  why plans go back to the vendor with a redline
 # reopen:     why an approved job goes back for re-engineering
+# reassign:   why a manager gives a job to someone else
 
 on_list:
   - Waiting on information from the vendor
@@ -28,3 +29,9 @@ reopen:
   - Permit authority asked for a redesign
   - Construction found a conflict
   - Customer or route change
+
+reassign:
+  - Covering while someone is out
+  - Balancing the workload
+  - Needs specialist knowledge
+  - Vendor changed for this job

@@ -115,7 +115,8 @@ class Market:
     code: str
     name: str
     region: str | None
-    engineers: tuple[str, ...]
+    engineers: tuple[str, ...]  # first is primary
+    permitting: tuple[str, ...] = ()  # permitting members for the market (several allowed)
 
 
 @dataclass
@@ -128,6 +129,13 @@ class MarketMap:
 
     def markets_for(self, user_id: str) -> set[str]:
         return {c for c, m in self.markets.items() if user_id in m.engineers}
+
+    def permitting_for(self, code: str) -> list[str]:
+        m = self.markets.get(code)
+        return list(m.permitting) if m else []
+
+    def markets_for_permitting(self, user_id: str) -> set[str]:
+        return {c for c, m in self.markets.items() if user_id in m.permitting}
 
     def region_of(self, code: str) -> str | None:
         m = self.markets.get(code)
@@ -155,7 +163,7 @@ def parse_markets(data: object) -> tuple[MarketMap, list[str]]:
             problems.append(f"market #{i + 1}: needs a code")
             continue
         code = str(m["code"])
-        extra = set(m) - {"code", "name", "region", "engineers"}
+        extra = set(m) - {"code", "name", "region", "engineers", "permitting"}
         if extra:
             problems.append(f"market {code}: unknown keys {sorted(extra)}")
         if code in mm.markets:
@@ -164,11 +172,16 @@ def parse_markets(data: object) -> tuple[MarketMap, list[str]]:
         if not isinstance(engineers, list):
             problems.append(f"market {code}: engineers must be a list")
             engineers = []
+        permitting = m.get("permitting") or []
+        if not isinstance(permitting, list):
+            problems.append(f"market {code}: permitting must be a list")
+            permitting = []
         mm.markets[code] = Market(
             code=code,
             name=str(m.get("name") or code),
             region=m.get("region"),
             engineers=tuple(str(e) for e in engineers),
+            permitting=tuple(str(p) for p in permitting),
         )
     return mm, problems
 
@@ -202,6 +215,12 @@ def cross_check(markets: MarketMap, users: UserDirectory) -> list[str]:
                 problems.append(f"market {m.code}: engineer {e} is not in users.yaml")
             elif "engineer" not in u.roles:
                 problems.append(f"market {m.code}: {e} does not have the engineer role")
+        for p in m.permitting:
+            u = users.get(p)
+            if u is None:
+                problems.append(f"market {m.code}: permitting member {p} is not in users.yaml")
+            elif "permitting" not in u.roles:
+                problems.append(f"market {m.code}: {p} does not have the permitting role")
     return problems
 
 
@@ -225,7 +244,7 @@ class AppConfig:
     reasons: dict[str, list[str]] = field(default_factory=dict)  # config/reasons.yaml
 
 
-REASON_PURPOSES = ("on_list", "approve", "send_back", "reopen")
+REASON_PURPOSES = ("on_list", "approve", "send_back", "reopen", "reassign")
 
 
 def parse_reasons(data: object) -> tuple[dict[str, list[str]], list[str]]:

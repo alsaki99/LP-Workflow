@@ -37,11 +37,13 @@ def add_user(cfg, uid, name, roles):
     )
 
 
-def put_in_market(cfg, code, uid):
+def put_in_market(cfg, code, uid, role="engineers"):
     edit_config(
         cfg,
         "markets.yaml",
-        lambda d: next(m for m in d["markets"] if m["code"] == code)["engineers"].append(uid),
+        lambda d: next(m for m in d["markets"] if m["code"] == code)
+        .setdefault(role, [])
+        .append(uid),
     )
 
 
@@ -110,11 +112,16 @@ def test_a_permitting_engineer_gets_both_kinds_of_action(team):
     uid = "perm.eng@example.com"
     add_user(cfg, uid, "Permit Engineer", ["permitting", "engineer"])
     put_in_market(cfg, "MKTA1", uid)
+    for code in (
+        "MKTA1",
+        "MKTB1",
+    ):  # permitting members see only the markets they are linked to (M3)
+        put_in_market(cfg, code, uid, "permitting")
     got = as_user(c, uid).get("/api/queue?tab=actions").json()["items"]
     courts = {i["court"] for i in got}
     assert courts == {"engineer", "permitting"}, courts
     assert {i["market"] for i in got if i["court"] == "engineer"} == {"MKTA1"}
-    assert len({i["market"] for i in got if i["court"] == "permitting"}) > 1
+    assert {i["market"] for i in got if i["court"] == "permitting"} == {"MKTA1", "MKTB1"}
 
 
 def test_a_person_with_no_role_gets_a_clear_refusal(team):

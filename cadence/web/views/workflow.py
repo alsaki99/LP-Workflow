@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import csv
 import io
+import re
 from datetime import date, timedelta
 from urllib.parse import quote
 
@@ -17,13 +18,17 @@ from cadence.store import workflow as store
 from cadence.web.app import render
 from cadence.web.deps import AccessDenied, AppContext, check_csrf, ctx, current_user, require_role
 from cadence.web.queries import (
+    base_markets_of,
     can_act,
     can_view_item,
-    coverage_rows,
+    known_vendors,
     lp_update_rows,
+    manager_todo,
+    market_rows,
     markets_of,
     redline_due,
     reengineering_rows,
+    unlinked_markets,
 )
 from cadence.web.views.export import safe_cell
 from cadence.workflow.logic import allowed_actions, custom_reason_counts
@@ -298,27 +303,180 @@ def close(
 
 
 @router.get("/coverage")
-def coverage_page(
+def coverage_page(user: User = Depends(require_role("manager", "admin"))):
+    """Cover moved to the Markets & people page."""
+    return RedirectResponse("/markets#cover", status_code=303)
+
+
+@router.get("/markets")
+def markets_page(
     request: Request,
+    add: str = "",
     user: User = Depends(require_role("manager", "admin")),
     c: AppContext = Depends(ctx),
 ):
     today = c.clock.today()
     view = c.view()
+    seed = next((ch for ch in view.records.market_changes if ch.source == "seed"), None)
     return render(
         request,
-        "coverage.html",
+        "markets.html",
         {
-            "rows": coverage_rows(view, c.cfg, today),
+            "rows": market_rows(view, c.cfg, today),
+            "unlinked": unlinked_markets(view, c.cfg),
             "engineers": sorted(c.cfg.users.with_role("engineer"), key=lambda u: u.name),
+            "permitting": sorted(c.cfg.users.with_role("permitting"), key=lambda u: u.name),
             "names": {u.id: u.name for u in c.cfg.users.users.values()},
             "today": today,
-            "custom_reasons": custom_reason_counts(
-                view.records, c.clock.now() - timedelta(days=90)
-            ),
-            "action_past": ACTION_PAST,
+            "seeded_at": seed.changed_at if seed else None,
+            "add_code": add.strip().upper()[:20]
+            if MARKET_CODE.fullmatch(add.strip().upper())
+            else "",
         },
     )
+
+
+MARKET_CODE = re.compile(r"[A-Z][A-Z0-9]{0,19}")
+
+
+def _person(cfg, person: str, role: str):
+    u = cfg.users.get(person)
+    if u is None or not u.has_role(role):
+        raise HTTPException(400, f"Pick a person with the {role} role from the list.")
+    return u
+
+
+@router.post("/markets/add")
+def markets_add(
+    request: Request,
+    code: str = Form(""),
+    name: str = Form(""),
+    region: str = Form(""),
+    csrf: str = Form(""),
+    user: User = Depends(require_role("manager", "admin")),
+    c: AppContext = Depends(ctx),
+):
+    check_csrf(request, csrf)
+    code = code.strip().upper()
+    if not MARKET_CODE.fullmatch(code):
+        raise HTTPException(
+            400, "A market code is letters and digits, starting with a letter, like MKTA1."
+        )
+    base = base_markets_of(c.view(), c.cfg)
+    if code in base.markets:
+        raise HTTPException(400, "That market is already on the list.")
+    store.change_markets(
+        c.sessions,
+        base,
+        [
+            {
+                "kind": "market",
+                "market": code,
+                "name": store.clean_text(name, 80) or code,
+                "region": store.clean_text(region, 40),
+            }
+        ],
+        user.id,
+        c.clock.now(),
+    )
+    return RedirectResponse(f"/markets#m-{code}", status_code=303)
+
+
+@router.post("/markets/{code}/people")
+def markets_people(
+    request: Request,
+    code: str,
+    action: str = Form(""),
+    person: str = Form(""),
+    role: str = Form(""),
+    csrf: str = Form(""),
+    user: User = Depends(require_role("manager", "admin")),
+    c: AppContext = Depends(ctx),
+):
+    """Link or unlink an engineer or permitting member, or make an engineer the primary."""
+    check_csrf(request, csrf)
+    base = base_markets_of(c.view(), c.cfg)
+    m = base.markets.get(code)
+    if m is None:
+        raise HTTPException(404)
+    if role not in ("engineer", "permitting") or action not in ("link", "unlink", "primary"):
+        raise HTTPException(400, "That change is not possible.")
+    _person(c.cfg, person, role)
+    linked = m.engineers if role == "engineer" else m.permitting
+    if action == "link" and person in linked:
+        raise HTTPException(400, "That person is already linked to this market.")
+    if action in ("unlink", "primary") and person not in linked:
+        raise HTTPException(400, "That person is not linked to this market.")
+    if action == "primary" and role != "engineer":
+        raise HTTPException(400, "Only engineers have a primary.")
+    store.change_markets(
+        c.sessions,
+        base,
+        [{"kind": action, "market": code, "person": person, "role": role}],
+        user.id,
+        c.clock.now(),
+    )
+    return RedirectResponse(f"/markets#m-{code}", status_code=303)
+
+
+# ---- per-job reassignment (M11) --------------------------------------------------------------
+
+
+@router.post("/items/{job_key:path}/assign")
+def assign(
+    request: Request,
+    job_key: str,
+    role: str = Form(""),
+    person: str = Form(""),
+    reason_code: str = Form(""),
+    reason_text: str = Form(""),
+    back: str = Form(""),
+    csrf: str = Form(""),
+    user: User = Depends(require_role("manager", "admin")),
+    c: AppContext = Depends(ctx),
+):
+    check_csrf(request, csrf)
+    view = c.view()
+    w = view.by_key.get(job_key)
+    lp = view.items.get(job_key)
+    if w is None or lp is None:
+        raise HTTPException(404)
+    if role not in ("engineer", "permitting", "vendor"):
+        raise HTTPException(400, "Choose engineer, permitting member or vendor.")
+    person = person.strip()
+    if role == "vendor":
+        if person and person not in known_vendors(view):
+            raise HTTPException(400, "Pick a vendor from the list.")
+        if person == (lp.vendor or ""):
+            person = ""  # choosing Light Plan's own vendor withdraws a change
+    elif person:
+        _person(c.cfg, person, role)
+    # Giving a job that nobody holds to someone needs no reason; taking it from someone does.
+    held = {
+        "engineer": bool(w.assignees or w.watchers),
+        "permitting": bool(w.permitting_assignees),
+        "vendor": True,
+    }[role]
+    code, words = _reason(
+        c.cfg, "reassign", reason_code, reason_text, required=bool(person) and held
+    )
+    store.add_assignment(
+        c.sessions,
+        job_key=w.job_key,
+        objectid=w.objectid,
+        job_id=w.job_id,
+        role=role,
+        person=person or None,
+        based_on_vendor=lp.vendor,
+        based_on_import_id=view.import_id,
+        reason_code=code,
+        reason_text=words,
+        assigned_by=user.id,
+        assigned_at=c.clock.now(),
+    )
+    if back in ("/todo#unassigned", "/todo#permitting"):  # assigned in place from the to-do
+        return RedirectResponse(back, status_code=303)
+    return _back_to_job(job_key, back)
 
 
 @router.post("/coverage/add")
@@ -334,13 +492,14 @@ def coverage_add(
 ):
     check_csrf(request, csrf)
     cfg = c.cfg
-    if market not in cfg.markets.markets:
+    base = base_markets_of(c.view(), cfg)
+    if market not in base.markets:
         raise HTTPException(400, "Pick a market from the list.")
     person = cfg.users.get(engineer)
     if person is None or not person.has_role("engineer"):
         raise HTTPException(400, "Pick an engineer from the list.")
-    if engineer in cfg.markets.markets[market].engineers:
-        raise HTTPException(400, "That engineer already covers this market permanently.")
+    if engineer in base.markets[market].engineers:
+        raise HTTPException(400, "That engineer is already linked to this market.")
     try:
         start = date.fromisoformat(starts_on) if starts_on.strip() else None
         end = date.fromisoformat(ends_on) if ends_on.strip() else None
@@ -359,7 +518,7 @@ def coverage_add(
         changed_by=user.id,
         changed_at=c.clock.now(),
     )
-    return RedirectResponse("/coverage", status_code=303)
+    return RedirectResponse("/markets#cover", status_code=303)
 
 
 @router.post("/coverage/{cover_id}/end")
@@ -373,15 +532,17 @@ def coverage_end(
     check_csrf(request, csrf)
     if not store.end_cover(c.sessions, cover_id, user.id, c.clock.now()):
         raise HTTPException(404)
-    return RedirectResponse("/coverage", status_code=303)
+    return RedirectResponse("/markets#cover", status_code=303)
 
 
 # ---- the Light Plan update file --------------------------------------------------------------
 
+# New columns go at the end so a reader of the older file keeps working.
 LP_COLUMNS = (
     "decision_id", "job_id", "objectid", "action", "set_status", "set_engineering_approved",
     "clear_engineering_approved", "set_internal_redline", "set_engineering_in_progress",
     "expect_status", "expect_permit_status", "reason", "decided_by", "decided_at", "row_hash",
+    "assignment_id", "set_vendor", "expect_vendor",
 )  # fmt: skip
 
 
@@ -405,4 +566,31 @@ def lp_updates(
         content="﻿" + body,
         media_type="text/csv; charset=utf-8",
         headers={"Content-Disposition": f'attachment; filename="{name}"'},
+    )
+
+
+# ---- manager to-do (D16) ---------------------------------------------------------------------
+
+
+@router.get("/todo")
+def todo_page(
+    request: Request,
+    user: User = Depends(require_role("manager", "admin")),
+    c: AppContext = Depends(ctx),
+):
+    view = c.view()
+    today = c.clock.today()
+    return render(
+        request,
+        "todo.html",
+        manager_todo(view, c.cfg, today)
+        | {
+            "engineers": sorted(c.cfg.users.with_role("engineer"), key=lambda u: u.name),
+            "permitting": sorted(c.cfg.users.with_role("permitting"), key=lambda u: u.name),
+            "names": {u.id: u.name for u in c.cfg.users.users.values()},
+            "custom_reasons": custom_reason_counts(
+                view.records, c.clock.now() - timedelta(days=90)
+            ),
+            "action_past": ACTION_PAST,
+        },
     )

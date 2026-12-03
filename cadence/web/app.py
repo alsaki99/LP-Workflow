@@ -178,6 +178,15 @@ def check_startup(settings: Settings) -> None:
         raise StartupError("CADENCE_AUTH_MODE=sso is reserved and not built yet.")
 
 
+def _todo_count(c, user, view) -> int | None:
+    """The number next to To-do in the menu (managers only)."""
+    if not user or not view or not user.has_role("manager", "admin"):
+        return None
+    from cadence.web.queries import todo_count  # imported here: queries imports nothing from app
+
+    return todo_count(view, c.cfg)
+
+
 def render(request: Request, name: str, context: dict | None = None, status: int = 200):
     c: AppContext = request.app.state.ctx
     user = c.auth.current_user(request)
@@ -193,6 +202,7 @@ def render(request: Request, name: str, context: dict | None = None, status: int
         "stale_hours": c.settings.stale_data_hours,
         "config_problem": (c.config.error if user and user.has_role("admin") else None),
         "nav": request.url.path,
+        "todo_count": _todo_count(c, user, view),
     }
     return templates.TemplateResponse(request, name, base | (context or {}), status_code=status)
 

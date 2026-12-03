@@ -38,7 +38,7 @@ CASES = [
         "Permit Rejected",
         {},
         "engineer",
-        "Respond to permit rejection",
+        "Permit rejected: send back with a redline",
     ),
     (
         "R06",

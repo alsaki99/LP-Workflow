@@ -108,6 +108,42 @@
 </section>
 {% endif %}
 
+<section class="section" aria-labelledby="who-h">
+  <h2 id="who-h">Who has it</h2>
+  <dl class="kv">
+    <dt>Engineer</dt><dd>{% if w.assignees or w.watchers %}{% for uid in (w.assignees or w.watchers) %}{{ names.get(uid, uid) }}{% if not loop.last %}, {% endif %}{% endfor %}{% else %}Unassigned{% endif %}{% if w.engineer_reassigned %} <span class="tag">Reassigned</span>{% endif %}</dd>
+    <dt>Permitting</dt><dd>{% for uid in w.permitting_assignees %}{{ names.get(uid, uid) }}{% if not loop.last %}, {% endif %}{% else %}Unassigned{% endfor %}{% if w.permitting_reassigned %} <span class="tag">Reassigned</span>{% endif %}</dd>
+    <dt>Vendor</dt><dd>{{ w.vendor or 'No vendor' }}{% if w.vendor_change == 'pending' %} <span class="tag">Waiting for Light Plan</span> <span class="muted small">(Light Plan says {{ lp_vendor or 'no vendor' }})</span>{% elif w.vendor_change == 'contradicted' %} <span class="tag">Light Plan shows another vendor</span>{% endif %}</dd>
+  </dl>
+  {% if can_assign %}
+  <div class="act-grid">
+    {% for role, people in (('engineer', assign_engineers), ('permitting', assign_permitting), ('vendor', assign_vendors)) %}
+    <form class="act-card" method="post" action="/items/{{ w.job_key|urlq }}/assign">
+      <h3>Reassign the {{ role_labels[role]|lower }}</h3>
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <input type="hidden" name="role" value="{{ role }}">
+      <input type="hidden" name="back" value="{{ back.url }}">
+      {% if role == 'vendor' %}<p class="muted small">A vendor change also goes to Light Plan through the update file.</p>{% endif %}
+      <label for="as-{{ role }}">{{ role_labels[role] }}
+        <select id="as-{{ role }}" name="person">
+          <option value="">{% if role == 'vendor' %}Light Plan's vendor ({{ lp_vendor or 'none' }}){% else %}The market's people{% endif %}</option>
+          {% for p in people %}{% if role == 'vendor' %}<option {% if w.vendor_change == 'pending' and w.vendor == p %}selected{% endif %}>{{ p }}</option>{% else %}<option value="{{ p.id }}">{{ p.name }}</option>{% endif %}{% endfor %}
+        </select></label>
+      <label for="asr-{{ role }}">Reason
+        <select id="asr-{{ role }}" name="reason_code">
+          <option value="">Choose a reason</option>
+          {% for r in reasons.get('reassign', []) %}<option>{{ r }}</option>{% endfor %}
+          <option value="other">Other (write your own)</option>
+        </select></label>
+      <label for="ast-{{ role }}">In your words (needed for Other)
+        <textarea id="ast-{{ role }}" name="reason_text" rows="2" maxlength="1000"></textarea></label>
+      <button class="btn btn-primary" type="submit">Save {{ role_labels[role]|lower }}</button>
+    </form>
+    {% endfor %}
+  </div>
+  {% endif %}
+</section>
+
 {% if escalation %}
 <section class="section" aria-labelledby="esc-h">
   <h2 id="esc-h">Re-engineering</h2>

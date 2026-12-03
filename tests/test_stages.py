@@ -22,8 +22,12 @@ CASES = [
     ("Engineering Redline", "Not Started", {}, "review", "redline"),
     ("Engineering Approved", "Not Started", {}, "ready", None),
     ("Engineering Approved", "Permit Submitted", {}, "authority", None),
-    ("Engineering Approved", "Permit Rejected", {}, "authority", "rejected"),
-    ("Engineering Redline", "Permit Rejected", {}, "authority", "rejected"),
+    ("Engineering Approved", "Permit Rejected", {}, "review", "permit_rejected"),
+    ("Engineering Redline", "Permit Rejected", {}, "review", "redline"),
+    # engineering status comes first, as in the rules (route and rules used to disagree here)
+    ("Engineering Redline", "Permit Submitted", {}, "review", "redline"),
+    ("Engineering in Progress", "Permit Submitted", {}, "design", None),
+    ("Engineering Received", "Permit Approved", {}, "review", None),
     ("Engineering Approved", "Permit Approved", {}, "issued", "awaiting_issue"),
     ("Engineering Approved", "Permit Issued", {}, "gdbs", None),
     (
@@ -59,9 +63,16 @@ def test_the_six_stops_in_swimlane_order():
 
 
 def test_route_marks_done_current_and_upcoming():
-    r = route_for(StageInfo("authority", "rejected"))
-    assert [s["state"] for s in r] == ["done", "done", "done", "current", "upcoming", "upcoming"]
-    assert r[3]["flag"] == FLAG_TEXT["rejected"] and all(
+    r = route_for(StageInfo("review", "permit_rejected"))
+    assert [s["state"] for s in r] == [
+        "done",
+        "current",
+        "upcoming",
+        "upcoming",
+        "upcoming",
+        "upcoming",
+    ]
+    assert r[1]["flag"] == FLAG_TEXT["permit_rejected"] and all(
         s["flag"] is None for s in r if s["state"] != "current"
     )
 
@@ -94,3 +105,27 @@ def test_an_engineer_keeps_their_markets_when_filtering_by_stage(client):
         as_user(client, "engineer.one@example.com").get("/api/queue?stage=review").json()["items"]
     )
     assert all(i["market"] == "MKTA1" and i["stage"] == "review" for i in items)
+
+
+def test_route_and_rules_agree_for_every_status_pair():
+    """The route is a view, but it must never put a job at a stop whose owner contradicts the rules."""
+    from cadence.core.vocab import ENG_STATUSES, PERMIT_STATUSES
+    from tests.test_rules import RULES
+
+    expected = {
+        "design": {"vendor"},
+        "review": {"engineer", "vendor"},  # vendor while a redline is out
+        "ready": {"permitting"},
+        "authority": {"authority"},
+        "issued": {"permitting"},
+        "gdbs": {"vendor"},
+        COMPLETE: {"done"},
+    }
+    for status in ENG_STATUSES:
+        for permit in PERMIT_STATUSES:
+            r = rec(status=status, permit=permit)
+            stage = stage_for(r).stage
+            if stage is None:
+                continue
+            court = RULES.classify(r).court
+            assert court in expected[stage], (status, permit, stage, court)

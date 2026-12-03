@@ -108,7 +108,7 @@ def test_reasons_file_is_checked():
     _, problems = parse_reasons({"reopen": "not a list"})
     assert problems
     assert parse_reasons(None) == (
-        {k: [] for k in ("on_list", "approve", "send_back", "reopen")},
+        {k: [] for k in ("on_list", "approve", "send_back", "reopen", "reassign")},
         [],
     )
 
@@ -159,7 +159,7 @@ def test_a_custom_reason_is_kept_in_the_persons_words(client):
         client, ENGINEER, job["job_key"], "send_back", reason_code="other", reason_text=words
     )
     assert r.status_code == 303
-    html = as_user(client, MANAGER).get("/coverage").text
+    html = as_user(client, MANAGER).get("/todo").text
     assert words in html  # managers see custom reasons so common ones can join the list
 
 

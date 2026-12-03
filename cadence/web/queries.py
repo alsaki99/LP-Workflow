@@ -24,7 +24,7 @@ from cadence.rules.workitems import (
 from cadence.services import DataView
 from cadence.store.state import history
 from cadence.store.tables import DQIssueRow, SnapshotRecord
-from cadence.workflow.logic import add_business_days, allowed_actions
+from cadence.workflow.logic import add_business_days, allowed_actions, latest_assignments
 from cadence.workflow.model import (
     ACTION_LABELS,
     ACTION_PAST,
@@ -33,6 +33,7 @@ from cadence.workflow.model import (
     ESC_STAGES,
     PENDING,
     REOPEN,
+    ROLE_LABELS,
     SEND_BACK,
     SYNC_LABELS,
     TARGET_STATUS,
@@ -138,8 +139,14 @@ class QueueResult:
 def user_queue(user: User, view: DataView, cfg: AppConfig, f: QueueFilters) -> QueueResult:
     allowed = visible_markets(user, markets_of(view, cfg))
     tabs = {t: queue_for(user, view.work_items, t) for t in ("actions", "waiting")}
-    if allowed is not None:  # engineers only ever get their own markets
-        tabs = {t: [w for w in items if w.market in allowed] for t, items in tabs.items()}
+    if (
+        allowed is not None
+    ):  # engineers and permitting members: their markets, or jobs given to them
+        mine = markets_of(view, cfg)
+        tabs = {
+            t: [w for w in items if w.market in allowed or can_view_item(user, w, mine)]
+            for t, items in tabs.items()
+        }
     base = tabs[f.tab]
     if (f.court or f.stage) and user.sees_everything:
         # managers can open any court or stage, including hold and done
@@ -264,9 +271,7 @@ def manager_summary(view: DataView, cfg: AppConfig) -> ManagerSummary:
     for st in STAGES:
         here = [w for w in view.work_items if w.stage == st.id]
         flags = Counter(w.stage_flag for w in here if w.stage_flag)
-        flag_key = {"review": "redline", "authority": "rejected", "issued": "awaiting_issue"}.get(
-            st.id
-        )
+        flag_key = {"review": "redline", "issued": "awaiting_issue"}.get(st.id)
         pipeline.append(
             {
                 "id": st.id,
@@ -274,8 +279,19 @@ def manager_summary(view: DataView, cfg: AppConfig) -> ManagerSummary:
                 "owner": st.owner,
                 "count": len(here),
                 "stale": sum(1 for w in here if w.is_stale),
-                "flag_count": flags.get(flag_key, 0) if flag_key else 0,
-                "flag_text": FLAG_TEXT.get(flag_key, "") if flag_key else "",
+                "flag_count": (
+                    flags.get(flag_key, 0)
+                    + (flags.get("permit_rejected", 0) if st.id == "review" else 0)
+                    if flag_key
+                    else 0
+                ),
+                "flag_text": (
+                    "With a redline or a permit rejection"
+                    if st.id == "review"
+                    else FLAG_TEXT.get(flag_key, "")
+                    if flag_key
+                    else ""
+                ),
             }
         )
     return ManagerSummary(
@@ -347,6 +363,18 @@ def item_detail(s: Session, user: User, view: DataView, cfg: AppConfig, job_key:
 # ---- workflow: decisions, forecasts, notes, coverage, re-engineering ---------------------------
 
 
+def assignment_text(a, cfg: AppConfig) -> str:
+    """One line for a reassignment in the job's record."""
+    if a.person is None:
+        text = "Vendor change withdrawn" if a.role == "vendor" else "Back to the market's people"
+    elif a.role == "vendor":
+        text = f"To {a.person}"
+    else:
+        u = cfg.users.get(a.person)
+        text = f"To {u.name if u else a.person}"
+    return text + (f". {a.reason}" if a.reason else "")
+
+
 def can_act(user: User, w: WorkItem, markets) -> bool:
     """Engineers on the job's market (including covering engineers) and managers (answer 7)."""
     if user.has_role("manager"):
@@ -404,9 +432,30 @@ def workflow_detail(user: User, view: DataView, cfg: AppConfig, w: WorkItem, eff
     timeline += [
         {"at": n.written_at, "what": "Note", "by": n.written_by, "detail": n.text} for n in notes
     ]
+    assignments = [a for a in view.records.assignments if a.job_key == w.job_key]
+    timeline += [
+        {
+            "at": a.assigned_at,
+            "what": f"{ROLE_LABELS[a.role]} reassigned",
+            "by": a.assigned_by,
+            "detail": assignment_text(a, cfg),
+        }
+        for a in assignments
+    ]
     timeline.sort(key=lambda r: r["at"], reverse=True)
+    manager = user.has_role("manager", "admin")
     return {
         "timeline": timeline,
+        "can_assign": manager,
+        "assign_engineers": sorted(cfg.users.with_role("engineer"), key=lambda u: u.name)
+        if manager
+        else [],
+        "assign_permitting": sorted(cfg.users.with_role("permitting"), key=lambda u: u.name)
+        if manager
+        else [],
+        "assign_vendors": known_vendors(view) if manager else [],
+        "lp_vendor": view.items[w.job_key].vendor if w.job_key in view.items else None,
+        "role_labels": ROLE_LABELS,
         "can_act": acting,
         "actions": [(a, ACTION_LABELS[a]) for a in actions],
         "action_past": ACTION_PAST,
@@ -442,27 +491,102 @@ def reengineering_rows(user: User, view: DataView, cfg: AppConfig, show: str = "
     return out
 
 
-def coverage_rows(view: DataView, cfg: AppConfig, today: date) -> list[dict]:
-    """Every market with its permanent engineers (markets.yaml) and managers' cover."""
-    out = []
+def base_markets_of(view: DataView, cfg: AppConfig):
+    """Markets and their linked people, without cover: the Markets & people page (or markets.yaml)."""
+    return view.base_markets if view.base_markets is not None else cfg.markets
+
+
+def market_rows(view: DataView, cfg: AppConfig, today: date) -> list[dict]:
+    """Every market with its linked engineers and permitting members, managers' cover, and how many
+    open jobs it has and how many of those nobody holds."""
+    base = base_markets_of(view, cfg)
     covers = [c for c in view.records.covers if c.ended_at is None]
-    for code, m in sorted(cfg.markets.markets.items()):
+    open_jobs: dict[str, int] = defaultdict(int)
+    unassigned: dict[str, int] = defaultdict(int)
+    for w in view.work_items:
+        if w.court in ("done", "excluded"):
+            continue
+        open_jobs[w.market] += 1
+        if is_unassigned(w):
+            unassigned[w.market] += 1
+    out = []
+    for code, m in sorted(base.markets.items()):
         mine = [c for c in covers if c.market == code and (c.ends_on is None or c.ends_on >= today)]
         out.append(
             {
                 "code": code,
                 "name": m.name,
                 "region": m.region,
-                "permanent": list(m.engineers),
+                "engineers": list(m.engineers),
+                "permitting": list(m.permitting),
                 "covers": [{"c": c, "active": c.active_on(today)} for c in mine],
+                "open": open_jobs.get(code, 0),
+                "unassigned": unassigned.get(code, 0),
             }
         )
     return out
 
 
+def unlinked_markets(view: DataView, cfg: AppConfig) -> list[dict]:
+    """Market codes in the export that are not on the Markets & people page, with their job counts."""
+    base = base_markets_of(view, cfg)
+    counts: dict[str, int] = defaultdict(int)
+    for w in view.work_items:
+        if w.market not in base.markets and w.court not in ("done", "excluded"):
+            counts[w.market] += 1
+    return [{"code": k, "jobs": v} for k, v in sorted(counts.items())]
+
+
+def is_unassigned(w: WorkItem) -> bool:
+    """Nobody holds a job that needs a person: an engineer item with no engineer, or a permitting
+    item with no permitting member (D16: these go on the manager's to-do)."""
+    if w.court == "engineer":
+        return not w.assignees
+    if w.court == "permitting":
+        return not w.permitting_assignees
+    return False
+
+
+def known_vendors(view: DataView) -> list[str]:
+    return sorted(
+        {i.vendor for i in view.items.values() if i.vendor}
+        | {w.vendor for w in view.work_items if w.vendor}
+    )
+
+
 def lp_update_rows(view: DataView) -> list[dict]:
-    """Decisions Light Plan does not show yet, with the exact field changes (docs/LP_BOT.md)."""
+    """Decisions and vendor changes Light Plan does not show yet, with the exact field changes
+    (docs/LP_BOT.md)."""
     rows = []
+    chosen = latest_assignments(view.records.assignments)
+    for w in view.work_items:
+        a = chosen.get((w.job_key, "vendor"))
+        if w.vendor_change != PENDING or a is None:
+            continue
+        rows.append(
+            {
+                "decision_id": "",
+                "assignment_id": a.id,
+                "job_id": a.job_id,
+                "objectid": a.objectid,
+                "action": "set_vendor",
+                "set_status": "",
+                "set_engineering_approved": "",
+                "clear_engineering_approved": "",
+                "set_internal_redline": "",
+                "set_engineering_in_progress": "",
+                "set_vendor": a.person,
+                "expect_status": view.items[w.job_key].status if w.job_key in view.items else "",
+                "expect_permit_status": (
+                    view.items[w.job_key].permit_status if w.job_key in view.items else ""
+                ),
+                "expect_vendor": a.based_on_vendor or "",
+                "reason": a.reason,
+                "decided_by": a.assigned_by,
+                "decided_at": a.assigned_at.isoformat(),
+                "row_hash": "",
+            }
+        )
     for w in view.work_items:
         if w.decision_sync != PENDING or w.decision_id is None:
             continue
@@ -471,6 +595,9 @@ def lp_update_rows(view: DataView) -> list[dict]:
         rows.append(
             {
                 "decision_id": d.id,
+                "assignment_id": "",
+                "set_vendor": "",
+                "expect_vendor": "",
                 "job_id": d.job_id,
                 "objectid": d.objectid,
                 "action": d.action,
@@ -487,7 +614,7 @@ def lp_update_rows(view: DataView) -> list[dict]:
                 "row_hash": d.row_hash,
             }
         )
-    rows.sort(key=lambda r: r["decision_id"])
+    rows.sort(key=lambda r: (r["decided_at"], str(r["decision_id"]), str(r["assignment_id"])))
     return rows
 
 
@@ -623,3 +750,80 @@ def neighbours(
         "prev": items[i - 1].job_key if i > 0 else None,
         "next": items[i + 1].job_key if i + 1 < len(items) else None,
     }
+
+
+# ---- manager to-do (D16) ---------------------------------------------------------------------
+
+TODO_LIMIT = 100
+
+
+def manager_todo(view: DataView, cfg: AppConfig, today: date) -> dict:
+    """Everything that needs a manager, in one place. Each list is complete; pages show the first
+    TODO_LIMIT rows and say how many more there are."""
+    open_items = [w for w in view.work_items if w.court not in ("done", "excluded")]
+    unassigned_eng = sort_queue(
+        [w for w in open_items if w.court == "engineer" and not w.assignees]
+    )
+    unassigned_perm = sort_queue(
+        [w for w in open_items if w.court == "permitting" and not w.permitting_assignees]
+    )
+    keys = {i.objectid: k for k, i in view.items.items()}
+    contradicted = [
+        i.model_dump() | {"job_key": keys.get(i.objectid)}
+        for i in view.computed_issues
+        if i.code == "DECISION_NOT_IN_EXPORT"
+    ]
+    no_owner = [
+        {"e": e, "w": view.by_key[e.job_key]}
+        for e in reversed(view.records.escalations)
+        if e.job_key in view.by_key
+        and view.by_key[e.job_key].escalation_id == e.id
+        and view.by_key[e.job_key].escalation_open
+        and not e.owner
+    ]
+    late_no_note = sort_queue(
+        [w for w in open_items if w.court == "engineer" and w.is_stale and not w.note]
+    )
+    soon = today + timedelta(days=3)
+    cover_ending = [
+        c
+        for c in view.records.covers
+        if c.ended_at is None and c.ends_on is not None and today <= c.ends_on <= soon
+    ]
+    vendor_waiting = [w for w in open_items if w.vendor_change == PENDING]
+    actionable = (
+        len(unassigned_eng)
+        + len(unassigned_perm)
+        + len(unlinked_markets(view, cfg))
+        + len(contradicted)
+        + len(no_owner)
+    )
+    return {
+        "unassigned_engineer": unassigned_eng,
+        "unassigned_permitting": unassigned_perm,
+        "unlinked": unlinked_markets(view, cfg),
+        "contradicted": contradicted,
+        "no_owner": no_owner,
+        "late_no_note": late_no_note,
+        "cover_ending": cover_ending,
+        "vendor_waiting": vendor_waiting,
+        "actionable": actionable,
+        "limit": TODO_LIMIT,
+    }
+
+
+def todo_count(view: DataView, cfg: AppConfig) -> int:
+    """Things only a manager can sort out: unassigned jobs, unlinked markets, contradicted decisions
+    and re-engineering with no owner. Shown next to To-do in the menu."""
+    n = sum(1 for w in view.work_items if w.court not in ("done", "excluded") and is_unassigned(w))
+    n += len(unlinked_markets(view, cfg))
+    n += sum(1 for i in view.computed_issues if i.code == "DECISION_NOT_IN_EXPORT")
+    n += sum(
+        1
+        for e in view.records.escalations
+        if e.job_key in view.by_key
+        and view.by_key[e.job_key].escalation_id == e.id
+        and view.by_key[e.job_key].escalation_open
+        and not e.owner
+    )
+    return n

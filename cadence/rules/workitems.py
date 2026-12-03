@@ -100,6 +100,7 @@ def build_work_items(
                 watchers=watchers,
                 stage=si.stage,
                 stage_flag=si.flag,
+                permitting_assignees=markets.permitting_for(it.market),
                 age_unit=c.age_unit or rules.age_unit,
                 waiting_on=waiting_on(c.court, it),
                 segment=jid.segment if jid else it.segment,
@@ -140,18 +141,29 @@ def oldest(items: list[WorkItem]) -> WorkItem | None:
 
 
 def visible_markets(user: User, markets: MarketMap) -> set[str] | None:
-    """None means every market."""
-    if user.sees_everything or user.has_role("permitting"):
+    """None means every market. Engineers and permitting members see the markets they are linked to."""
+    if user.sees_everything:
         return None
-    return markets.markets_for(user.id)
+    mine: set[str] = set()
+    if user.has_role("engineer"):
+        mine |= markets.markets_for(user.id)
+    if user.has_role("permitting"):
+        mine |= markets.markets_for_permitting(user.id)
+    return mine
 
 
 def can_view_item(user: User, item: WorkItem, markets: MarketMap) -> bool:
     if user.sees_everything:
         return True
-    if user.has_role("permitting") and item.court in ("permitting", "authority"):
+    if (
+        user.id in item.assignees
+        or user.id in item.watchers
+        or user.id in item.permitting_assignees
+    ):
+        return True  # given this job by a manager, or linked to its market
+    if user.has_role("engineer") and item.market in markets.markets_for(user.id):
         return True
-    return user.has_role("engineer") and item.market in markets.markets_for(user.id)
+    return user.has_role("permitting") and item.market in markets.markets_for_permitting(user.id)
 
 
 def queue_for(user: User, items: list[WorkItem], tab: str) -> list[WorkItem]:
@@ -166,7 +178,7 @@ def queue_for(user: User, items: list[WorkItem], tab: str) -> list[WorkItem]:
             ok = True
         elif user.has_role("engineer") and tab == "waiting" and user.id in w.watchers:
             ok = True
-        elif user.has_role("permitting"):
+        elif user.has_role("permitting") and user.id in w.permitting_assignees:
             ok = w.court == "permitting" if tab == "actions" else w.court == "authority"
         else:
             ok = False

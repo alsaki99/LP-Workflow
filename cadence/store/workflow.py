@@ -20,15 +20,19 @@ from cadence.store.tables import (
     EscalationStepRow,
     EventRow,
     ItemNoteRow,
+    JobAssignmentRow,
+    MarketChangeRow,
     VendorForecastRow,
 )
 from cadence.workflow.logic import GENESIS, decision_hash, verify_chain
 from cadence.workflow.model import (
     REOPEN,
+    Assignment,
     Cover,
     Decision,
     Escalation,
     Forecast,
+    MarketChange,
     Note,
     Step,
     WorkflowRecords,
@@ -71,6 +75,8 @@ def signature(s: Session) -> tuple:
         CoverageChangeRow,
         EscalationRow,
         EscalationStepRow,
+        MarketChangeRow,
+        JobAssignmentRow,
     )
     q = select(*[select(func.max(t.id)).scalar_subquery() for t in tables])
     return tuple(s.execute(q).one())
@@ -140,6 +146,38 @@ def load_records(s: Session) -> WorkflowRecords:
             steps=tuple(steps.get(r.id, [])),
         )
         for r in s.scalars(select(EscalationRow).order_by(EscalationRow.id))
+    ]
+    out.market_changes = [
+        MarketChange(
+            r.id,
+            r.kind,
+            r.market,
+            r.name,
+            r.region,
+            r.person,
+            r.role,
+            r.source,
+            r.changed_by,
+            r.changed_at,
+        )
+        for r in s.scalars(select(MarketChangeRow).order_by(MarketChangeRow.id))
+    ]
+    out.assignments = [
+        Assignment(
+            id=r.id,
+            job_key=r.job_key,
+            objectid=r.objectid,
+            job_id=r.job_id,
+            role=r.role,
+            person=r.person,
+            based_on_vendor=r.based_on_vendor,
+            based_on_import_id=r.based_on_import_id,
+            reason_code=r.reason_code,
+            reason_text=r.reason_text,
+            assigned_by=r.assigned_by,
+            assigned_at=r.assigned_at,
+        )
+        for r in s.scalars(select(JobAssignmentRow).order_by(JobAssignmentRow.id))
     ]
     if out.decisions:
         oids = {d.objectid for d in out.decisions}
@@ -291,3 +329,46 @@ def add_step(sessions, **kw) -> None:
     with sessions.begin() as s:
         s.add(EscalationStepRow(**kw))
     log.info("re-engineering step=%s escalation=%s", kw.get("step"), kw.get("escalation_id"))
+
+
+def change_markets(sessions, base, changes: list[dict], by: str, at: datetime) -> None:
+    """Record changes to markets and their people. The first change ever copies `base`
+    (markets.yaml) in as `seed` rows, so from then on this table is the only source (M3)."""
+    with sessions.begin() as s:
+        _lock(s)
+        seeded = s.scalar(select(func.count()).select_from(MarketChangeRow))
+        if not seeded:
+            for code, m in base.markets.items():
+                s.add(
+                    MarketChangeRow(
+                        kind="market",
+                        market=code,
+                        name=m.name,
+                        region=m.region,
+                        source="seed",
+                        changed_by=by,
+                        changed_at=at,
+                    )
+                )
+                for role, people in (("engineer", m.engineers), ("permitting", m.permitting)):
+                    for p in people:
+                        s.add(
+                            MarketChangeRow(
+                                kind="link",
+                                market=code,
+                                person=p,
+                                role=role,
+                                source="seed",
+                                changed_by=by,
+                                changed_at=at,
+                            )
+                        )
+        for ch in changes:
+            s.add(MarketChangeRow(source="manager", changed_by=by, changed_at=at, **ch))
+    log.info("markets changed count=%s", len(changes))
+
+
+def add_assignment(sessions, **kw) -> None:
+    with sessions.begin() as s:
+        s.add(JobAssignmentRow(**kw))
+    log.info("job reassigned job=%s role=%s", kw.get("job_id"), kw.get("role"))

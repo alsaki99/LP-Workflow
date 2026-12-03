@@ -1,0 +1,107 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icon %}
+{% block title %}Markets and people{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Markets and people</h1>
+    <p class="lead">Every job is assigned by its market. Link engineers (the first is primary) and permitting members here; everyone linked to a market sees all of its jobs. Add cover when someone is out.</p>
+  </div>
+</div>
+
+<div class="alert alert-info" role="status">{{ icon('info') }}<div>{% if seeded_at %}The settings file was copied in on {{ seeded_at|date }}. Since then this page is the only place people are linked to markets.{% else %}These links still come from the settings file. The first change you make here copies it in, and from then on this page is the only place to change them.{% endif %}</div></div>
+
+{% if unlinked %}
+<div class="alert alert-warn" role="alert">{{ icon('triangle-alert') }}<div><strong>{{ unlinked|length }} market{{ 's' if unlinked|length != 1 }} in the export {{ 'is' if unlinked|length == 1 else 'are' }} not linked yet:</strong>
+  {% for u in unlinked %}<a href="/markets?add={{ u.code|urlq }}#add-h">{{ u.code }}</a> ({{ u.jobs }} open job{{ 's' if u.jobs != 1 }}){% if not loop.last %}, {% endif %}{% endfor %}. Their jobs show as unassigned until you add them.</div></div>
+{% endif %}
+
+<section class="section" aria-labelledby="mk-h">
+  <h2 id="mk-h">Markets</h2>
+  {% for r in rows %}
+  <article class="market-card" id="m-{{ r.code }}" aria-labelledby="mh-{{ r.code }}">
+    <div class="market-head">
+      <h3 id="mh-{{ r.code }}">{{ r.code }} <span class="muted">{{ r.name }}{% if r.region %}, {{ r.region }}{% endif %}</span></h3>
+      <p class="muted small">{{ r.open }} open job{{ 's' if r.open != 1 }}{% if r.unassigned %}, <a href="/todo#unassigned">{{ r.unassigned }} unassigned</a>{% endif %}</p>
+    </div>
+    <div class="market-people">
+      <div>
+        <h4>Engineers</h4>
+        <ul class="people">
+        {% for e in r.engineers %}
+          <li><span>{{ names.get(e, e) }}{% if loop.first %} <span class="tag">Primary</span>{% endif %}</span>
+            <span class="people-actions">
+            {% if not loop.first %}<form method="post" action="/markets/{{ r.code|urlq }}/people" class="inline"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="action" value="primary"><input type="hidden" name="role" value="engineer"><input type="hidden" name="person" value="{{ e }}"><button class="btn btn-sm" type="submit" aria-label="Make {{ names.get(e, e) }} primary for {{ r.code }}">Make primary</button></form>{% endif %}
+            <form method="post" action="/markets/{{ r.code|urlq }}/people" class="inline"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="action" value="unlink"><input type="hidden" name="role" value="engineer"><input type="hidden" name="person" value="{{ e }}"><button class="btn btn-sm" type="submit" aria-label="Remove {{ names.get(e, e) }} from {{ r.code }}">Remove</button></form>
+            </span></li>
+        {% else %}<li class="muted">Nobody. Engineer jobs here are unassigned.</li>{% endfor %}
+        </ul>
+        <form method="post" action="/markets/{{ r.code|urlq }}/people" class="add-person">
+          <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="action" value="link"><input type="hidden" name="role" value="engineer">
+          <label for="ae-{{ r.code }}">Add an engineer
+            <select id="ae-{{ r.code }}" name="person" required><option value="">Choose</option>{% for u in engineers if u.id not in r.engineers %}<option value="{{ u.id }}">{{ u.name }}</option>{% endfor %}</select></label>
+          <button class="btn btn-sm" type="submit">Add engineer</button>
+        </form>
+      </div>
+      <div>
+        <h4>Permitting members</h4>
+        <ul class="people">
+        {% for p in r.permitting %}
+          <li><span>{{ names.get(p, p) }}</span>
+            <form method="post" action="/markets/{{ r.code|urlq }}/people" class="inline"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="action" value="unlink"><input type="hidden" name="role" value="permitting"><input type="hidden" name="person" value="{{ p }}"><button class="btn btn-sm" type="submit" aria-label="Remove {{ names.get(p, p) }} from {{ r.code }}">Remove</button></form></li>
+        {% else %}<li class="muted">Nobody. Permitting jobs here are unassigned.</li>{% endfor %}
+        </ul>
+        <form method="post" action="/markets/{{ r.code|urlq }}/people" class="add-person">
+          <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="action" value="link"><input type="hidden" name="role" value="permitting">
+          <label for="ap-{{ r.code }}">Add a permitting member
+            <select id="ap-{{ r.code }}" name="person" required><option value="">Choose</option>{% for u in permitting if u.id not in r.permitting %}<option value="{{ u.id }}">{{ u.name }}</option>{% endfor %}</select></label>
+          <button class="btn btn-sm" type="submit">Add member</button>
+        </form>
+      </div>
+      <div>
+        <h4>Cover</h4>
+        <ul class="people">
+        {% for item in r.covers %}{% set cv = item.c %}
+          <li><span>{{ names.get(cv.engineer, cv.engineer) }}{% if cv.starts_on or cv.ends_on %}, {% if cv.starts_on %}from {{ cv.starts_on|date }}{% endif %}{% if cv.starts_on and cv.ends_on %} {% endif %}{% if cv.ends_on %}to {{ cv.ends_on|date }}{% endif %}{% endif %}{% if not item.active %} (not started){% endif %}</span>
+            <form method="post" action="/coverage/{{ cv.id }}/end" class="inline"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="btn btn-sm" type="submit" aria-label="End cover by {{ names.get(cv.engineer, cv.engineer) }} on {{ r.code }}">End cover</button></form></li>
+        {% else %}<li class="muted">None.</li>{% endfor %}
+        </ul>
+      </div>
+    </div>
+  </article>
+  {% else %}
+  <div class="empty"><h2>No markets yet</h2><p>Add the first market below.</p></div>
+  {% endfor %}
+</section>
+
+<section class="section" aria-labelledby="cover-h" id="cover">
+  <h2 id="cover-h">Add cover</h2>
+  <p class="muted">For time away: the engineer joins the market for these days only. Leave the days empty for cover that lasts until you end it.</p>
+  <form class="filters form-row" method="post" action="/coverage/add">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label for="cv-market">Market
+      <select id="cv-market" name="market" required>{% for r in rows %}<option value="{{ r.code }}">{{ r.code }}, {{ r.name }}</option>{% endfor %}</select></label>
+    <label for="cv-engineer">Engineer
+      <select id="cv-engineer" name="engineer" required>{% for u in engineers %}<option value="{{ u.id }}">{{ u.name }}</option>{% endfor %}</select></label>
+    <label for="cv-start">First day (optional)
+      <input id="cv-start" type="date" name="starts_on" min="{{ today.isoformat() }}"></label>
+    <label for="cv-end">Last day (optional)
+      <input id="cv-end" type="date" name="ends_on" min="{{ today.isoformat() }}"></label>
+    <div class="filter-actions"><button class="btn btn-primary" type="submit">Add cover</button></div>
+  </form>
+</section>
+
+<section class="section" aria-labelledby="add-h">
+  <h2 id="add-h">Add a market</h2>
+  <form class="filters form-row" method="post" action="/markets/add">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label for="nm-code">Market code
+      <input id="nm-code" name="code" value="{{ add_code }}" required maxlength="20" autocomplete="off" placeholder="For example MKTD1"></label>
+    <label for="nm-name">Name
+      <input id="nm-name" name="name" maxlength="80" autocomplete="off"></label>
+    <label for="nm-region">Region
+      <input id="nm-region" name="region" maxlength="40" autocomplete="off" placeholder="East or West"></label>
+    <div class="filter-actions"><button class="btn btn-primary" type="submit">Add market</button></div>
+  </form>
+</section>
+{% endblock %}

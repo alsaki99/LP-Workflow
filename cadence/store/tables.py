@@ -274,6 +274,42 @@ class EscalationStepRow(Base):
     taken_at: Mapped[datetime] = mapped_column(UTCDateTime())
 
 
+class MarketChangeRow(Base):
+    """Markets and the people linked to them, managed on the Markets & people page (M3).
+    The first change copies markets.yaml in as `seed` rows; after that this table is the only source."""
+
+    __tablename__ = "market_changes"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    kind: Mapped[str] = mapped_column(String(16))  # market | link | unlink | primary
+    market: Mapped[str] = mapped_column(Text)
+    name: Mapped[str | None] = mapped_column(Text, nullable=True)
+    region: Mapped[str | None] = mapped_column(Text, nullable=True)
+    person: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    role: Mapped[str | None] = mapped_column(String(16), nullable=True)  # engineer | permitting
+    source: Mapped[str] = mapped_column(String(16))  # seed | manager
+    changed_by: Mapped[str] = mapped_column(String(255))
+    changed_at: Mapped[datetime] = mapped_column(UTCDateTime())
+
+
+class JobAssignmentRow(Base):
+    """A manager giving one job to a different engineer, permitting member or vendor (M11).
+    `person` empty means back to the market's people. A vendor change also goes to Light Plan."""
+
+    __tablename__ = "job_assignments"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    job_key: Mapped[str] = mapped_column(Text, index=True)
+    objectid: Mapped[int] = mapped_column(BigInteger)
+    job_id: Mapped[str] = mapped_column(Text)
+    role: Mapped[str] = mapped_column(String(16))  # engineer | permitting | vendor
+    person: Mapped[str | None] = mapped_column(Text, nullable=True)
+    based_on_vendor: Mapped[str | None] = mapped_column(Text, nullable=True)
+    based_on_import_id: Mapped[int] = mapped_column(Integer)
+    reason_code: Mapped[str | None] = mapped_column(Text, nullable=True)
+    reason_text: Mapped[str | None] = mapped_column(Text, nullable=True)
+    assigned_by: Mapped[str] = mapped_column(String(255))
+    assigned_at: Mapped[datetime] = mapped_column(UTCDateTime())
+
+
 APPEND_ONLY_TABLES = (
     "decisions",
     "vendor_forecasts",
@@ -281,6 +317,8 @@ APPEND_ONLY_TABLES = (
     "coverage_changes",
     "escalations",
     "escalation_steps",
+    "market_changes",
+    "job_assignments",
 )
 
 

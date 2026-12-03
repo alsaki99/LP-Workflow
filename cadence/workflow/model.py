@@ -141,6 +141,44 @@ class Escalation:
         return owners[-1] if owners else None
 
 
+@dataclass(frozen=True)
+class MarketChange:
+    id: int
+    kind: str  # market | link | unlink | primary
+    market: str
+    name: str | None
+    region: str | None
+    person: str | None
+    role: str | None  # engineer | permitting
+    source: str  # seed | manager
+    changed_by: str
+    changed_at: datetime
+
+
+@dataclass(frozen=True)
+class Assignment:
+    id: int
+    job_key: str
+    objectid: int
+    job_id: str
+    role: str  # engineer | permitting | vendor
+    person: str | None  # None: back to the market's people (or Light Plan's vendor)
+    based_on_vendor: str | None
+    based_on_import_id: int
+    reason_code: str | None
+    reason_text: str | None
+    assigned_by: str
+    assigned_at: datetime
+
+    @property
+    def reason(self) -> str:
+        return ": ".join(p for p in (self.reason_code, self.reason_text) if p)
+
+
+ROLES_ASSIGNABLE = ("engineer", "permitting", "vendor")
+ROLE_LABELS = {"engineer": "Engineer", "permitting": "Permitting member", "vendor": "Vendor"}
+
+
 @dataclass
 class WorkflowRecords:
     """Everything LP-Workflow has recorded, as loaded from the database."""
@@ -150,5 +188,7 @@ class WorkflowRecords:
     notes: list[Note] = field(default_factory=list)
     covers: list[Cover] = field(default_factory=list)
     escalations: list[Escalation] = field(default_factory=list)
+    market_changes: list[MarketChange] = field(default_factory=list)
+    assignments: list[Assignment] = field(default_factory=list)
     # (objectid, new engineering status, import id) for status changes seen after decisions
     status_changes: set[tuple[int, str, int]] = field(default_factory=set)

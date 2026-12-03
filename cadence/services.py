@@ -17,6 +17,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from cadence.core.clock import Clock
 from cadence.core.models import DQIssue, ItemState, WorkItem
+from cadence.core.vocab import NO_ENGINEER_FOR_MARKET
 from cadence.rules.config import AppConfig, ConfigError, MarketMap, load_config
 from cadence.rules.workitems import build_work_items
 from cadence.store import workflow as wf_store
@@ -47,6 +48,9 @@ class DataView:
     records: WorkflowRecords = field(default_factory=WorkflowRecords)
     decisions: dict[str, list[Decision]] = field(default_factory=dict)
     coverers: dict[str, set[str]] = field(default_factory=dict)
+    base_markets: MarketMap | None = (
+        None  # the Markets & people page (or markets.yaml), without cover
+    )
 
     @property
     def by_key(self) -> dict[str, WorkItem]:
@@ -151,11 +155,22 @@ class Reader:
         items = load_current_items(s)
         records = wf_store.load_records(s)
         today = self.clock.today()
-        markets, coverers = wf.effective_markets(cfg.markets, records.covers, today)
+        base_markets = wf.market_state(cfg.markets, records.market_changes)
+        markets, coverers = wf.effective_markets(base_markets, records.covers, today)
         ov = wf.overlay(items, records.decisions, latest.id, records.status_changes)
-        built = build_work_items(ov.items, cfg.rules, markets, self.clock)
-        effective = {i.job_key: i for i in ov.items}
-        work_items = wf.finish(built.items, effective, records, ov.latest, coverers, today)
+        vo = wf.vendor_overlay(ov.items, records.assignments, latest.id)
+        built = build_work_items(vo.items, cfg.rules, markets, self.clock)
+        effective = {i.job_key: i for i in vo.items}
+        work_items = wf.finish(
+            built.items, effective, records, ov.latest, coverers, today, markets, vo.states
+        )
+        # a job a manager has given to someone is no longer "no engineer for this market"
+        placed = {w.objectid for w in work_items if w.court == "engineer" and w.assignees}
+        computed = [
+            i
+            for i in built.issues
+            if not (i.code == NO_ENGINEER_FOR_MARKET and i.objectid in placed)
+        ]
         stored = [
             DQIssue(
                 code=r.code, objectid=r.objectid, job_id=r.job_id, field=r.field, message=r.message
@@ -172,10 +187,11 @@ class Reader:
             items={i.job_key: i for i in items},
             work_items=work_items,
             stored_issues=stored,
-            computed_issues=built.issues + ov.issues,
+            computed_issues=computed + ov.issues + vo.issues,
             effective=effective,
             markets=markets,
             records=records,
             decisions=ov.history,
             coverers=coverers,
+            base_markets=base_markets,
         )

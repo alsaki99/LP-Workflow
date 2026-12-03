@@ -30,7 +30,7 @@ STAGE_IDS = tuple(s.id for s in STAGES)
 COMPLETE = "complete"
 FLAG_TEXT = {
     "redline": "Redline with the vendor",
-    "rejected": "Rejected by the authority",
+    "permit_rejected": "Permit rejected, back with engineering",
     "awaiting_issue": "Approved, awaiting issue",
 }
 
@@ -42,29 +42,34 @@ class StageInfo:
 
 
 def stage_for(it: Record) -> StageInfo:
+    """Engineering status first, as the rules read it: a job still in design, review or redline is at
+    that stop whatever its permit says. A permit rejection sends an approved job back to engineering
+    review (team answer, December 2026); the engineer then sends it to the vendor with a redline."""
     status, permit = it.status, it.permit_status
     if status == "Cancelled" or permit == "Canceled":
         return StageInfo(None)
     if status == "Engineering On Hold" or permit == "On Hold":
         return StageInfo(None)
+    if status == "Engineering in Progress":
+        return StageInfo("design")
+    if status == "Engineering Received":
+        return StageInfo("review")
+    if status == "Engineering Redline":
+        return StageInfo("review", "redline")
     if permit == "Closed":
         return StageInfo(COMPLETE)
+    if status != "Engineering Approved":
+        return StageInfo(None)
     if permit == "Permit Issued":
         return StageInfo(COMPLETE) if it.as_builts_received else StageInfo("gdbs")
     if permit == "Permit Approved":
         return StageInfo("issued", "awaiting_issue")
     if permit == "Permit Rejected":
-        return StageInfo("authority", "rejected")
+        return StageInfo("review", "permit_rejected")
     if permit == "Permit Submitted":
         return StageInfo("authority")
-    if status == "Engineering Approved" and permit == "Not Started":
+    if permit == "Not Started":
         return StageInfo("ready")
-    if status == "Engineering Redline":
-        return StageInfo("review", "redline")
-    if status == "Engineering Received":
-        return StageInfo("review")
-    if status == "Engineering in Progress":
-        return StageInfo("design")
     return StageInfo(None)
 
 

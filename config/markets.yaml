@@ -1,16 +1,20 @@
-# Market code -> engineers (first listed is primary). PLACEHOLDERS ONLY.
+# Market code -> engineers (first listed is primary) and permitting members. PLACEHOLDERS ONLY.
+# This file seeds the Markets & people page once; after the first change there, the page is the only source.
 # The team fills in real codes and people after the build (open decision 2).
 markets:
   - code: MKTA1
     name: Market A1
     region: East
     engineers: [engineer.one@example.com]
+    permitting: [permit.one@example.com]
   - code: MKTB1
     name: Market B1
     region: East
     engineers: [engineer.two@example.com, engineer.three@example.com]
+    permitting: [permit.one@example.com]
   - code: MKTC1
     name: Market C1
     region: West
     engineers: [engineer.three@example.com]
+    permitting: [permit.one@example.com]
 # MKTZZ is deliberately unmapped so the demo shows "Unassigned".
