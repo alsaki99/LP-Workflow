@@ -53,7 +53,7 @@
 <form class="filters" method="get" action="/" role="search" data-autosubmit>
   <input type="hidden" name="tab" value="{{ f.tab }}">
   {% if f.court %}<input type="hidden" name="court" value="{{ f.court }}">{% endif %}
-  {% if f.engineer %}<input type="hidden" name="engineer" value="{{ f.engineer }}">{% endif %}
+  {% if f.engineer and not user.sees_everything %}<input type="hidden" name="engineer" value="{{ f.engineer }}">{% endif %}
   <label for="q">Search this list
     <input id="q" type="search" name="q" value="{{ f.q or '' }}" placeholder="Job, town, vendor or permit" autocomplete="off"></label>
   <label for="f-market">Market
@@ -90,12 +90,85 @@
       <option value="only" {% if f.stale == 'only' %}selected{% endif %}>Late only</option>
       <option value="hide" {% if f.stale == 'hide' %}selected{% endif %}>Hide late</option>
     </select></label>
+  <details class="more-filters"{% if f.more or (f.engineer and user.sees_everything) %} open{% endif %}>
+    <summary>More filters{% if f.more %} (in use){% endif %}</summary>
+    <div class="more-grid">
+    {% if user.sees_everything %}
+    <label for="f-engineer">Engineer
+      <select id="f-engineer" name="engineer"><option value="">Any engineer</option>
+        {% for e in r.engineers %}<option value="{{ e }}" {% if f.engineer == e %}selected{% endif %}>{{ names.get(e, e) }}</option>{% endfor %}
+      </select></label>
+    {% endif %}
+    <label for="f-permitting">Permitting member
+      <select id="f-permitting" name="permitting"><option value="">Anyone</option>
+        {% for p in r.permitting_people %}<option value="{{ p }}" {% if f.permitting == p %}selected{% endif %}>{{ names.get(p, p) }}</option>{% endfor %}
+      </select></label>
+    <label for="f-status">Engineering status
+      <select id="f-status" name="status"><option value="">Any status</option>
+        {% for s in eng_statuses %}<option {% if f.status == s %}selected{% endif %}>{{ s }}</option>{% endfor %}
+      </select></label>
+    <label for="f-permit">Permit status
+      <select id="f-permit" name="permit"><option value="">Any permit status</option>
+        {% for s in permit_statuses %}<option {% if f.permit == s %}selected{% endif %}>{{ s }}</option>{% endfor %}
+      </select></label>
+    <label for="f-town">Town
+      <select id="f-town" name="town"><option value="">Any town</option>
+        {% for s in r.towns %}<option {% if f.town == s %}selected{% endif %}>{{ s }}</option>{% endfor %}
+      </select></label>
+    <label for="f-decision">Decided in LP-Workflow
+      <select id="f-decision" name="decision">
+        <option value="">Either</option>
+        <option value="any" {% if f.decision == 'any' %}selected{% endif %}>Any decision</option>
+        <option value="pending" {% if f.decision == 'pending' %}selected{% endif %}>Waiting for Light Plan</option>
+        <option value="contradicted" {% if f.decision == 'contradicted' %}selected{% endif %}>Light Plan shows something else</option>
+      </select></label>
+    <label for="f-reeng">Re-engineering
+      <select id="f-reeng" name="reeng">
+        <option value="">Either</option>
+        <option value="open" {% if f.reeng == 'open' %}selected{% endif %}>Open</option>
+        <option value="any" {% if f.reeng == 'any' %}selected{% endif %}>Ever</option>
+      </select></label>
+    {% if user.sees_everything %}
+    <label for="f-assigned">Assignment
+      <select id="f-assigned" name="assigned">
+        <option value="">Any</option>
+        <option value="none" {% if f.assigned == 'none' %}selected{% endif %}>Nobody holds it</option>
+        <option value="reassigned" {% if f.assigned == 'reassigned' %}selected{% endif %}>Reassigned by a manager</option>
+      </select></label>
+    {% endif %}
+    <label for="f-older">Waiting more than (days)
+      <input id="f-older" type="number" name="older" min="0" max="10000" value="{{ f.older if f.older is not none else '' }}" inputmode="numeric"></label>
+    <label for="f-rfrom">Received from
+      <input id="f-rfrom" type="date" name="received_from" value="{{ f.received_from.isoformat() if f.received_from else '' }}"></label>
+    <label for="f-rto">Received to
+      <input id="f-rto" type="date" name="received_to" value="{{ f.received_to.isoformat() if f.received_to else '' }}"></label>
+    </div>
+  </details>
   <div class="filter-actions">
     <button class="btn btn-primary" type="submit">Apply filters</button>
     {% if filtered %}<a class="btn btn-ghost" href="/?tab={{ f.tab }}{% if f.court %}&amp;court={{ f.court }}{% endif %}">Clear filters</a>{% endif %}
   </div>
 </form>
 </details>
+
+<div class="saved-views">
+  {% if saved_views %}
+  <span class="muted small">Saved views:</span>
+  {% for v in saved_views %}
+  <span class="saved-view"><a class="chip-link" href="/?{{ v.query }}">{{ v.name }}</a>
+    <form method="post" action="/views/{{ v.id }}/delete" class="inline"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="btn btn-ghost btn-sm" type="submit" aria-label="Delete saved view {{ v.name }}">{{ icon('x') }}</button></form></span>
+  {% endfor %}
+  {% endif %}
+  {% if filtered %}
+  <form method="post" action="/views/save" class="save-view">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="query" value="{{ urlencode(params) }}">
+    <label class="sr-only" for="sv-name">Name for this view</label>
+    <input id="sv-name" name="name" maxlength="60" placeholder="Name this view" required autocomplete="off">
+    <button class="btn btn-sm" type="submit">Save view</button>
+  </form>
+  {% endif %}
+</div>
 
 {% if r.counts_by_action %}
 <div class="chips" aria-label="Filter by what is needed">

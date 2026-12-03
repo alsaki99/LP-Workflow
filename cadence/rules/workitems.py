@@ -101,6 +101,8 @@ def build_work_items(
                 stage=si.stage,
                 stage_flag=si.flag,
                 permitting_assignees=markets.permitting_for(it.market),
+                received_on=it.engineering_received,
+                approved_on=it.engineering_approved,
                 age_unit=c.age_unit or rules.age_unit,
                 waiting_on=waiting_on(c.court, it),
                 segment=jid.segment if jid else it.segment,

@@ -40,6 +40,20 @@ def queue(
     segment: str | None = Query(None, description="Job ID part 3; 4 finds 004"),
     section: str | None = Query(None, description="Job ID part 4; 1 finds 0001"),
     letter: str | None = Query(None, description="Job ID part 5, the permit letter"),
+    permitting: str | None = Query(None, description="A permitting member's user ID"),
+    status: str | None = Query(None, description="Engineering status, as LP-Workflow sees it"),
+    permit: str | None = Query(None, description="Permit status"),
+    town: str | None = Query(None, description="Municipality, exactly"),
+    decision: str | None = Query(None, description="pending, contradicted or any"),
+    reeng: str | None = Query(None, description="Re-engineering: open or any"),
+    older: int | None = Query(None, ge=0, description="Waiting longer than this many days"),
+    received_from: str | None = Query(
+        None, description="Engineering received on or after (YYYY-MM-DD)"
+    ),
+    received_to: str | None = Query(
+        None, description="Engineering received on or before (YYYY-MM-DD)"
+    ),
+    assigned: str | None = Query(None, description="none (nobody holds it) or reassigned"),
     limit: int | None = Query(None, ge=1, le=100000, description="Return at most this many items"),
     offset: int = Query(0, ge=0, description="Skip this many items first"),
     user: User = Depends(current_user),
@@ -47,8 +61,11 @@ def queue(
 ):
     view = c.view()
     f = QueueFilters.clean(
-        tab, market, vendor, action, stale, q, court, stage, engineer,
-        project, segment, section, letter,
+        tab=tab, market=market, vendor=vendor, action=action, stale=stale, q=q, court=court,
+        stage=stage, engineer=engineer, project=project, segment=segment, section=section,
+        letter=letter, permitting=permitting, status=status, permit=permit, town=town,
+        decision=decision, reeng=reeng, older=older, received_from=received_from,
+        received_to=received_to, assigned=assigned,
     )  # fmt: skip
     r = user_queue(user, view, c.cfg, f)
     return {

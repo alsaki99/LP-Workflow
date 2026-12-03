@@ -310,6 +310,17 @@ class JobAssignmentRow(Base):
     assigned_at: Mapped[datetime] = mapped_column(UTCDateTime())
 
 
+class SavedViewRow(Base):
+    """A person's saved list filters (M2). A preference, not a record: people may delete their own."""
+
+    __tablename__ = "saved_views"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[str] = mapped_column(String(255), index=True)
+    name: Mapped[str] = mapped_column(String(60))
+    query: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime())
+
+
 APPEND_ONLY_TABLES = (
     "decisions",
     "vendor_forecasts",

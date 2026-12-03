@@ -8,7 +8,7 @@ import csv
 import io
 import re
 from datetime import date, timedelta
-from urllib.parse import quote
+from urllib.parse import parse_qsl, quote, urlencode
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import RedirectResponse, Response
@@ -18,6 +18,7 @@ from cadence.store import workflow as store
 from cadence.web.app import render
 from cadence.web.deps import AccessDenied, AppContext, check_csrf, ctx, current_user, require_role
 from cadence.web.queries import (
+    QueueFilters,
     base_markets_of,
     can_act,
     can_view_item,
@@ -594,3 +595,40 @@ def todo_page(
             "action_past": ACTION_PAST,
         },
     )
+
+
+# ---- saved views (M2) ------------------------------------------------------------------------
+
+
+@router.post("/views/save")
+def save_view(
+    request: Request,
+    name: str = Form(""),
+    query: str = Form(""),
+    csrf: str = Form(""),
+    user: User = Depends(current_user),
+    c: AppContext = Depends(ctx),
+):
+    check_csrf(request, csrf)
+    label = store.clean_text(name, 60)
+    if not label:
+        raise HTTPException(400, 'Give the view a name, for example "My late redlines".')
+    f = QueueFilters.from_query(dict(parse_qsl(query[:2000])))  # only known filters survive
+    clean = urlencode(f.as_query())
+    if not store.save_view(c.sessions, user.id, label, clean, c.clock.now()):
+        raise HTTPException(400, f"You can keep {store.MAX_VIEWS} saved views. Delete one first.")
+    return RedirectResponse(f"/?{clean}", status_code=303)
+
+
+@router.post("/views/{view_id}/delete")
+def delete_view(
+    request: Request,
+    view_id: int,
+    csrf: str = Form(""),
+    user: User = Depends(current_user),
+    c: AppContext = Depends(ctx),
+):
+    check_csrf(request, csrf)
+    if not store.delete_view(c.sessions, user.id, view_id):
+        raise HTTPException(404)
+    return RedirectResponse("/", status_code=303)

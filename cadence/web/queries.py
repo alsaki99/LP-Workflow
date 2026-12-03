@@ -11,7 +11,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from cadence.core.models import DQIssue, User, WorkItem
-from cadence.core.vocab import COURTS, NO_ENGINEER_FOR_MARKET
+from cadence.core.vocab import COURTS, ENG_STATUSES, NO_ENGINEER_FOR_MARKET, PERMIT_STATUSES
 from cadence.rules.config import AppConfig
 from cadence.rules.stages import FLAG_TEXT, STAGE_IDS, STAGES, StageInfo, route_for
 from cadence.rules.workitems import (
@@ -62,6 +62,17 @@ class QueueFilters:
     segment: str | None = None
     section: str | None = None
     letter: str | None = None
+    # "More filters" (M2)
+    permitting: str | None = None  # a permitting member
+    status: str | None = None  # engineering status as LP-Workflow sees it
+    permit: str | None = None  # permit status
+    town: str | None = None
+    decision: str | None = None  # pending | contradicted | any
+    reeng: str | None = None  # open | any
+    older: int | None = None  # waiting longer than this many days
+    received_from: date | None = None
+    received_to: date | None = None
+    assigned: str | None = None  # none | reassigned
 
     @classmethod
     def clean(
@@ -79,6 +90,16 @@ class QueueFilters:
         segment=None,
         section=None,
         letter=None,
+        permitting=None,
+        status=None,
+        permit=None,
+        town=None,
+        decision=None,
+        reeng=None,
+        older=None,
+        received_from=None,
+        received_to=None,
+        assigned=None,
     ):
         def blank(v):
             return v.strip() if isinstance(v, str) and v.strip() else None
@@ -105,22 +126,62 @@ class QueueFilters:
             segment=part(segment, 3),
             section=part(section, 4),
             letter=part(letter),
+            permitting=blank(permitting),
+            status=status if status in ENG_STATUSES else None,
+            permit=permit if permit in PERMIT_STATUSES else None,
+            town=blank(town),
+            decision=decision if decision in ("pending", "contradicted", "any") else None,
+            reeng=reeng if reeng in ("open", "any") else None,
+            older=_whole(older),
+            received_from=_day(received_from),
+            received_to=_day(received_to),
+            assigned=assigned if assigned in ("none", "reassigned") else None,
         )
+
+    @classmethod
+    def from_query(cls, query) -> QueueFilters:
+        """From a page's query string (any mapping); unknown keys are ignored."""
+        return cls.clean(**{k: query.get(k) for k in PARAM_NAMES if query.get(k) is not None})
 
     def as_query(self) -> dict[str, str]:
         d = {"tab": self.tab, "stale": self.stale}
         for k in PARAM_NAMES[2:]:
             v = getattr(self, k)
-            if v:
-                d[k] = v
+            if v is not None and v != "":
+                d[k] = v.isoformat() if isinstance(v, date) else str(v)
         return d
+
+    @property
+    def more(self) -> bool:
+        """Is any filter from the "More filters" fold in use?"""
+        return any(getattr(self, k) is not None for k in MORE_FILTERS)
 
 
 # Every list query parameter. tab and stale are always present; the rest only when set.
 PARAM_NAMES = (
     "tab", "stale", "market", "vendor", "action", "q", "court", "stage", "engineer",
     "project", "segment", "section", "letter",
+    "permitting", "status", "permit", "town", "decision", "reeng", "older",
+    "received_from", "received_to", "assigned",
 )  # fmt: skip
+MORE_FILTERS = PARAM_NAMES[13:]
+
+
+def _whole(v) -> int | None:
+    try:
+        n = int(str(v).strip())
+    except (TypeError, ValueError):
+        return None
+    return n if 0 <= n <= 10000 else None
+
+
+def _day(v) -> date | None:
+    if isinstance(v, date):
+        return v
+    try:
+        return date.fromisoformat(str(v).strip())
+    except (TypeError, ValueError):
+        return None
 
 
 @dataclass
@@ -134,6 +195,11 @@ class QueueResult:
     actions: list[str]
     projects: list[str] = field(default_factory=list)
     letters: list[str] = field(default_factory=list)
+    statuses: list[str] = field(default_factory=list)
+    permits: list[str] = field(default_factory=list)
+    towns: list[str] = field(default_factory=list)
+    permitting_people: list[str] = field(default_factory=list)
+    engineers: list[str] = field(default_factory=list)
 
 
 def user_queue(user: User, view: DataView, cfg: AppConfig, f: QueueFilters) -> QueueResult:
@@ -172,6 +238,34 @@ def user_queue(user: User, view: DataView, cfg: AppConfig, f: QueueFilters) -> Q
         out = [w for w in out if (w.vendor or "") == f.vendor]
     if f.action:
         out = [w for w in out if w.action == f.action]
+    if f.permitting:
+        out = [w for w in out if f.permitting in w.permitting_assignees]
+    if f.status:
+        out = [w for w in out if w.status == f.status]
+    if f.permit:
+        out = [w for w in out if w.permit_status == f.permit]
+    if f.town:
+        out = [w for w in out if (w.municipality or "") == f.town]
+    if f.decision == "any":
+        out = [w for w in out if w.decision_id is not None]
+    elif f.decision:
+        out = [w for w in out if f.decision in (w.decision_sync, w.vendor_change)]
+    if f.reeng == "open":
+        out = [w for w in out if w.escalation_open]
+    elif f.reeng == "any":
+        out = [w for w in out if w.escalation_id is not None]
+    if f.older is not None:
+        out = [w for w in out if w.age_days is not None and w.age_days > f.older]
+    if f.received_from:
+        out = [w for w in out if w.received_on and w.received_on >= f.received_from]
+    if f.received_to:
+        out = [w for w in out if w.received_on and w.received_on <= f.received_to]
+    if f.assigned == "none":
+        out = [w for w in out if is_unassigned(w)]
+    elif f.assigned == "reassigned":
+        out = [
+            w for w in out if w.engineer_reassigned or w.permitting_reassigned or w.vendor_change
+        ]
     for attr, want in (
         ("project", f.project),
         ("segment", f.segment),
@@ -196,6 +290,11 @@ def user_queue(user: User, view: DataView, cfg: AppConfig, f: QueueFilters) -> Q
         actions=sorted({w.action for w in base}),
         projects=sorted({w.project for w in base if w.project}),
         letters=sorted({w.permit_letter for w in base if w.permit_letter}),
+        statuses=sorted({w.status for w in base}),
+        permits=sorted({w.permit_status for w in base}),
+        towns=sorted({w.municipality for w in base if w.municipality}),
+        permitting_people=sorted({p for w in base for p in w.permitting_assignees}),
+        engineers=sorted({p for w in base for p in (w.assignees or w.watchers)}),
     )
 
 
@@ -736,9 +835,7 @@ def neighbours(
     user: User, view: DataView, cfg: AppConfig, job_key: str, list_query: dict
 ) -> dict | None:
     """Previous and next job in the list the person came from (same filters, same order)."""
-    f = QueueFilters.clean(
-        **{k: v for k, v in list_query.items() if k in QueueFilters.__dataclass_fields__}
-    )
+    f = QueueFilters.from_query(list_query)
     items = user_queue(user, view, cfg, f).items
     keys = [w.job_key for w in items]
     if job_key not in keys:

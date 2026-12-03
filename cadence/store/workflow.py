@@ -22,6 +22,7 @@ from cadence.store.tables import (
     ItemNoteRow,
     JobAssignmentRow,
     MarketChangeRow,
+    SavedViewRow,
     VendorForecastRow,
 )
 from cadence.workflow.logic import GENESIS, decision_hash, verify_chain
@@ -372,3 +373,41 @@ def add_assignment(sessions, **kw) -> None:
     with sessions.begin() as s:
         s.add(JobAssignmentRow(**kw))
     log.info("job reassigned job=%s role=%s", kw.get("job_id"), kw.get("role"))
+
+
+# ---- saved views (preferences, not records) --------------------------------------------------
+
+MAX_VIEWS = 20
+
+
+def list_views(sessions, user_id: str) -> list[SavedViewRow]:
+    with sessions() as s:
+        return list(
+            s.scalars(
+                select(SavedViewRow)
+                .where(SavedViewRow.user_id == user_id)
+                .order_by(SavedViewRow.name)
+            )
+        )
+
+
+def save_view(sessions, user_id: str, name: str, query: str, at: datetime) -> bool:
+    """False when the person already has MAX_VIEWS. A view with the same name is replaced."""
+    with sessions.begin() as s:
+        mine = list(s.scalars(select(SavedViewRow).where(SavedViewRow.user_id == user_id)))
+        same = [v for v in mine if v.name == name]
+        if not same and len(mine) >= MAX_VIEWS:
+            return False
+        for v in same:
+            s.delete(v)
+        s.add(SavedViewRow(user_id=user_id, name=name, query=query, created_at=at))
+    return True
+
+
+def delete_view(sessions, user_id: str, view_id: int) -> bool:
+    with sessions.begin() as s:
+        v = s.get(SavedViewRow, view_id)
+        if v is None or v.user_id != user_id:  # only your own
+            return False
+        s.delete(v)
+    return True

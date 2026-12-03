@@ -6,6 +6,7 @@ from fastapi import APIRouter, Depends, Request
 from fastapi.responses import RedirectResponse
 
 from cadence.core.models import User
+from cadence.core.vocab import ENG_STATUSES, PERMIT_STATUSES
 from cadence.rules.stages import STAGES
 from cadence.web.app import render
 from cadence.web.deps import AppContext, ctx, current_user
@@ -21,22 +22,15 @@ from cadence.web.queries import (
 router = APIRouter(include_in_schema=False)
 
 
+def saved_views_for(c: AppContext, user: User) -> list:
+    from cadence.store.workflow import list_views
+
+    return list_views(c.sessions, user.id)
+
+
 @router.get("/")
 def my_list(
     request: Request,
-    tab: str | None = None,
-    market: str | None = None,
-    vendor: str | None = None,
-    action: str | None = None,
-    stale: str | None = None,
-    q: str | None = None,
-    court: str | None = None,
-    stage: str | None = None,
-    engineer: str | None = None,
-    project: str | None = None,
-    segment: str | None = None,
-    section: str | None = None,
-    letter: str | None = None,
     page: str | None = None,
     user: User = Depends(current_user),
     c: AppContext = Depends(ctx),
@@ -44,10 +38,7 @@ def my_list(
     if user.sees_everything and not request.query_params and not user.has_role("engineer"):
         return RedirectResponse("/manager", status_code=303)
     view = c.view()
-    f = QueueFilters.clean(
-        tab, market, vendor, action, stale, q, court, stage, engineer,
-        project, segment, section, letter,
-    )  # fmt: skip
+    f = QueueFilters.from_query(request.query_params)
     r = user_queue(user, view, c.cfg, f)
     rows, page, pages = paginate(r.items, page_number(page))
     return render(
@@ -73,7 +64,11 @@ def my_list(
             "filtered": any(
                 (f.market, f.vendor, f.action, f.q, f.court, f.stage, f.engineer, f.stale != "all")
                 + (f.project, f.segment, f.section, f.letter)
-            ),
+            )
+            or f.more,
+            "eng_statuses": ENG_STATUSES,
+            "permit_statuses": PERMIT_STATUSES,
+            "saved_views": saved_views_for(c, user),
             "names": {u.id: u.name for u in c.cfg.users.users.values()},
         },
     )

@@ -164,6 +164,8 @@ class WorkItem(BaseModel):
     escalation_id: int | None = None  # the latest re-engineering escalation
     escalation_stage: str | None = None
     escalation_open: bool = False
+    received_on: date | None = None  # engineering received, as LP-Workflow sees it now
+    approved_on: date | None = None  # engineering approved
     permitting_assignees: list[str] = Field(default_factory=list)  # permitting members for the job
     engineer_reassigned: bool = False  # a manager gave this job to a named engineer
     permitting_reassigned: bool = False

@@ -284,3 +284,92 @@ def test_market_and_assignment_records_cannot_be_changed(client, loaded):
                 with pytest.raises(Exception, match="append-only"):
                     s.execute(text(sql))
                 s.rollback()
+
+
+# ---- more filters and saved views (M2) -------------------------------------------------------
+
+
+def api_items(client, uid, params):
+    return as_user(client, uid).get("/api/queue", params=params).json()["items"]
+
+
+def test_more_filters_narrow_the_list(client):
+    every = api_items(client, MANAGER, {"court": "any"})
+    some = every[0]
+    for params, check in (
+        ({"status": some["status"]}, lambda i: i["status"] == some["status"]),
+        ({"permit": some["permit_status"]}, lambda i: i["permit_status"] == some["permit_status"]),
+        ({"older": 5}, lambda i: i["age_days"] is not None and i["age_days"] > 5),
+        ({"permitting": PERMITTING}, lambda i: PERMITTING in i["permitting_assignees"]),
+        ({"assigned": "none"}, lambda i: i["court"] in ("engineer", "permitting")),
+    ):
+        got = api_items(client, MANAGER, {"court": "any", **params})
+        assert got and all(check(i) for i in got), params
+        assert len(got) <= len(every)
+    town = next(i["municipality"] for i in every if i["municipality"])
+    assert all(
+        i["municipality"] == town
+        for i in api_items(client, MANAGER, {"court": "any", "town": town})
+    )
+    dated = [i for i in every if i["received_on"]]
+    day = sorted(i["received_on"] for i in dated)[len(dated) // 2]
+    got = api_items(client, MANAGER, {"court": "any", "received_from": day})
+    assert got and all(i["received_on"] >= day for i in got)
+    got = api_items(client, MANAGER, {"court": "any", "received_to": day})
+    assert got and all(i["received_on"] <= day for i in got)
+
+
+def test_nonsense_filter_values_are_ignored(client):
+    every = api_items(client, MANAGER, {"court": "any"})
+    page = as_user(client, MANAGER).get(
+        "/",
+        params={
+            "court": "any",
+            "status": "Nope",
+            "older": "-3",
+            "received_from": "2026-02-30",
+            "decision": "x",
+        },
+    )
+    assert page.status_code == 200
+    csv_rows = (
+        as_user(client, MANAGER)
+        .get("/export/queue.csv", params={"court": "any", "older": "abc"})
+        .text
+    )
+    assert csv_rows.count("\n") == len(every) + 1
+
+
+def test_decision_and_reengineering_filters(client):
+    from tests.test_workflow import decide, received
+
+    job = received(client)
+    decide(client, ENGINEER, job["job_key"], "approve")
+    got = api_items(client, MANAGER, {"court": "any", "decision": "pending"})
+    assert [i["job_key"] for i in got] == [job["job_key"]]
+    assert api_items(client, MANAGER, {"court": "any", "reeng": "open"}) == []
+
+
+def test_saved_views_belong_to_their_owner(client):
+    r = post(
+        client,
+        ENGINEER,
+        "/views/save",
+        {"name": "Late ones", "query": "tab=actions&stale=only&evil=1"},
+    )
+    assert (
+        r.status_code == 303
+        and "stale=only" in r.headers["location"]
+        and "evil" not in r.headers["location"]
+    )
+    page = as_user(client, ENGINEER).get("/").text
+    assert "Late ones" in page
+    assert "Late ones" not in as_user(client, ENGINEER2).get("/").text
+    vid = int(page.split('action="/views/')[1].split("/delete")[0])
+    assert post(client, ENGINEER2, f"/views/{vid}/delete", {}).status_code == 404  # not theirs
+    assert (
+        post(client, ENGINEER, "/views/save", {"name": "", "query": "tab=actions"}).status_code
+        == 400
+    )
+    assert post(client, ENGINEER, f"/views/{vid}/delete", {}).status_code == 303
+    assert "Late ones" not in as_user(client, ENGINEER).get("/").text

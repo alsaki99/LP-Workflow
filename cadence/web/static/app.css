@@ -109,6 +109,14 @@ textarea { resize: vertical; min-height: 3.5rem; width: 100%; }
 .todo-list li { padding: 0.2rem 0; }
 .section > h2 .count, .mainnav .count { color: var(--pencil); font-weight: 400; }
 
+.more-filters { flex: 1 1 100%; }
+.more-filters > summary { cursor: pointer; font-weight: 600; font-size: var(--fs-sm); color: var(--pencil); padding: 0.25rem 0; }
+.more-grid { display: flex; flex-wrap: wrap; gap: 0.75rem 1rem; align-items: flex-end; padding-top: 0.5rem; }
+.more-grid label { display: flex; flex-direction: column; gap: 0.25rem; font-size: var(--fs-xs); color: var(--pencil); font-weight: 600; }
+.saved-views { display: flex; flex-wrap: wrap; gap: 0.5rem 0.75rem; align-items: center; padding: 0.75rem 0 0; }
+.saved-view { display: inline-flex; align-items: center; gap: 0.15rem; }
+.save-view { display: inline-flex; gap: 0.4rem; align-items: center; margin-left: auto; }
+
 /* ---- Prose summary and tabs ---------------------------------------------------------- */
 .tabs { display: flex; gap: 0.25rem; border-bottom: 1px solid var(--rule); margin: 1.75rem 0 0; }
 .tabs a { display: inline-flex; gap: 0.5rem; align-items: baseline; padding: 0.6rem 0.9rem; color: var(--pencil); font-weight: 600; text-decoration: none; border-bottom: 3px solid transparent; margin-bottom: -1px; }

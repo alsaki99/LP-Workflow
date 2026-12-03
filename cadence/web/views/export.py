@@ -5,7 +5,7 @@ from __future__ import annotations
 import csv
 import io
 
-from fastapi import APIRouter, Depends, Response
+from fastapi import APIRouter, Depends, Request, Response
 
 from cadence.core.models import User, WorkItem
 from cadence.core.vocab import COURT_LABELS
@@ -45,26 +45,11 @@ def row_for(w: WorkItem, names: dict[str, str]) -> list:
 
 @router.get("/export/queue.csv")
 def export_queue(
-    tab: str | None = None,
-    market: str | None = None,
-    vendor: str | None = None,
-    action: str | None = None,
-    stale: str | None = None,
-    q: str | None = None,
-    court: str | None = None,
-    stage: str | None = None,
-    engineer: str | None = None,
-    project: str | None = None,
-    segment: str | None = None,
-    section: str | None = None,
-    letter: str | None = None,
+    request: Request,
     user: User = Depends(current_user),
     c: AppContext = Depends(ctx),
 ):
-    f = QueueFilters.clean(
-        tab, market, vendor, action, stale, q, court, stage, engineer,
-        project, segment, section, letter,
-    )  # fmt: skip
+    f = QueueFilters.from_query(request.query_params)
     items = user_queue(user, c.view(), c.cfg, f).items
     names = {u.id: u.name for u in c.cfg.users.users.values()}
     buf = io.StringIO()
