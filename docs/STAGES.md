@@ -40,7 +40,7 @@ Plan, reassignments, cover, notes, forecasts and re-engineering (section 5).
 | 5 | Permit issued | Permitting | Engineering Approved, Permit Approved (flag "Approved, awaiting issue") |
 | 6 | GDBs and as-builts | Vendor | Permit Issued, as-builts not received |
 | | Complete | Nobody | Permit Closed, or Permit Issued with as-builts received |
-| | Off the route | Nobody | Cancelled (either status), Engineering On Hold, a received submission on a permit that is on hold, an approved job whose permit is on hold, and anything no rule covers (for example Pending Executed SOW before the permit is issued) |
+| | Off the route | Nobody | Cancelled (either status), Engineering On Hold, any job whose permit is on hold (a held permit holds the whole job, vendor work included), and anything no rule covers (for example Pending Executed SOW before the permit is issued) |
 
 A job is off the route exactly when nobody has a move to make (on hold, excluded or needs a look). A test
 checks every status pair.
@@ -59,7 +59,7 @@ Many combinations are unusual in practice; they are listed so nothing is a surpr
 | Engineering in Progress | Permit Approved | R08 | Vendor | Vendor designing | Vendor design | Late after 45 days (from engineering in progress) | None |
 | Engineering in Progress | Permit Issued, as-builts not received | R08 | Vendor | Vendor designing | Vendor design | Late after 45 days (from engineering in progress) | None |
 | Engineering in Progress | Permit Issued, as-builts received | R08 | Vendor | Vendor designing | Vendor design | Late after 45 days (from engineering in progress) | None |
-| Engineering in Progress | On Hold | R08 | Vendor | Vendor designing | Vendor design | Late after 45 days (from engineering in progress) | None |
+| Engineering in Progress | On Hold | R12 | On hold | Permit on hold | Off the route | Late after 60 days (from time in this state) | None |
 | Engineering in Progress | Closed | R08 | Vendor | Vendor designing | Vendor design | Late after 45 days (from engineering in progress) | None |
 | Engineering in Progress | Canceled | R02 | Excluded | Cancelled | Off the route | No clock | None |
 | Engineering Received | Not Started | R04 | Engineer | Review submission | Engineering review | Late after 2 business days (from engineering received) | Approve, Send back with a redline |
@@ -77,7 +77,7 @@ Many combinations are unusual in practice; they are listed so nothing is a surpr
 | Engineering Redline | Permit Approved | R07 | Vendor | Vendor revising redline | Engineering review (redline with the vendor) | Late after 2 business days (from internal redline) | None |
 | Engineering Redline | Permit Issued, as-builts not received | R07 | Vendor | Vendor revising redline | Engineering review (redline with the vendor) | Late after 2 business days (from internal redline) | None |
 | Engineering Redline | Permit Issued, as-builts received | R07 | Vendor | Vendor revising redline | Engineering review (redline with the vendor) | Late after 2 business days (from internal redline) | None |
-| Engineering Redline | On Hold | R07 | Vendor | Vendor revising redline | Engineering review (redline with the vendor) | Late after 2 business days (from internal redline) | None |
+| Engineering Redline | On Hold | R12 | On hold | Permit on hold | Off the route | Late after 60 days (from time in this state) | None |
 | Engineering Redline | Closed | R07 | Vendor | Vendor revising redline | Engineering review (redline with the vendor) | Late after 2 business days (from internal redline) | None |
 | Engineering Redline | Canceled | R02 | Excluded | Cancelled | Off the route | No clock | None |
 | Engineering Approved | Not Started | R09 | Permitting | Submit permit | Ready to permit | Late after 7 days (from engineering approved) | Reopen for re-engineering |

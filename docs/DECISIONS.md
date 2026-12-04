@@ -233,3 +233,6 @@ One line of reasoning each. Dates are 25 Nov 2026 unless noted. "Deviation" mean
   list with no way to decide it. Now only a cancelled job offers no decision; a held or closed permit does not stop
   engineering, and a finished job can be reopened when the field finds a problem.
 * **`docs/STAGES.md` is generated** (`cadence stages`) and a test fails when it falls behind `rules.yaml`.
+* **2026-12-04 — A held permit holds the whole job.** Team answer: R07 (vendor revising redline) and R08 (vendor
+  designing) now exclude permit On Hold, like R04, so R12 puts the job on hold and its vendor clock stops. The route
+  checks the held permit before engineering status to match. Cancelled and engineering On Hold still come first.

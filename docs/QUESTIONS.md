@@ -46,14 +46,13 @@ The plan that follows from these is `docs/PLAN.md`.
 * **Rejection rate:** show both the permit rejection rate on an engineer's approvals and their send-back rate.
 * **Manager e-mail:** not now.
 * **D4 (Tableau):** build our own trends; do not copy the daily report.
+* **A permit on hold stops vendor work too** (answered 4 Dec 2026): R07 and R08 exclude a held permit, so R12
+  puts the whole job on hold.
 * **D7:** no coordinator role. **D12:** every manager sees every region. **D16:** unassigned jobs go on the
   manager's to-do.
 
 ## Still open
 
-* **Should a permit on hold stop vendor work too?** Today a received submission on a held permit is on hold
-  (R04 excludes it), but design and redline work carry on (R07 and R08 come before R12). If a held permit should
-  hold everything, add `permit_status_not: ["On Hold"]` to R07 and R08 in `rules.yaml`.
 
 * **KPI targets:** are 2 business days to decide and 2 to return a redline the right targets for the Team
   performance page (`config/kpis.yaml`)? Should any KPI be shown against a goal, not only as a number?

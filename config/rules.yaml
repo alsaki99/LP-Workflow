@@ -58,7 +58,8 @@ rules:
     age_unit: business_days
     stale_days: 2
   - id: R07
-    when: {status: ["Engineering Redline"]}
+    # Team decision (Dec 2026): a held permit stops vendor work too, so R12 puts it on hold.
+    when: {status: ["Engineering Redline"], permit_status_not: ["On Hold"]}
     court: vendor
     action: Vendor revising redline
     age_basis: field:internal_redline
@@ -66,7 +67,7 @@ rules:
     age_unit: business_days
     stale_days: 2
   - id: R08
-    when: {status: ["Engineering in Progress"]}
+    when: {status: ["Engineering in Progress"], permit_status_not: ["On Hold"]}
     court: vendor
     action: Vendor designing
     age_basis: field:engineering_in_progress

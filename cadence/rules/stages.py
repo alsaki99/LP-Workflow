@@ -50,14 +50,14 @@ def stage_for(it: Record) -> StageInfo:
         return StageInfo(None)
     if status == "Engineering On Hold":
         return StageInfo(None)
-    # The rules let design and redline work carry on while a permit is on hold (R07, R08 come
-    # before R12), so the route does too. A received submission on a held permit is on hold (R04).
+    # A held permit holds the whole job, vendor work included (team decision, December 2026;
+    # R04, R07 and R08 all exclude a held permit, so R12 puts it on hold).
+    if permit == "On Hold":
+        return StageInfo(None)
     if status == "Engineering in Progress":
         return StageInfo("design")
     if status == "Engineering Redline":
         return StageInfo("review", "redline")
-    if permit == "On Hold":
-        return StageInfo(None)
     if status == "Engineering Received":
         return StageInfo("review")
     if permit == "Closed":

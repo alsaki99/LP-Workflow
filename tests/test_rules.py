@@ -485,3 +485,14 @@ def test_can_view_item_by_market(cfg, clock):
     assert can_view_item(eng, wis["0001.A"], cfg.markets)
     assert not can_view_item(eng, wis["0007.A"], cfg.markets)  # MKTC1
     assert can_view_item(cfg.users.get(MANAGER), wis["0007.A"], cfg.markets)
+
+
+def test_a_held_permit_holds_vendor_work_too():
+    """Team decision (December 2026): design and redline work stop while the permit is on hold."""
+    for status in ("Engineering in Progress", "Engineering Redline", "Engineering Received"):
+        c = RULES.classify(item(status=status, permit="On Hold"))
+        assert (c.rule_id, c.court) == ("R12", "on_hold"), status
+    assert (
+        RULES.classify(item(status="Engineering Redline", permit="Permit Rejected")).rule_id
+        == "R06"
+    )
