@@ -116,6 +116,8 @@ def check_startup(settings: Settings) -> None:
             raise StartupError("Demo mode requires CADENCE_EMAIL_BACKEND=disabled.")
         if settings.env == "production" and not settings.base_url.startswith("https://"):
             raise StartupError("Hosted demo mode requires an https CADENCE_BASE_URL.")
+        if settings.env == "production" and not settings.demo_username.strip():
+            raise StartupError("Hosted demo mode requires CADENCE_DEMO_USERNAME.")
         if settings.env == "production" and (
             settings.demo_password is None or not settings.demo_password.get_secret_value().strip()
         ):

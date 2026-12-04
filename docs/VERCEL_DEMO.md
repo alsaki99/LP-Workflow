@@ -13,13 +13,14 @@ CADENCE_AUTH_MODE=demo
 CADENCE_DATABASE_URL=sqlite:///:memory:
 CADENCE_EMAIL_BACKEND=disabled
 CADENCE_SECRET_KEY=<a private random value of at least 32 characters>
-CADENCE_DEMO_PASSWORD=<the director’s shared demo password>
+CADENCE_DEMO_USERNAME=<the director's shared demo username>
+CADENCE_DEMO_PASSWORD=<the director's shared demo password>
 CADENCE_BASE_URL=https://<your-project>.vercel.app
 ```
 
-Set `CADENCE_SECRET_KEY` and `CADENCE_DEMO_PASSWORD` as sensitive environment variables in Vercel, then
-redeploy to apply changes. If Vercel assigns a different production domain, set `CADENCE_BASE_URL` to
-that HTTPS address so session cookies stay secure.
+Set the sign-in credentials and `CADENCE_SECRET_KEY` as secret environment variables in Vercel, then
+redeploy to apply changes. If Vercel assigns a different production domain, set `CADENCE_BASE_URL`
+to that HTTPS address so session cookies stay secure.
 
 `CADENCE_AI_ANALYSIS_URL` is optional. When set to an HTTPS URL, the AI Analysis tile opens that separate
 app. When it is empty, the tile opens a local sample page that clearly labels its fictional findings.
@@ -27,15 +28,15 @@ app. When it is empty, the tile opens a local sample page that clearly labels it
 ## What the demo contains
 
 * The home page splits into AI Analysis and LP-Workflow. Use **Workspaces** to return to it from a role.
-* After entering the shared password, choose engineer, manager, permitting or vendor. Use **Switch role**
-  to return to the role picker without entering the password again. Demo access lasts 12 hours by default.
+* Sign in with the shared username and password, then choose engineer, manager, permitting or vendor.
+  Use **Switch role** to return to the role picker. Demo access lasts 12 hours by default.
 * Startup generates two randomized synthetic exports in temporary storage and imports them into an
   in-memory SQLite database. This gives the stage queues, manager rollups and performance pages sample
   history without a database service or durable records.
 * Workflow actions work against that in-memory data and disappear when the Vercel instance restarts.
   The demo never sends updates to Light Plan and has email disabled.
 
-This shared password gives access to the synthetic demo. Use sample data only.
+The shared credentials give access to the synthetic demo. Use sample data only.
 
 ## Deploy
 

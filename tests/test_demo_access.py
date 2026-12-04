@@ -19,6 +19,7 @@ def demo_settings(**overrides):
         "database_url": "sqlite:///:memory:",
         "email_backend": "disabled",
         "secret_key": "test-signing-key-for-demo",
+        "demo_username": "sample-user",
         "demo_password": PASSWORD,
     }
     return Settings(_env_file=None, **(values | overrides))
@@ -31,6 +32,8 @@ def csrf_token(page):
 def test_hosted_demo_requires_shared_password():
     with pytest.raises(StartupError, match="CADENCE_DEMO_PASSWORD"):
         check_startup(demo_settings(demo_password=None))
+    with pytest.raises(StartupError, match="CADENCE_DEMO_USERNAME"):
+        check_startup(demo_settings(demo_username=""))
 
 
 def test_shared_password_unlocks_workspace_and_all_four_roles():
@@ -39,15 +42,24 @@ def test_shared_password_unlocks_workspace_and_all_four_roles():
         assert client.get("/api/openapi.json").status_code == 401
         assert client.post("/login", follow_redirects=False).headers["location"] == ACCESS_PATH
         page = client.get(ACCESS_PATH)
-        assert "Enter the demo password" in page.text
+        assert "Sign in to the demo" in page.text
 
-        wrong = client.post(ACCESS_PATH, data={"password": "incorrect", "csrf": csrf_token(page)})
+        wrong = client.post(
+            ACCESS_PATH,
+            data={"username": "sample-user", "password": "incorrect", "csrf": csrf_token(page)},
+        )
+        assert wrong.status_code == 401
+        assert ACCESS_COOKIE not in client.cookies
+        wrong = client.post(
+            ACCESS_PATH,
+            data={"username": "incorrect", "password": PASSWORD, "csrf": csrf_token(wrong)},
+        )
         assert wrong.status_code == 401
         assert ACCESS_COOKIE not in client.cookies
 
         unlocked = client.post(
             ACCESS_PATH,
-            data={"password": PASSWORD, "csrf": csrf_token(wrong)},
+            data={"username": "sample-user", "password": PASSWORD, "csrf": csrf_token(wrong)},
             follow_redirects=False,
         )
         assert unlocked.headers["location"] == "/"

@@ -240,5 +240,6 @@ One line of reasoning each. Dates are 25 Nov 2026 unless noted. "Deviation" mean
 * **2026-12-04 — Hosted director demo uses ephemeral synthetic data.** It has four fixed role choices, an
   in-memory SQLite database seeded from randomized fake exports, and disabled email. This lets a director click
   through the current workflow without exposing real exports or adding a managed database.
-* **2026-12-04 — The hosted demo requires a shared password.** A separate signed browser cookie keeps the
-  demo unlocked when the viewer switches roles and expires when the password changes or its lifetime ends.
+* **2026-12-04 — The hosted demo requires a shared username and password.** A separate signed browser
+  cookie keeps the demo unlocked when the viewer switches roles. It expires after a credential change or
+  when its lifetime ends.

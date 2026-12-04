@@ -148,7 +148,7 @@ Dockerfile, docker-compose.yml   the container image and its scheduled jobs
 
 ## Security model
 
-* The hosted director demo uses a shared password and temporary synthetic data. Local development keeps its role picker, and production refuses development sign-in.
+* The hosted director demo uses a shared username and password with temporary synthetic data. Local development keeps its role picker, and production refuses development sign-in.
   Run locally only. See `docs/RUNBOOK.md`.
 * Access is checked on the server for every page and endpoint; engineers only ever get their own markets.
 * CSRF tokens on every form, a strict same-origin Content-Security-Policy (no inline script or style),

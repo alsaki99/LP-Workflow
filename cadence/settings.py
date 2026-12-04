@@ -25,6 +25,7 @@ class Settings(BaseSettings):
     data_dir: Path = Path("data")
     outbox_dir: Path = Path("outbox")
     auth_mode: Literal["dev", "none", "sso", "demo"] = "dev"
+    demo_username: str = ""
     demo_password: SecretStr | None = None
     base_url: str = "http://localhost:8000"
     ai_analysis_url: str = ""
