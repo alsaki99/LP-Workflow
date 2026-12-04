@@ -8,6 +8,23 @@ version = "0.2.0"
 description = "LP-Workflow: OSP engineering work queues and decision log (never writes to Light Plan)"
 readme = "README.md"
 requires-python = ">=3.12"
+dependencies = [
+    "fastapi==0.141.1",
+    "starlette==1.10.0",
+    "uvicorn==0.54.0",
+    "pydantic==2.14.3",
+    "pydantic-settings==2.16.3",
+    "sqlalchemy==2.0.23",
+    "alembic==1.12.1",
+    "typer==0.9.0",
+    "click==8.1.7",
+    "pyyaml==6.0.1",
+    "openpyxl==3.1.5",
+    "python-multipart==0.0.34",
+    "jinja2==3.1.6",
+    "itsdangerous==2.2.0",
+    "tzdata==2026.6",
+]
 
 [project.scripts]
 cadence = "cadence.cli:app"
