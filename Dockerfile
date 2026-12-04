@@ -35,11 +35,12 @@ CMD ["--help"]
 
 FROM runtime AS test
 USER 0
-COPY requirements-dev.txt .
+COPY requirements-dev.txt requirements.txt ./
 RUN pip install --no-cache-dir -r requirements-dev.txt
+COPY --chown=cadence:cadence .gitignore .env.example ./
 COPY --chown=cadence:cadence tests ./tests
 COPY --chown=cadence:cadence Makefile ./Makefile
 USER 10001
-ENV CADENCE_ENV=test CADENCE_AUTH_MODE=none
+ENV CADENCE_ENV=dev CADENCE_AUTH_MODE=none
 ENTRYPOINT ["python", "-m", "pytest"]
 CMD ["-q"]

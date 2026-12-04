@@ -140,6 +140,9 @@ def test_the_stages_document_matches_the_rules():
     from tests.conftest import ROOT
     from tests.test_rules import RULES
 
-    doc = (ROOT / "docs" / "STAGES.md").read_text()
+    path = ROOT / "docs" / "STAGES.md"
+    if not path.exists():  # the Docker test image carries tests and config, not docs
+        pytest.skip("docs/ is not in this checkout")
+    doc = path.read_text()
     assert stages_markdown(RULES) in doc, "docs/STAGES.md is out of date: paste `cadence stages`"
     assert exceptions_markdown() in doc

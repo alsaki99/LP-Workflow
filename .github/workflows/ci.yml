@@ -1,5 +1,6 @@
 name: ci
 on:
+  workflow_dispatch:
   push:
     branches: [main]
   pull_request:
@@ -100,8 +101,8 @@ jobs:
       - name: Run the built image the way compose does
         run: |
           docker run --rm -e CADENCE_ENV=dev -e CADENCE_SECRET_KEY=$(openssl rand -hex 16) \
-            -v "$PWD/data:/app/data" cadence:ci db upgrade
+            -v cadence-ci-data:/app/data cadence:ci db upgrade
           docker run -d --name web -p 8000:8000 -e CADENCE_ENV=dev -e CADENCE_SECRET_KEY=$(openssl rand -hex 16) \
-            -v "$PWD/data:/app/data" --entrypoint python cadence:ci -m uvicorn cadence.web.app:create_app --factory --host 0.0.0.0 --port 8000
+            -v cadence-ci-data:/app/data --entrypoint python cadence:ci -m uvicorn cadence.web.app:create_app --factory --host 0.0.0.0 --port 8000
           for i in $(seq 40); do curl -s localhost:8000/health && break; sleep 0.5; done
           docker ps --filter name=web --format '{{.Status}}'
