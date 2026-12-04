@@ -1,4 +1,28 @@
-# Repository audit: 2 December 2026
+# Repository audit
+
+## Follow-up audit (4 Dec 2026)
+
+The worktree is based on `main` commit `eed69fb`. The latest upstream Actions run passed all six jobs
+([run 47368322150](https://github.com/alsaki99/LP-Workflow/actions/runs/47368322150)); it covers that commit,
+not later local edits. A fresh local Ruff, dependency and test result for this worktree is recorded below.
+
+* Graphify's code-only scan covered 123 source files (1,740 nodes, 5,255 edges) and found no circular imports.
+  Generated files remain local under ignored `graphify-out/`.
+* A code review found that two concurrent coverage-end requests could both pass the existence check. The check
+  and append now use the store's cross-worker lock, with a concurrent regression test.
+* Shared template rendering moved out of the app factory, removing the app/views import cycle and making the
+  view dependency direction explicit.
+
+### Local verification after the follow-up changes
+
+* Ruff check and format: passed.
+* `pip-audit -r requirements-dev.txt`: no known vulnerabilities.
+* Full local test suite: passed after fixing a Windows-incompatible chart date format and preserving the
+  app module's existing filter aliases. The focused regressions and repository hygiene test also passed.
+
+---
+
+## Historical audit (2 Dec 2026)
 
 A whole-repository check of the code, tooling, dependencies and documentation, done on synthetic data
 only. Use it as the starting list for the next hardening round. Fixed items are marked; everything else

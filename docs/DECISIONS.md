@@ -115,14 +115,15 @@ One line of reasoning each. Dates are 25 Nov 2026 unless noted. "Deviation" mean
 * **2026-12-02 — Add the user-stories workbook with names replaced by roles.** `docs/Cadence_user_stories_review.xlsx`
   came from a team review draft that named real people and a vendor. The repository rule is no real names, so each
   was replaced by a role ("the engineering manager", "a vendor") before committing; formulas and layout are unchanged.
-* **2026-12-02 — Dependency advisories are recorded, not fixed, in the audit.** Upgrading `starlette` and `fastapi`
-  is a framework change that must be checked against the Typer and Click pins, so it is a separate task
-  (`docs/AUDIT.md`, `docs/NEXT_STEPS.md`).
+* **2026-12-02 — The web dependency advisories were fixed in a dedicated upgrade.** `pip-audit` was clean after
+  upgrading FastAPI, Starlette, multipart parsing and Jinja; Typer and Click stayed pinned. Re-run the audit
+  before release (`docs/AUDIT.md`).
 
 ## December 2026 review (see docs/PLAN.md)
 
 * **2026-12-02 — LP-Workflow will keep an immutable decision log that is the official engineering record.** Team
-  answer to D2 and D19. Append-only table, database triggers against changes, hash chain. Not built yet.
+  answer to D2 and D19. Built as an append-only table with database triggers and a hash chain; real sign-in is
+  still required to attribute a decision to a verified person.
 * **2026-12-02 — The Light Plan bot is planned, not built.** Its brief is `docs/LP_BOT.md`. AGENTS.md rule 1
   stays as written until IT approves the bot and a person changes the rule in its own pull request.
 * **2026-12-02 — Rules may set their own `age_unit`.** Engineer items go late after 2 business days while vendor

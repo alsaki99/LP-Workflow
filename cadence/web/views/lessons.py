@@ -11,9 +11,9 @@ from sqlalchemy import or_, select
 from cadence.core.models import User
 from cadence.rules.workitems import visible_markets
 from cadence.store.tables import LessonCandidate
-from cadence.web.app import render
 from cadence.web.deps import AppContext, check_csrf, ctx, current_user, require_role
 from cadence.web.queries import markets_of, page_number, paginate
+from cadence.web.rendering import render
 
 router = APIRouter(include_in_schema=False)
 

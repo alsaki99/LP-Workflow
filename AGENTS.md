@@ -150,3 +150,15 @@ filter or a page that is awkward to use. See `docs/WORKFLOWS.md` for what they h
 4. Record any non-obvious choice in `docs/DECISIONS.md` (date and one line of reasoning) and any open
    question in `docs/QUESTIONS.md`.
 5. Do not claim something works unless you ran it. If you could not run it, say so in the PR.
+
+## graphify
+
+This repository includes a project-scoped Codex Graphify skill at `.codex/skills/graphify/`. Install the Graphify CLI and build its local code graph using `docs/GRAPHIFY.md`. The generated `graphify-out/` directory is ignored and stays local.
+
+In Codex, the skill is invoked as `$graphify` (not `/graphify`). Always use Graphify in code-only mode with its LLM backend disabled for this repository; do not index real exports or send documents to a semantic extraction backend.
+
+Rules:
+- When `graphify-out/graph.json` exists, run `graphify query "<question>"` before your first source search or read for a codebase question. Use `graphify path "<A>" "<B>"` for relationships and `graphify explain "<concept>"` for focused concepts. Read source files to verify details and line numbers before making claims.
+- Dirty graphify-out/ files are expected after hooks or incremental updates; dirty graph files are not a reason to skip graphify. Only skip graphify if the task is about stale or incorrect graph output, or the user explicitly says not to use it.
+- Read `graphify-out/GRAPH_REPORT.md` for broad architecture review when a local graph is available.
+- After modifying code, run `graphify update .` with `GRAPHIFY_BACKEND=none` to keep the local graph current; this does not use an API.

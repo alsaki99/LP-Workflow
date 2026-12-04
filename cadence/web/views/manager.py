@@ -8,9 +8,9 @@ from fastapi import APIRouter, Depends, Request
 
 from cadence.core.models import User
 from cadence.core.vocab import COURTS
-from cadence.web.app import render
 from cadence.web.deps import AppContext, ctx, require_role
 from cadence.web.queries import manager_summary
+from cadence.web.rendering import render
 
 router = APIRouter(include_in_schema=False)
 GRID_COURTS = ("engineer", "vendor", "permitting", "authority", "on_hold", "needs_look", "done")

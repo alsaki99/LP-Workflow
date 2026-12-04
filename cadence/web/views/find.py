@@ -8,9 +8,9 @@ from fastapi import APIRouter, Depends, Request
 from fastapi.responses import RedirectResponse
 
 from cadence.core.models import User
-from cadence.web.app import render
 from cadence.web.deps import AppContext, ctx, current_user
 from cadence.web.queries import clean_job_query, find_jobs
+from cadence.web.rendering import render
 
 router = APIRouter(include_in_schema=False)
 SHOWN = 100

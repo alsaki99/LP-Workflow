@@ -7,6 +7,14 @@ the bottom are still open and need a person with the real export.
 A whole-repository audit is recorded in `docs/AUDIT.md`. The imported MVP's historical checks and user-level walkthroughs are recorded below. A fresh Python
 3.12 verification for the repository import is recorded at the end.
 
+## Latest upstream verification (4 Dec 2026)
+
+The current `main` base, commit `eed69fb`, passed all six GitHub Actions jobs: SQLite, Postgres 16, Docker,
+and the Chromium, Firefox and WebKit journeys and audits ([run 47368322150](https://github.com/alsaki99/LP-Workflow/actions/runs/47368322150)).
+This confirms the hosted checks for that commit. The follow-up readability and audit changes are tracked in
+`docs/AUDIT.md`; they pass the local full test suite, lint, formatting and dependency audit, with hosted CI
+verification to follow on their task branch.
+
 - [x] 1 Repository skeleton: `pyproject.toml`, `Makefile`, `.gitignore`, `.env.example`, `requirements*.txt`
 - [x] 2 Settings and clock: `settings.py`, `core/clock.py`; `tests/test_core.py`
 - [x] 3 Synthetic data generator: `fixtures_gen.py`, `tests/fixtures/small_export.json` (60 rows, every planted edge case); `tests/test_fixtures_gen.py`

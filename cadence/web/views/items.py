@@ -10,7 +10,6 @@ from fastapi.responses import RedirectResponse
 
 from cadence.core.models import User
 from cadence.core.vocab import EXCEPTION_CODES
-from cadence.web.app import render
 from cadence.web.deps import AccessDenied, AppContext, ctx, current_user, require_role
 from cadence.web.queries import (
     Forbidden,
@@ -22,6 +21,7 @@ from cadence.web.queries import (
     paginate,
     redline_due,
 )
+from cadence.web.rendering import render
 
 router = APIRouter(include_in_schema=False)
 

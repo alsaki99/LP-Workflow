@@ -2,18 +2,16 @@
 
 from __future__ import annotations
 
-import hashlib
 import logging
 import time
 from pathlib import Path
-from urllib.parse import quote, urlencode, urlparse
+from urllib.parse import urlencode, urlparse
 
 from fastapi import FastAPI, Request
 from fastapi.exception_handlers import http_exception_handler, request_validation_exception_handler
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
-from fastapi.templating import Jinja2Templates
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.middleware.gzip import GZipMiddleware
@@ -21,11 +19,10 @@ from starlette.middleware.sessions import SessionMiddleware
 
 from cadence import __version__
 from cadence.core.clock import Clock, SystemClock
-from cadence.core.vocab import COURT_LABELS, EXCEPTION_HELP
-from cadence.format import fmt_age, fmt_date, fmt_datetime
 from cadence.services import ConfigProvider, Reader
 from cadence.settings import Settings, get_settings
 from cadence.store.db import make_engine, make_session_factory
+from cadence.web import rendering as _rendering
 from cadence.web.auth import DevAuthProvider, NoAuthProvider
 from cadence.web.deps import (
     AccessDenied,
@@ -33,92 +30,27 @@ from cadence.web.deps import (
     CsrfFailed,
     LoginRequired,
     RoleRequired,
-    csrf_token,
 )
 
 HERE = Path(__file__).resolve().parent
 log = logging.getLogger("cadence.web")
 
+# Preserve the app module's existing helper names for callers and tests.
+STATIC_HASHES = _rendering.STATIC_HASHES
+_heat = _rendering._heat
+_jid = _rendering._job_id_parts
+_lower = _rendering._lower
+_meter = _rendering._meter
+_permit = _rendering._permit
+_sentence = _rendering._sentence
+_static_hashes = _rendering._static_hashes
+asset = _rendering.asset
+render = _rendering.render
+templates = _rendering.templates
+
 CSP = (
     "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; "
     "form-action 'self'; frame-ancestors 'none'; base-uri 'self'; object-src 'none'"
-)
-
-templates = Jinja2Templates(directory=str(HERE / "templates"))
-templates.env.filters.update(
-    date=fmt_date,
-    datetime=fmt_datetime,
-    age=fmt_age,
-    urlq=lambda s: quote(str(s), safe=""),
-    court=lambda c: COURT_LABELS.get(c, c),
-    dict_merge=lambda a, b: {**a, **b},
-    dict_clean=lambda d: {k: v for k, v in d.items() if v},
-)
-
-
-def _sentence(v) -> str:
-    t = str(v or "")
-    return t[:1].upper() + t[1:].lower()
-
-
-def _lower(v) -> str:
-    return str(v or "").lower()
-
-
-def _permit(v) -> str:
-    """'Permit Rejected' -> 'permit rejected'; 'Not Started' -> 'permit not started'."""
-    t = str(v or "").lower()
-    return t if t.startswith("permit") else f"permit {t}"
-
-
-def _jid(key: str) -> dict:
-    base, _, dup = str(key).partition("#")
-    head, _, rest = base.partition(".")
-    return {
-        "market": head,
-        "rest": ("." + rest) if rest else "",
-        "parts": rest.split(".") if rest else [],
-        "dup": dup,
-    }
-
-
-def _heat(n: int, biggest: int) -> str:
-    if not n:
-        return "zero"
-    ratio = n / max(biggest, 1)
-    return "h4" if ratio > 0.75 else "h3" if ratio > 0.5 else "h2" if ratio > 0.25 else "h1"
-
-
-def _meter(age, stale_days) -> float:
-    if age is None or not stale_days:
-        return 0.0
-    return round(min(age / stale_days, 1.0) * 100, 1)
-
-
-templates.env.filters.update(
-    sentence=_sentence, lower=_lower, jid=_jid, heat=_heat, meter=_meter, permit=_permit
-)
-
-
-def _static_hashes() -> dict[str, str]:
-    root = HERE / "static"
-    return {
-        p.relative_to(root).as_posix(): hashlib.sha1(p.read_bytes()).hexdigest()[:10]  # noqa: S324 - cache key only
-        for p in root.rglob("*")
-        if p.is_file()
-    }
-
-
-STATIC_HASHES = _static_hashes()
-
-
-def asset(name: str) -> str:
-    """A static file's address with its content hash, so it can be cached forever and still update."""
-    return f"/static/{name}?v={STATIC_HASHES.get(name, '0')}"
-
-
-templates.env.globals.update(
-    asset=asset, urlencode=urlencode, EXCEPTION_HELP=EXCEPTION_HELP, version=__version__
 )
 
 
@@ -176,35 +108,6 @@ def check_startup(settings: Settings) -> None:
         raise StartupError("Refusing to start: CADENCE_SECRET_KEY must be 16+ characters.")
     if settings.auth_mode == "sso":
         raise StartupError("CADENCE_AUTH_MODE=sso is reserved and not built yet.")
-
-
-def _todo_count(c, user, view) -> int | None:
-    """The number next to To-do in the menu (managers only)."""
-    if not user or not view or not user.has_role("manager", "admin"):
-        return None
-    from cadence.web.queries import todo_count  # imported here: queries imports nothing from app
-
-    return todo_count(view, c.cfg)
-
-
-def render(request: Request, name: str, context: dict | None = None, status: int = 200):
-    c: AppContext = request.app.state.ctx
-    user = c.auth.current_user(request)
-    view = c.view() if user else None
-    base = {
-        "request": request,
-        "user": user,
-        "csrf": csrf_token(request),
-        "data_as_of": view.data_as_of if view else None,
-        "data_is_stale": view.data_is_stale if view else False,
-        "has_data": bool(view and view.import_id),
-        "feature_lessons": c.settings.feature_lessons,
-        "stale_hours": c.settings.stale_data_hours,
-        "config_problem": (c.config.error if user and user.has_role("admin") else None),
-        "nav": request.url.path,
-        "todo_count": _todo_count(c, user, view),
-    }
-    return templates.TemplateResponse(request, name, base | (context or {}), status_code=status)
 
 
 def create_app(settings: Settings | None = None, clock: Clock | None = None) -> FastAPI:

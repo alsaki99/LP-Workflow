@@ -36,6 +36,9 @@ as exported files (`.json`, `.csv` or `.xlsx`). Decisions go out as a **Light Pl
 > sign-in (dev login only), so a decision does not yet prove who made it. Read `docs/RUNBOOK.md` section 1
 > before letting anyone use it, `docs/PLAN.md` for what was built from the review, and `docs/NEXT_STEPS.md`.
 
+New to the project? Use the [reading map](docs/INDEX.md) for a guided tour of the application, code paths,
+operational limits and developer tools.
+
 ## Quick start
 
 ```bash
@@ -149,15 +152,18 @@ Dockerfile, docker-compose.yml   the container image and its scheduled jobs
 * CSRF tokens on every form, a strict same-origin Content-Security-Policy (no inline script or style),
   security headers, no external assets (fonts and icons are vendored), no telemetry.
 * Logs contain job IDs and counts only, never note or reason text. Secrets come only from environment variables.
-* Everything LP-Workflow records itself (decisions, forecasts, notes, coverage, re-engineering) is append-only:
-  the database refuses changes and deletions, and `cadence decisions verify` checks the decision chain.
+* Workflow history (decisions, forecasts, notes, coverage, re-engineering and assignments) is append-only:
+  the database refuses changes and deletions. Saved views are editable personal preferences. The command
+  `cadence decisions verify` checks the decision chain.
 
 ## Documentation
 
 | File | Contents |
 |---|---|
+| `docs/INDEX.md` | Guided reading order and map of the main code paths |
 | `AGENTS.md` | Instructions for an AI (or new developer) continuing this work |
 | `docs/DEVELOPMENT.md` | Architecture, code map, development workflow and safety boundaries |
+| `docs/GRAPHIFY.md` | Local code graph setup and privacy-safe commands |
 | `docs/NEXT_STEPS.md` | Prioritized roadmap and what is known to be unfinished |
 | `docs/PROGRESS.md` | The 30 chunks of the original brief and where each lives |
 | `docs/RUNBOOK.md` | Setup, config, importing, reconcile, digests, backups, scheduling, limits |

@@ -6,17 +6,20 @@ import csv
 import io
 import json
 import re
+from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime
+from threading import Barrier
 from urllib.parse import quote
 
 import pytest
-from sqlalchemy import text
+from sqlalchemy import select, text
 
 from cadence.core.clock import FixedClock
 from cadence.core.vocab import DECISION_NOT_IN_EXPORT, EXCEPTION_CODES, EXCEPTION_HELP
 from cadence.rules.config import parse_reasons
 from cadence.store.importer import import_file
-from cadence.store.workflow import chain_problems, load_decisions
+from cadence.store.tables import CoverageChangeRow
+from cadence.store.workflow import chain_problems, end_cover, load_decisions
 from cadence.workflow.logic import (
     add_business_days,
     allowed_actions,
@@ -24,7 +27,7 @@ from cadence.workflow.logic import (
     detect_reengineering,
     verify_chain,
 )
-from tests.conftest import ADMIN, DAY3, ENGINEER, ENGINEER2, MANAGER, PERMITTING, as_user
+from tests.conftest import ADMIN, DAY3, ENGINEER, ENGINEER2, MANAGER, NOW, PERMITTING, as_user
 from tests.test_quality_dedupe import rec
 
 
@@ -401,6 +404,34 @@ def test_a_manager_adds_cover_and_the_engineer_sees_the_market(client):
     cover_id = re.search(r'action="/coverage/(\d+)/end"', page).group(1)
     assert post(client, MANAGER, f"/coverage/{cover_id}/end", {}).status_code == 303
     assert as_user(client, ENGINEER).get(f"/items/{enc(key)}").status_code == 403
+
+
+def test_concurrent_cover_end_records_one_end(sessions):
+    with sessions.begin() as s:
+        cover = CoverageChangeRow(
+            action="add", market="MKTB1", engineer=ENGINEER, changed_by=MANAGER, changed_at=NOW
+        )
+        s.add(cover)
+        s.flush()
+        cover_id = cover.id
+
+    barrier = Barrier(2)
+
+    def end_cover_at_once():
+        barrier.wait(timeout=10)
+        return end_cover(sessions, cover_id, MANAGER, NOW)
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        results = list(pool.map(lambda _: end_cover_at_once(), range(2)))
+
+    assert results == [True, True]
+    with sessions() as s:
+        ends = s.scalars(
+            select(CoverageChangeRow).where(
+                CoverageChangeRow.action == "end", CoverageChangeRow.ends_change_id == cover_id
+            )
+        ).all()
+    assert len(ends) == 1
 
 
 def test_cover_with_dates_only_counts_on_those_days(client):

@@ -302,6 +302,8 @@ def add_cover(sessions, **kw) -> None:
 
 def end_cover(sessions, cover_id: int, by: str, at: datetime) -> bool:
     with sessions.begin() as s:
+        # Serialize the check and append across workers so repeated concurrent POSTs stay idempotent.
+        _lock(s)
         row = s.get(CoverageChangeRow, cover_id)
         if row is None or row.action != "add":
             return False

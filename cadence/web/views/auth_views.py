@@ -5,9 +5,9 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends, Form, Request
 from fastapi.responses import RedirectResponse
 
-from cadence.web.app import render
 from cadence.web.auth import SESSION_USER
 from cadence.web.deps import AppContext, check_csrf, ctx
+from cadence.web.rendering import render
 
 router = APIRouter(include_in_schema=False)
 

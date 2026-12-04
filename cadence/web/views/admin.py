@@ -13,8 +13,8 @@ from cadence.core.models import User
 from cadence.ingest import SUPPORTED_SUFFIXES
 from cadence.store.importer import ImportOutcome, import_file
 from cadence.store.tables import ImportRow
-from cadence.web.app import render
 from cadence.web.deps import AppContext, check_csrf, ctx, require_role
+from cadence.web.rendering import render
 
 router = APIRouter(include_in_schema=False)
 _SAFE = re.compile(r"[^A-Za-z0-9._-]+")

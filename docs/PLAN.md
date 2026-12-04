@@ -10,7 +10,11 @@ LP-Workflow is the official engineering record (D2, D19).** Light Plan will late
 separate bot (`docs/LP_BOT.md`). Until that bot is approved and built, AGENTS.md rule 1 (no writes to Light
 Plan) still holds for this application.
 
-## Status (2 Dec 2026): Phases 0 to 4 built, except real sign-in
+## Status (4 Dec 2026): Phases 0 to 4 and the manager round are built, except real sign-in
+
+The manager walk-through and current route mapping are recorded in `docs/DECISIONS.md` and
+`docs/STAGES.md`. Remaining work that does not require a person or the real export is listed in
+`docs/NEXT_STEPS.md`.
 
 | Phase | Item | State | Where |
 |---|---|---|---|
@@ -19,7 +23,7 @@ Plan) still holds for this application.
 | 1 | Late after 2 business days (engineer items, redlines), the word "Late" | Done | `config/rules.yaml`, `rules/aging.py` |
 | 1 | Waiting on whom; job ID part filters | Done | `rules/workitems.py`, `web/queries.py` |
 | 1 | Holidays | Weekends only, as decided; `holidays` in `rules.yaml` stays empty | |
-| 1 | Route and rules disagree for Redline or In Progress with Permit Submitted | **Open**: needs a decision | `rules/stages.py` |
+| 1 | Route and rules agree for every status pair | Done: cancelled and held jobs are off route; active work follows rule order | `rules/stages.py`, `tests/test_stages.py` |
 | 2 | Coverage page | Done | `/coverage`, `store/workflow.py` |
 | 3 | Immutable decision log, overlay, confirmation, `DECISION_NOT_IN_EXPORT`, Light Plan update file | Done | `workflow/`, `store/workflow.py`, `web/views/workflow.py`, migration `0002_workflow` |
 | 4 | Reasons list with custom words; notes; re-engineering with stages and detection | Done | `config/reasons.yaml`, `/reengineering` |
@@ -88,25 +92,24 @@ Loops: the **redline loop** (Received, Redline, back to Received when the vendor
 * **Late**: an engineer item not resolved within 2 business days, and a redline not returned within 2
   business days.
 
-### Known inconsistency to fix
+### Route and rule consistency (resolved 4 Dec 2026)
 
-For Engineering Redline or Engineering in Progress with Permit Submitted, the route says "Authority review"
-while the rules say the vendor holds it. Decide which is right and add a test that the route and the court
-agree for every status pair.
+The route now follows the same order as the rules: cancelled and held jobs are off route, then active work
+follows engineering status before permit status. The full status-pair test in `tests/test_stages.py` checks
+the route, court and available decision together.
 
 ## Phase 0: prerequisites
 
-1. **Upgrade the web dependencies** with advisories (`docs/AUDIT.md`): `starlette`, `fastapi`,
-   `python-multipart`, `jinja2`. Re-check the Typer and Click pins. Run every check and the three user-level
-   tools. Must land before Phase 3 adds forms that change data.
+1. ~~Upgrade the web dependencies with advisories.~~ **Done 2 Dec 2026:** `pip-audit` was clean after the
+   upgrade; see `docs/DECISIONS.md`. Re-run it before a release.
 2. **Real sign-in (SSO).** An approval can be the official record only if it is known who made it. Build an
    OpenID Connect `AuthProvider` once IT names the identity provider. Until then, decision forms are
    available only with `CADENCE_ENV=dev` and are labelled as a trial.
 
 ## Phase 1: read-only changes (no new tables)
 
-**Status (2 Dec 2026): 1.1 to 1.4 built and tested; 1.5 moved to Phase 4 (it belongs with the reason list);
-1.6 waits for a decision; 1.7 waits for the holiday list.** Lists now sort by the date a wait started, so
+**Status (4 Dec 2026): 1.1 to 1.7 built and tested; 1.5 moved to Phase 4 (it belongs with the reason list).
+Business days skip weekends; the team chose not to add a holiday calendar.** Lists now sort by the date a wait started, so
 business-day and calendar-day ages compare fairly, and every business-day age says "business days".
 
 | # | Feedback | Change | Where |
@@ -116,8 +119,8 @@ business-day and calendar-day ages compare fairly, and every business-day age sa
 | 1.3 | E3 | Waiting items say **who** they wait on: the vendor's name, the permit authority (with the town) or permitting | `WorkItem.waiting_on`, list "With" column, CSV, API |
 | 1.4 | E5, answer 10 | Job ID parts are separate fields and filters: **Market, Project, Segment, Section, Permit letter** | `WorkItem.segment/section/permit_letter`, `QueueFilters`, list form, API, CSV |
 | 1.5 | E4 (built-in part) | Each rule can carry a plain `reason` sentence shown under the action | `RuleSpec.reason`, `WorkItem.reason`, list and job page |
-| 1.6 | | Route and rules agree (see "Known inconsistency") | `rules/stages.py`, a new test |
-| 1.7 | | Holidays for business-day ages | `rules.yaml` `holidays` (the team supplies the list) |
+| 1.6 | | Route and rules agree | Done: `rules/stages.py`, `tests/test_stages.py` |
+| 1.7 | | Holidays for business-day ages | Done: weekends only, per team decision; `rules.yaml` `holidays` stays empty |
 
 ## Phase 2: coverage (E13, D15, answer 6)
 
@@ -176,7 +179,6 @@ See `docs/LP_BOT.md`. Needs IT approval, a deliberate change to AGENTS.md rule 1
 ## Still open
 
 * Real sign-in, so a decision names a real person (needs IT).
-* The route and rules disagreement above.
 * Mail: sender mailbox, which events send email, and how often (deferred by the team).
 * `lesson_tags.yaml` was kept separate from `reasons.yaml` rather than folded in, so existing lesson tags keep
   working. Fold them together if the team wants one list.

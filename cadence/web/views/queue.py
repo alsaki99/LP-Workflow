@@ -8,7 +8,6 @@ from fastapi.responses import RedirectResponse
 from cadence.core.models import User
 from cadence.core.vocab import ENG_STATUSES, PERMIT_STATUSES
 from cadence.rules.stages import STAGES
-from cadence.web.app import render
 from cadence.web.deps import AppContext, ctx, current_user
 from cadence.web.queries import (
     QueueFilters,
@@ -18,6 +17,7 @@ from cadence.web.queries import (
     queue_summary,
     user_queue,
 )
+from cadence.web.rendering import render
 
 router = APIRouter(include_in_schema=False)
 

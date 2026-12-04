@@ -15,7 +15,6 @@ from fastapi.responses import RedirectResponse, Response
 
 from cadence.core.models import User
 from cadence.store import workflow as store
-from cadence.web.app import render
 from cadence.web.deps import AccessDenied, AppContext, check_csrf, ctx, current_user, require_role
 from cadence.web.queries import (
     QueueFilters,
@@ -32,6 +31,7 @@ from cadence.web.queries import (
     reengineering_rows,
     unlinked_markets,
 )
+from cadence.web.rendering import render
 from cadence.web.views.export import safe_cell
 from cadence.workflow.logic import allowed_actions, custom_reason_counts
 from cadence.workflow.model import ACTION_PAST, OTHER, SEND_BACK
@@ -641,7 +641,7 @@ def delete_view(
 def _performance_charts(d: dict) -> list:
     from cadence.web.charts import Series, line_chart
 
-    labels = [r["week"].strftime("%-d %b") for r in d["open_work"]]
+    labels = [r["week"].strftime("%d %b").lstrip("0") for r in d["open_work"]]
     open_rows = d["open_work"]
 
     def col(rows, key, when="has_data"):

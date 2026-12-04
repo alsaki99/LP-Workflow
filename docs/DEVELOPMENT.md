@@ -67,7 +67,7 @@ report so that totals agree.
 | `cadence/store/workflow.py` | Reading and appending those records (decisions under a lock, with the hash chain) |
 | `cadence/services.py` | Cached shared view of database state, workflow records and current config |
 | `cadence/web/queries.py` | Shared filtering, access checks, summaries, find, and item detail logic |
-| `cadence/web/api/`, `cadence/web/views/` | HTTP endpoints and server-rendered pages; authorization is checked on the server |
+| `cadence/web/api/`, `cadence/web/views/`, `cadence/web/rendering.py` | HTTP endpoints, server-rendered pages, and shared templates; authorization is checked on the server |
 | `cadence/digest/`, `cadence/reports/` | Digest construction and transport, and reconciliation/profile reports |
 | `cadence/lessons/` | Deterministic capture of rejection candidates; no automated text analysis |
 | `config/` | Placeholder users and markets, business rules, and lesson tags |
@@ -127,3 +127,6 @@ build and runtime smoke check. It runs on pushes to `main` and pull requests, an
 manually with `gh workflow run ci.yml --ref main`. A local SQLite test run does not validate managed Postgres settings,
 real export formats, real SSO, or the approved hosting environment. Track those separately in
 [`NEXT_STEPS.md`](NEXT_STEPS.md) and [`QUESTIONS.md`](QUESTIONS.md).
+
+For a guided codebase tour and the optional local Graphify index, see the [reading map](INDEX.md) and
+[Graphify guide](GRAPHIFY.md).

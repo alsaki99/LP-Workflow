@@ -113,7 +113,7 @@ feature against Firefox, Safari 15+ and iOS support data. Fixes are listed in `d
 ## Known gaps
 
 * Not tested with real screen readers (NVDA, VoiceOver); axe, the accessibility tree and a keyboard-only walk only.
-* Firefox and Safari engines are exercised only by the CI `browsers` job, which has not been run yet.
+* Chromium, Firefox and WebKit journeys and audits passed in the [4 Dec 2026 CI run](https://github.com/alsaki99/LP-Workflow/actions/runs/47368322150). NVDA and VoiceOver review remains open.
 * No visual-regression baseline: screenshots are generated for people to read, not compared automatically.
 * Dark mode follows the operating system; there is no manual toggle.
 * English only; the font is vendored for Latin characters only.

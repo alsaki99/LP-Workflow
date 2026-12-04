@@ -4,24 +4,24 @@ For whoever continues this (a person or an AI). Read `AGENTS.md` first.
 
 ## 0. Repository bootstrap
 
-The private GitHub repository is `alsaki99/LP-Workflow`. The initial import should include only
-source, synthetic fixtures, and documentation. After the first push, review the Actions run and
-enable secret scanning and branch protection in GitHub if the owner wants those controls. The image
-and cross-browser jobs provide deployment and browser checks beyond the local SQLite suite.
+The private GitHub repository is `alsaki99/LP-Workflow`. The latest `main` commit, `eed69fb`, passed all six
+GitHub Actions jobs on 4 Dec 2026 ([run 47368322150](https://github.com/alsaki99/LP-Workflow/actions/runs/47368322150)),
+including SQLite, Postgres 16, Docker, and Chromium, Firefox and WebKit journeys. This covers the CI image
+smoke check and synthetic browser paths; it does not validate company hosting or real Light Plan data.
+Enable secret scanning and branch protection in GitHub if the owner wants those controls.
 
 **The current plan is `docs/PLAN.md`** (changes agreed in the December 2026 review, in phases).
 
 For the latest list of findings that need a decision, including dependency advisories, see `docs/AUDIT.md`.
-`docs/Cadence_user_stories_review.xlsx` is the working list of who needs what and 27 open decisions (D1 to D27);
-go through it with the team, then move the answers into `docs/QUESTIONS.md` and `config/`.
+`docs/Cadence_user_stories_review.xlsx` records 27 decisions (D1 to D27). Agreed answers are summarized in
+`docs/QUESTIONS.md`; the remaining questions and active rules are maintained there and in `config/`.
 
 ## 1. Needs a person with the real export (blocks everything below)
 
 * Run the four review gates in `docs/PROGRESS.md`. Start with `cadence reconcile` against the daily
   report. Expect real data to show statuses, formats and duplicate patterns the generator does not.
-* Get answers to `docs/QUESTIONS.md`, then encode them in `config/` (not in code): real market codes,
-  the market-to-engineer map, who owns "Permit Rejected while Engineering Approved" (R05), digest time,
-  calendar vs business days, whether the export is the full table.
+* Get answers to the remaining questions in `docs/QUESTIONS.md`, then encode them in `config/` (not in code):
+  real market codes, the market-to-engineer map, digest time, and whether the export is the full table.
 * Start archiving the daily export now; history only exists from the first import.
 
 ## 2. Highest-value engineering work, in order
@@ -34,8 +34,8 @@ go through it with the team, then move the answers into `docs/QUESTIONS.md` and 
 2. ~~Upgrade the pinned web dependencies~~ **Done 2 Dec 2026** (`pip-audit` clean). fastapi is held at
    0.141.1 because later releases pull in a telemetry library (`docs/DECISIONS.md`). Re-run `pip-audit`
    before any release.
-3. **Hosting and the container.** Get the image building in CI, then deploy to whatever container host
-   IT approves. Persistent storage for the SQLite file (or move to Postgres, below) and scheduled jobs
+3. **Hosting and the container.** CI builds and smoke-checks the image. Deploy it to the container host IT
+   approves, then validate persistent storage for SQLite (or use managed Postgres, below) and scheduled jobs
    for `import-latest` and `digest run`.
 4. **Scheduled data access.** Today an admin uploads files. Agree with the team that produces the export
    how a file reaches `data/incoming/` automatically. The digest is only as fresh as this.
@@ -71,13 +71,13 @@ Each has a seam already; none should need changes to the rule engine or UI.
 
 ## 3d. First things to run on GitHub
 
-1. The CI `browsers` job (Chromium, Firefox, WebKit) and the `image` job: they are written but have never been run.
-2. `cadence profile` and `cadence reconcile` on a real export (a person, on their own machine).
-3. A real sign-in provider (section 2, item 1) before any shared use.
+1. `cadence profile` and `cadence reconcile` on a real export (a person, on their own machine).
+2. A real sign-in provider (section 2, item 1) before any shared use.
+3. Validate the CI-tested Docker image and Postgres setup on the company-approved host.
 
 ## 3c. Workflow follow-ups
 
-* Run the scripted journeys and audits in Chromium, Firefox, and WebKit in GitHub Actions.
+* The scripted journeys and audits passed in Chromium, Firefox, and WebKit in the [4 Dec Actions run](https://github.com/alsaki99/LP-Workflow/actions/runs/47368322150).
 * Test with NVDA or VoiceOver; automated accessibility checks do not replace screen-reader review.
 * Ask engineers and managers to use the synthetic demo and report where queue ordering or filters are unclear.
 
@@ -86,13 +86,13 @@ Each has a seam already; none should need changes to the rule engine or UI.
 Be honest about these in reviews; none is hidden.
 
 * **Never run against real data.** All tests and demos are synthetic.
-* **Docker image:** CI defines a build and runtime smoke check. Review the first GitHub Actions result
-  before relying on the image.
+* **Docker image:** CI built the runtime and test targets, ran the test suite in the test image, and smoke-checked
+  the runtime image on 4 Dec 2026. The company-approved host, storage, secrets and scheduling are not validated.
 * **Postgres:** the whole suite passes on Postgres 16 and CI has a Postgres job. Not yet run against a managed or
   company-hosted Postgres (version, TLS, connection limits).
 * **Visual and accessibility review:** list, item and Team pages reviewed by eye in light and dark at three widths;
-  accessibility tree and keyboard-only walk checked. Not tested with NVDA or VoiceOver; Firefox and Safari engines run
-  only in CI (not yet run).
+  accessibility tree and keyboard-only walk checked. Chromium, Firefox and WebKit passed in CI, but NVDA and
+  VoiceOver review remains open.
 * **Load:** tested to 50,000 rows and with parallel processes. Not tested with many simultaneous people on one worker.
 * **Per-process cache:** each web worker rebuilds its own in-memory view (about 850 MB at 50,000 jobs); tested with three
   workers noticing imports made by other processes.
