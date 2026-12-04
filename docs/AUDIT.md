@@ -4,7 +4,8 @@
 
 The worktree is based on `main` commit `eed69fb`. The latest upstream Actions run passed all six jobs
 ([run 47368322150](https://github.com/alsaki99/LP-Workflow/actions/runs/47368322150)); it covers that commit,
-not later local edits. A fresh local Ruff, dependency and test result for this worktree is recorded below.
+and the follow-up branch commit `b9cd60b` also passed all six jobs ([run 47373137435](https://github.com/alsaki99/LP-Workflow/actions/runs/47373137435)).
+The branch run includes the readability changes described below.
 
 * Graphify's code-only scan covered 123 source files (1,740 nodes, 5,255 edges) and found no circular imports.
   Generated files remain local under ignored `graphify-out/`.
@@ -19,6 +20,8 @@ not later local edits. A fresh local Ruff, dependency and test result for this w
 * `pip-audit -r requirements-dev.txt`: no known vulnerabilities.
 * Full local test suite: passed after fixing a Windows-incompatible chart date format and preserving the
   app module's existing filter aliases. The focused regressions and repository hygiene test also passed.
+* CI reported a non-blocking Node.js 20 deprecation notice for `actions/checkout@v4` and
+  `actions/setup-python@v5`; the runner forced Node.js 24 and all jobs passed.
 
 ---
 

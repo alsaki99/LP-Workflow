@@ -9,11 +9,8 @@ A whole-repository audit is recorded in `docs/AUDIT.md`. The imported MVP's hist
 
 ## Latest upstream verification (4 Dec 2026)
 
-The current `main` base, commit `eed69fb`, passed all six GitHub Actions jobs: SQLite, Postgres 16, Docker,
-and the Chromium, Firefox and WebKit journeys and audits ([run 47368322150](https://github.com/alsaki99/LP-Workflow/actions/runs/47368322150)).
-This confirms the hosted checks for that commit. The follow-up readability and audit changes are tracked in
-`docs/AUDIT.md`; they pass the local full test suite, lint, formatting and dependency audit, with hosted CI
-verification to follow on their task branch.
+The current `main` base, commit `eed69fb`, passed all six GitHub Actions jobs ([run 47368322150](https://github.com/alsaki99/LP-Workflow/actions/runs/47368322150)).
+The follow-up readability branch, commit `b9cd60b`, also passed all six jobs ([run 47373137435](https://github.com/alsaki99/LP-Workflow/actions/runs/47373137435)): SQLite, Postgres 16, Docker, and Chromium, Firefox and WebKit journeys and audits. See `docs/AUDIT.md` for the local checks and one non-blocking Actions deprecation notice.
 
 - [x] 1 Repository skeleton: `pyproject.toml`, `Makefile`, `.gitignore`, `.env.example`, `requirements*.txt`
 - [x] 2 Settings and clock: `settings.py`, `core/clock.py`; `tests/test_core.py`
