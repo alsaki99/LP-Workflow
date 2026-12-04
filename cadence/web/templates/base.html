@@ -22,7 +22,7 @@
     </a>
     {% if user %}
     <nav class="mainnav" aria-label="Main">
-      {% if user.has_role('engineer', 'permitting') %}<a href="/" {% if nav == '/' %}aria-current="page"{% endif %}>{{ icon('list-checks') }}My list</a>{% endif %}
+      {% if user.has_role('engineer', 'permitting', 'vendor') %}<a href="/" {% if nav == '/' %}aria-current="page"{% endif %}>{{ icon('list-checks') }}My list</a>{% endif %}
       {% if user.sees_everything %}
         <a href="/manager" {% if nav == '/manager' %}aria-current="page"{% endif %}>{{ icon('users') }}Team</a>
         <a href="/exceptions" {% if nav == '/exceptions' %}aria-current="page"{% endif %}>{{ icon('triangle-alert') }}Exceptions</a>
@@ -51,6 +51,7 @@
   </div>
 </header>
 {% if user %}
+{% if demo_mode %}<div class="demo-banner" role="status"><strong>Synthetic demo</strong><span>Sample data only. Changes may reset when the demo restarts. Nothing is sent to Light Plan.</span></div>{% endif %}
 <div class="freshness {% if data_is_stale %}is-stale{% endif %}" role="status">
   <div class="freshness-inner">
     {% if not has_data %}

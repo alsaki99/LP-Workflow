@@ -163,6 +163,8 @@ def can_view_item(user: User, item: WorkItem, markets: MarketMap) -> bool:
         or user.id in item.permitting_assignees
     ):
         return True  # given this job by a manager, or linked to its market
+    if user.has_role("vendor") and user.vendor and user.vendor == item.vendor:
+        return True
     if user.has_role("engineer") and item.market in markets.markets_for(user.id):
         return True
     return user.has_role("permitting") and item.market in markets.markets_for_permitting(user.id)
@@ -182,6 +184,8 @@ def queue_for(user: User, items: list[WorkItem], tab: str) -> list[WorkItem]:
             ok = True
         elif user.has_role("permitting") and user.id in w.permitting_assignees:
             ok = w.court == "permitting" if tab == "actions" else w.court == "authority"
+        elif user.has_role("vendor") and user.vendor == w.vendor:
+            ok = tab == "actions" and w.court == "vendor"
         else:
             ok = False
         if ok:

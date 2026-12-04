@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icon %}
+{% block title %}Workspace{% endblock %}
+{% block content %}
+<section class="portal" aria-labelledby="portal-title">
+  <p class="portal-kicker">LP-Workflow workspace</p>
+  <h1 id="portal-title">Choose a workspace</h1>
+  <p class="lead">Explore analysis or step into a sample LP workflow as one of four roles.</p>
+  <div class="portal-grid">
+    <a class="portal-card portal-card-analysis" href="{{ analysis_url or '/ai-analysis' }}"{% if analysis_url %} target="_blank" rel="noopener noreferrer"{% endif %}>
+      <span class="portal-card-icon" aria-hidden="true">{{ icon('search') }}</span>
+      <span class="portal-card-body">
+        <span class="portal-eyebrow">Workspace one</span>
+        <span class="portal-card-title">AI Analysis</span>
+        <span class="portal-card-copy">Review a sample analysis overview and open the linked analysis workspace.</span>
+        <span class="portal-card-action">Open AI Analysis {{ icon('chevron-right') }}</span>
+      </span>
+    </a>
+    <a class="portal-card portal-card-workflow" href="/login">
+      <span class="portal-card-icon" aria-hidden="true">{{ icon('list-checks') }}</span>
+      <span class="portal-card-body">
+        <span class="portal-eyebrow">Workspace two</span>
+        <span class="portal-card-title">LP-Workflow</span>
+        <span class="portal-card-copy">Explore sample projects, stage queues, decisions and team progress.</span>
+        <span class="portal-card-action">Choose a demo role {{ icon('chevron-right') }}</span>
+      </span>
+    </a>
+  </div>
+  <p class="portal-note"><strong>Director demo</strong> · All LP-Workflow records are synthetic. Changes are temporary and never reach Light Plan.</p>
+</section>
+{% endblock %}

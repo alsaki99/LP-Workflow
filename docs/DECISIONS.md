@@ -237,3 +237,7 @@ One line of reasoning each. Dates are 25 Nov 2026 unless noted. "Deviation" mean
 * **2026-12-04 — A held permit holds the whole job.** Team answer: R07 (vendor revising redline) and R08 (vendor
   designing) now exclude permit On Hold, like R04, so R12 puts the job on hold and its vendor clock stops. The route
   checks the held permit before engineering status to match. Cancelled and engineering On Hold still come first.
+* **2026-12-04 — Hosted director demo uses ephemeral synthetic data.** It has four fixed role choices, an
+  in-memory SQLite database seeded from randomized fake exports, and disabled email. This lets a director click
+  through the current workflow without exposing real exports or adding a managed database. It is explicitly not
+  company sign-in; the shared demo URL is open to anyone who has it.

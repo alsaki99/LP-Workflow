@@ -8,7 +8,7 @@ from fastapi.responses import RedirectResponse
 from cadence.core.models import User
 from cadence.core.vocab import ENG_STATUSES, PERMIT_STATUSES
 from cadence.rules.stages import STAGES
-from cadence.web.deps import AppContext, ctx, current_user
+from cadence.web.deps import AppContext, LoginRequired, ctx, optional_user
 from cadence.web.queries import (
     QueueFilters,
     markets_of,
@@ -32,9 +32,17 @@ def saved_views_for(c: AppContext, user: User) -> list:
 def my_list(
     request: Request,
     page: str | None = None,
-    user: User = Depends(current_user),
+    user: User | None = Depends(optional_user),
     c: AppContext = Depends(ctx),
 ):
+    if user is None:
+        if c.settings.auth_mode == "demo":
+            return render(
+                request,
+                "portal.html",
+                {"analysis_url": c.settings.ai_analysis_url},
+            )
+        raise LoginRequired()
     if user.sees_everything and not request.query_params and not user.has_role("engineer"):
         return RedirectResponse("/manager", status_code=303)
     view = c.view()

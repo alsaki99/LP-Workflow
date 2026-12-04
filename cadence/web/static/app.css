@@ -442,3 +442,41 @@ a.stale-pill:hover { outline: 2px solid var(--redline); }
   .grid thead th { position: static; }
   a { color: #000; text-decoration: none; }
 }
+
+/* ---- Director demo entry and analysis preview --------------------------------------- */
+.demo-banner { display: flex; justify-content: center; align-items: center; flex-wrap: wrap; gap: 0.45rem 0.8rem; padding: 0.55rem 1rem; border-bottom: 1px solid var(--rule-strong); background: var(--locate-soft); color: var(--ink); text-align: center; font-size: var(--fs-sm); }
+.demo-banner strong { color: var(--locate-text); }
+.portal { max-width: 980px; margin: 4rem auto 3rem; }
+.portal-kicker, .portal-eyebrow, .analysis-market { margin: 0 0 0.5rem; color: var(--locate-text); font-size: var(--fs-sm); font-weight: 700; }
+.portal h1 { margin: 0; font-size: clamp(2.2rem, 5vw, 3.75rem); letter-spacing: -0.035em; }
+.portal > .lead { margin: 0.75rem 0 2.25rem; max-width: 58ch; }
+.portal-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border: 1px solid var(--rule-strong); background: var(--sheet); }
+.portal-card { min-height: 21rem; display: flex; gap: 1.25rem; align-items: flex-start; padding: 2rem; color: var(--ink); text-decoration: none; }
+.portal-card + .portal-card { border-left: 1px solid var(--rule-strong); }
+.portal-card:hover, .portal-card:focus-visible { background: var(--sheet-2); outline: 3px solid var(--locate); outline-offset: -3px; }
+.portal-card-icon { display: grid; place-items: center; flex: none; width: 3rem; height: 3rem; border: 1px solid var(--rule-strong); border-radius: var(--r-control); color: var(--locate-text); }
+.portal-card-icon svg { width: 1.5rem; height: 1.5rem; }
+.portal-card-body { display: flex; flex-direction: column; align-items: flex-start; gap: 0.7rem; }
+.portal-eyebrow { margin: 0; }
+.portal-card-title { font-size: var(--fs-2xl); font-weight: 700; }
+.portal-card-copy { max-width: 34ch; color: var(--pencil); line-height: 1.5; }
+.portal-card-action { display: inline-flex; align-items: center; gap: 0.4rem; margin-top: 0.8rem; color: var(--link); font-weight: 700; }
+.portal-card-action svg { width: 1rem; height: 1rem; }
+.portal-note { margin: 1.25rem 0 0; color: var(--pencil); font-size: var(--fs-sm); }
+.analysis-page { max-width: 980px; margin: 1rem auto 3rem; }
+.analysis-notice { padding: 0.9rem 1rem; border-left: 4px solid var(--locate); background: var(--sheet); color: var(--pencil); }
+.analysis-notice strong { color: var(--ink); }
+.analysis-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1px; border: 1px solid var(--rule); background: var(--rule); }
+.analysis-project { min-height: 10rem; padding: 1.2rem; background: var(--sheet); }
+.analysis-project h2 { margin: 0; font-size: var(--fs-xl); }
+.analysis-project p:last-child { margin-bottom: 0; color: var(--pencil); }
+.analysis-market { margin: 0 0 0.35rem; }
+.analysis-stage { display: inline-block; margin: 0.55rem 0 0; padding: 0.15rem 0.45rem; border: 1px solid var(--rule); border-radius: var(--r-control); font-size: var(--fs-sm); }
+.analysis-footnote { color: var(--pencil); font-size: var(--fs-sm); }
+@media (max-width: 720px) {
+  .portal { margin: 2rem auto; }
+  .portal-grid, .analysis-grid { grid-template-columns: 1fr; }
+  .portal-card { min-height: 0; padding: 1.4rem; }
+  .portal-card + .portal-card { border-top: 1px solid var(--rule-strong); border-left: 0; }
+  .analysis-page .page-head { align-items: flex-start; }
+}

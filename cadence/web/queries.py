@@ -504,9 +504,11 @@ def assignment_text(a, cfg: AppConfig) -> str:
 
 
 def can_act(user: User, w: WorkItem, markets) -> bool:
-    """Engineers on the job's market (including covering engineers) and managers (answer 7)."""
+    """Engineers, managers and the matching vendor can record updates they own."""
     if user.has_role("manager"):
         return True
+    if user.has_role("vendor") and user.vendor == w.vendor:
+        return w.court == "vendor"
     return user.has_role("engineer") and w.market in markets.markets_for(user.id)
 
 

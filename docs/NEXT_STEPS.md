@@ -4,8 +4,8 @@ For whoever continues this (a person or an AI). Read `AGENTS.md` first.
 
 ## 0. Repository bootstrap
 
-The private GitHub repository is `alsaki99/LP-Workflow`. The latest `main` commit, `eed69fb`, passed all six
-GitHub Actions jobs on 4 Dec 2026 ([run 47368322150](https://github.com/alsaki99/LP-Workflow/actions/runs/47368322150)),
+The private GitHub repository is `alsaki99/LP-Workflow`. The latest `main` commit, `22f058d`, passed all six
+GitHub Actions jobs on 4 Dec 2026 ([run 47376335652](https://github.com/alsaki99/LP-Workflow/actions/runs/47376335652)),
 including SQLite, Postgres 16, Docker, and Chromium, Firefox and WebKit journeys. This covers the CI image
 smoke check and synthetic browser paths; it does not validate company hosting or real Light Plan data.
 Enable secret scanning and branch protection in GitHub if the owner wants those controls.
@@ -75,6 +75,9 @@ Each has a seam already; none should need changes to the rule engine or UI.
 2. A real sign-in provider (section 2, item 1) before any shared use.
 3. Validate the CI-tested Docker image and Postgres setup on the company-approved host.
 
+The Vercel director preview is a separate, public synthetic demo (see `docs/VERCEL_DEMO.md`). It is not
+the company deployment and does not replace SSO or persistent storage.
+
 ## 3c. Workflow follow-ups
 
 * The scripted journeys and audits passed in Chromium, Firefox, and WebKit in the [4 Dec Actions run](https://github.com/alsaki99/LP-Workflow/actions/runs/47368322150).
@@ -96,7 +99,7 @@ Be honest about these in reviews; none is hidden.
 * **Load:** tested to 50,000 rows and with parallel processes. Not tested with many simultaneous people on one worker.
 * **Per-process cache:** each web worker rebuilds its own in-memory view (about 850 MB at 50,000 jobs); tested with three
   workers noticing imports made by other processes.
-* **The dev login is the only login** (see `docs/RUNBOOK.md` section 1).
+* **There is no company sign-in.** Local dev login and the hosted synthetic role demo are not authentication (see `docs/RUNBOOK.md` section 1).
 * **R13A is an assumption** from the swimlanes (that `as_builts_received` marks GDB receipt); delete it
   if the team says otherwise.
 * **"Engineering in Progress" spans several swimlane steps** and cannot be split from the export.

@@ -61,8 +61,9 @@ is a finding for a person to decide.
    | `fastapi` | 0.104.1 | 0.109.1 (one advisory) |
 
    `python-multipart` parses the admin file upload (`/admin/imports`) and `jinja2` renders every page, so
-   these are on live code paths. Exposure today is limited because the app is local-only, but the dev login
-   lets anyone who can reach it become an admin, so do not skip this before any shared use. `pytest` 7.4.3
+   these are on live code paths. Local development remains local-only. The hosted director demo is public,
+   but exposes only four fixed roles over synthetic, in-memory data and has no admin login. Never load real
+   exports into it. `pytest` 7.4.3
    (development only) has two advisories. **Not changed in this audit**: moving `starlette` and `fastapi`
    past their pinned versions is a framework upgrade, and the Typer 0.9 and Click 8.1.7 constraint
    (`docs/DECISIONS.md`) must be re-checked with it. Upgrade in one dedicated change, pick releases at

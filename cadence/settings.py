@@ -5,6 +5,7 @@ from __future__ import annotations
 from functools import lru_cache
 from pathlib import Path
 from typing import Literal
+from urllib.parse import urlsplit
 
 from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -23,8 +24,9 @@ class Settings(BaseSettings):
     config_dir: Path = Path("config")
     data_dir: Path = Path("data")
     outbox_dir: Path = Path("outbox")
-    auth_mode: Literal["dev", "none", "sso"] = "dev"
+    auth_mode: Literal["dev", "none", "sso", "demo"] = "dev"
     base_url: str = "http://localhost:8000"
+    ai_analysis_url: str = ""
     stale_data_hours: int = 30
     email_backend: Literal["file", "smtp", "disabled"] = "file"
     email_from: str = "cadence@example.com"
@@ -43,6 +45,17 @@ class Settings(BaseSettings):
     @classmethod
     def _strip_slash(cls, v: str) -> str:
         return v.rstrip("/")
+
+    @field_validator("ai_analysis_url")
+    @classmethod
+    def _safe_analysis_url(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            return ""
+        parsed = urlsplit(value)
+        if parsed.scheme != "https" or not parsed.netloc:
+            raise ValueError("AI_ANALYSIS_URL must be an https URL")
+        return value
 
     @property
     def is_production(self) -> bool:

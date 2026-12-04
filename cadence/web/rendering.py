@@ -119,6 +119,8 @@ def render(request: Request, name: str, context: dict | None = None, status: int
         "data_is_stale": view.data_is_stale if view else False,
         "has_data": bool(view and view.import_id),
         "feature_lessons": app_context.settings.feature_lessons,
+        "demo_mode": app_context.settings.auth_mode == "demo",
+        "analysis_url": app_context.settings.ai_analysis_url,
         "stale_hours": app_context.settings.stale_data_hours,
         "config_problem": (app_context.config.error if user and user.has_role("admin") else None),
         "nav": request.url.path,

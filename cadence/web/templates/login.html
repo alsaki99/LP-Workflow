@@ -2,15 +2,20 @@
 {% block title %}Sign in{% endblock %}
 {% block content %}
 <div class="login">
-  <h1>Sign in to LP-Workflow</h1>
+  <p class="crumb"><a href="/">Back to the workspace choices</a></p>
+  <h1>Choose a role</h1>
+  {% if demo_mode %}
+  <p class="lead">Enter the synthetic LP-Workflow demo as one of four sample roles. No password is needed; demo changes are temporary.</p>
+  {% else %}
   <p class="lead">This is the development sign-in: choose a test user. Company single sign-on replaces this page before go-live.</p>
+  {% endif %}
   <form method="post" action="/login" class="user-list">
     <input type="hidden" name="csrf" value="{{ csrf }}">
     <input type="hidden" name="next" value="{{ next }}">
     {% for u in users %}
     <button class="user-pick" type="submit" name="user_id" value="{{ u.id }}">
       <span class="avatar" aria-hidden="true">{{ u.name[:1] }}</span>
-      <span><span class="user-name">{{ u.name }}</span><span class="user-meta">{{ u.roles|join(', ') }}, {{ u.id }}</span></span>
+      <span><span class="user-name">{{ u.name }}</span><span class="user-meta">{{ u.roles|join(', ') }}{% if not demo_mode %}, {{ u.id }}{% endif %}</span></span>
     </button>
     {% endfor %}
   </form>

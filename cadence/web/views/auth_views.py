@@ -25,9 +25,13 @@ def login_page(request: Request, next: str | None = None, c: AppContext = Depend
     if c.auth.current_user(request):
         return RedirectResponse(_safe_next(next), status_code=303)
     users = sorted(
-        c.cfg.users.users.values(), key=lambda u: (u.roles[0] if u.roles else "", u.name)
+        c.auth.users().users.values(), key=lambda u: (u.roles[0] if u.roles else "", u.name)
     )
-    return render(request, "login.html", {"users": users, "next": _safe_next(next)})
+    return render(
+        request,
+        "login.html",
+        {"users": users, "next": _safe_next(next), "demo_mode": c.settings.auth_mode == "demo"},
+    )
 
 
 @router.post("/login")
@@ -39,7 +43,7 @@ def login(
     c: AppContext = Depends(ctx),
 ):
     check_csrf(request, csrf)
-    user = c.cfg.users.get(user_id)
+    user = c.auth.users().get(user_id)
     if user is None or not getattr(c.auth, "login_page", False):
         return RedirectResponse("/login", status_code=303)
     token = request.session.get("csrf")

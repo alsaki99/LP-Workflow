@@ -180,6 +180,7 @@ class User(BaseModel):
     id: str
     name: str
     roles: list[str]
+    vendor: str | None = None
 
     def has_role(self, *roles: str) -> bool:
         return any(r in self.roles for r in roles)

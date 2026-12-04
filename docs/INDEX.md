@@ -37,6 +37,8 @@ layers consume that view instead of calculating their own totals.
 - **Review privacy and operating limits:** `AGENTS.md`, `docs/RUNBOOK.md` section 1, and
   `docs/NEXT_STEPS.md`.
 - **Explore code relationships:** use the optional local [Graphify index](GRAPHIFY.md).
+- **Share a safe director preview:** follow the [Vercel demo guide](VERCEL_DEMO.md); it uses synthetic,
+  temporary data and is not company sign-in.
 
 ## Verification map
 

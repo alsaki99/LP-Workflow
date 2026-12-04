@@ -4,22 +4,22 @@ How to set LP-Workflow up, feed it real exports, check its numbers and run it da
 
 ## 1. Before real users: the sign-in caveat
 
-LP-Workflow has **no real sign-in yet**. The only provider is the dev login: a page where anyone picks a
-user from `config/users.yaml`, with no password. That is on purpose for the MVP (single sign-on is a
-later `AuthProvider`), and it has two consequences:
+LP-Workflow has **no company sign-in yet**. Local development uses a no-password page where anyone picks
+a user from `config/users.yaml`; company single sign-on is still a later `AuthProvider`. A separate hosted
+director demo is available only with synthetic data:
 
-* `CADENCE_ENV=production` **refuses to start**, because production with dev login is unsafe. Nothing
-  can run in production mode until an SSO provider is added in `cadence/web/auth.py`.
-* Anyone who can reach the app can become any user, including an admin. So:
-  * run it **only on your own machine** (`127.0.0.1`), or on a private network you fully trust;
-  * do **not** put it on a shared server or share a link to it while real data is loaded;
-  * `docker-compose.yml` publishes the port on `127.0.0.1` only for this reason.
+* `CADENCE_ENV=production` refuses the local `dev` login. Hosted demo mode is a separate opt-in that
+  requires an in-memory SQLite database, disabled email, a long secret and an HTTPS base URL.
+* Anyone with a hosted demo link can choose one of four sample roles. The manager demo is intentionally
+  open, but can see only randomized synthetic records; demo actions are temporary and never reach Light Plan.
+* Never load real exports or share this public demo link for real work. Use an approved identity provider
+  and persistent data store before a company deployment.
 
-* **Decisions name whoever is signed in.** With the dev login that proves nothing, so the decision log is
+* **Decisions name whoever is signed in.** With no-password demo sign-in that proves nothing, so the decision log is
   only an official record once real sign-in exists. Until then treat decisions as a trial.
 
-Treat the whole thing as a local tool until SSO exists. IT will also need to approve anything that
-stores or serves real Light Plan data.
+Treat the director preview as a synthetic demonstration, and the rest of the app as a local tool until SSO
+exists. IT will also need to approve anything that stores or serves real Light Plan data.
 
 ## 2. Setup
 
@@ -72,12 +72,13 @@ Every setting is an environment variable (or a line in `.env`) with the `CADENCE
 
 | Variable | Default | What it does |
 |---|---|---|
-| `ENV` | `dev` | `dev`, `test` or `production`. Production refuses to start while only the dev login exists |
+| `ENV` | `dev` | `dev`, `test` or `production`. Production refuses `AUTH_MODE=dev` |
 | `SECRET_KEY` | none | Signs sessions and form tokens. Required outside `test`; 16 or more characters in production. All workers must share it |
 | `DATABASE_URL` | `sqlite:///data/cadence.db` | SQLite file or `postgresql+psycopg://...` (section 11) |
 | `CONFIG_DIR`, `DATA_DIR`, `OUTBOX_DIR` | `config`, `data`, `outbox` | Where config files, imports (`data/incoming/`) and digest files live |
-| `AUTH_MODE` | `dev` | `dev` login; `none` is for tests only; `sso` is reserved and refuses to start |
+| `AUTH_MODE` | `dev` | `dev` login; `demo` is the synthetic hosted preview; `none` is for tests; `sso` is reserved |
 | `BASE_URL` | `http://localhost:8000` | Used for links in digests. An `https://` value also marks session cookies secure |
+| `AI_ANALYSIS_URL` | empty | Optional HTTPS URL for the separate AI Analysis app |
 | `STALE_DATA_HOURS` | `30` | Age of the latest import after which every page and digest warns |
 | `EMAIL_BACKEND` | `file` | `file`, `smtp` or `disabled` |
 | `EMAIL_FROM`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_STARTTLS` | `cadence@example.com`, empty, `587`, empty, empty, `true` | SMTP relay details (only with `EMAIL_BACKEND=smtp`) |

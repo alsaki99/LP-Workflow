@@ -1,5 +1,7 @@
 # LP-Workflow
 
+For a hosted, synthetic director preview, see [the Vercel demo guide](docs/VERCEL_DEMO.md).
+
 (Formerly called Cadence. The Python package, the `cadence` command and the `CADENCE_*` settings keep that
 name so existing setups keep working; `lp-workflow` is the same command.)
 
@@ -32,8 +34,8 @@ It also keeps records Light Plan does not:
 as exported files (`.json`, `.csv` or `.xlsx`). Decisions go out as a **Light Plan update file**
 (`cadence lp-updates`) for a person, or a future bot (`docs/LP_BOT.md`), to apply.
 
-> **Status: built and tested on synthetic data only.** Not yet run against a real export, and has no real
-> sign-in (dev login only), so a decision does not yet prove who made it. Read `docs/RUNBOOK.md` section 1
+> **Status: built and tested on synthetic data only.** Not yet run against a real export, and has no company
+> sign-in (local dev and hosted demo role selection only), so a decision does not yet prove who made it. Read `docs/RUNBOOK.md` section 1
 > before letting anyone use it, `docs/PLAN.md` for what was built from the review, and `docs/NEXT_STEPS.md`.
 
 New to the project? Use the [reading map](docs/INDEX.md) for a guided tour of the application, code paths,
@@ -146,7 +148,7 @@ Dockerfile, docker-compose.yml   the container image and its scheduled jobs
 
 ## Security model
 
-* No real sign-in yet. The dev login has no passwords, and `CADENCE_ENV=production` refuses to start.
+* No company sign-in yet. Local dev sign-in has no passwords; hosted demo mode is open to anyone with its URL and uses only temporary synthetic data. `CADENCE_ENV=production` refuses `CADENCE_AUTH_MODE=dev`.
   Run locally only. See `docs/RUNBOOK.md`.
 * Access is checked on the server for every page and endpoint; engineers only ever get their own markets.
 * CSRF tokens on every form, a strict same-origin Content-Security-Policy (no inline script or style),

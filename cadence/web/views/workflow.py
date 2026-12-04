@@ -52,8 +52,8 @@ def _job(c: AppContext, user: User, job_key: str):
         raise AccessDenied(NO_ACCESS)
     if not can_act(user, w, markets):
         raise AccessDenied(
-            "Only engineers on this job's market and managers can record this. "
-            "Ask a manager to add you to the market if you are covering it."
+            "Only engineers on this job's market, its assigned vendor, and managers can record this. "
+            "Ask a manager to add you to the market or assign your vendor if needed."
         )
     return view, w, eff
 

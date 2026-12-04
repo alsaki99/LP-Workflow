@@ -21,9 +21,9 @@ from cadence import __version__
 from cadence.core.clock import Clock, SystemClock
 from cadence.services import ConfigProvider, Reader
 from cadence.settings import Settings, get_settings
-from cadence.store.db import make_engine, make_session_factory
+from cadence.store.db import create_all, make_engine, make_session_factory
 from cadence.web import rendering as _rendering
-from cadence.web.auth import DevAuthProvider, NoAuthProvider
+from cadence.web.auth import DemoAuthProvider, DevAuthProvider, NoAuthProvider
 from cadence.web.deps import (
     AccessDenied,
     AppContext,
@@ -108,6 +108,13 @@ def check_startup(settings: Settings) -> None:
         raise StartupError("Refusing to start: CADENCE_SECRET_KEY must be 16+ characters.")
     if settings.auth_mode == "sso":
         raise StartupError("CADENCE_AUTH_MODE=sso is reserved and not built yet.")
+    if settings.auth_mode == "demo":
+        if settings.database_url not in {"sqlite://", "sqlite:///:memory:"}:
+            raise StartupError("Demo mode requires a process-local SQLite database.")
+        if settings.email_backend != "disabled":
+            raise StartupError("Demo mode requires CADENCE_EMAIL_BACKEND=disabled.")
+        if settings.env == "production" and not settings.base_url.startswith("https://"):
+            raise StartupError("Hosted demo mode requires an https CADENCE_BASE_URL.")
 
 
 def create_app(settings: Settings | None = None, clock: Clock | None = None) -> FastAPI:
@@ -118,9 +125,19 @@ def create_app(settings: Settings | None = None, clock: Clock | None = None) -> 
     sessions = make_session_factory(engine)
     config = ConfigProvider(settings.config_dir)
     config.get()  # fail fast on bad config
+    if settings.auth_mode == "demo":
+        from cadence.demo import seed_demo_state
+
+        create_all(engine)
+        seed_demo_state(sessions, settings, clock)
     reader = Reader(sessions, config, clock, settings.stale_data_hours)
     users_fn = lambda: config.get().users  # noqa: E731
-    auth = NoAuthProvider(users_fn) if settings.auth_mode == "none" else DevAuthProvider(users_fn)
+    if settings.auth_mode == "none":
+        auth = NoAuthProvider(users_fn)
+    elif settings.auth_mode == "demo":
+        auth = DemoAuthProvider(users_fn)
+    else:
+        auth = DevAuthProvider(users_fn)
 
     app = FastAPI(
         title="LP-Workflow",
@@ -192,6 +209,32 @@ def create_app(settings: Settings | None = None, clock: Clock | None = None) -> 
             "data_is_stale": view.data_is_stale,
             "config_ok": reader.config.error is None,
         }
+
+    @app.get("/ai-analysis", include_in_schema=False)
+    def ai_analysis(request: Request):
+        return render(
+            request,
+            "analysis.html",
+            {
+                "analysis_url": settings.ai_analysis_url,
+                "projects": (
+                    ("Cedar Ridge", "MKTA1", "Permit review", "ROW response is the next milestone"),
+                    (
+                        "Pine Creek",
+                        "MKTB1",
+                        "Engineering review",
+                        "A vendor redline is in progress",
+                    ),
+                    ("Harbor Point", "MKTC1", "Vendor design", "Design package is being prepared"),
+                    (
+                        "Juniper Heights",
+                        "MKTA1",
+                        "GDBs and as-builts",
+                        "Closeout documents are outstanding",
+                    ),
+                ),
+            },
+        )
 
     def wants_json(request: Request) -> bool:
         return request.url.path.startswith("/api/")

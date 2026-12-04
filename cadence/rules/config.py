@@ -202,7 +202,14 @@ def parse_users(data: object) -> tuple[UserDirectory, list[str]]:
             problems.append(f"user {uid}: unknown roles {bad}")
         if uid in ud.users:
             problems.append(f"user {uid}: duplicate id")
-        ud.users[uid] = User(id=uid, name=str(u.get("name") or uid), roles=list(roles))
+        vendor = str(u.get("vendor") or "").strip() or None
+        if "vendor" in roles and not vendor:
+            problems.append(f"user {uid}: vendor role needs a vendor name")
+        if vendor and "vendor" not in roles:
+            problems.append(f"user {uid}: vendor name requires the vendor role")
+        ud.users[uid] = User(
+            id=uid, name=str(u.get("name") or uid), roles=list(roles), vendor=vendor
+        )
     return ud, problems
 
 

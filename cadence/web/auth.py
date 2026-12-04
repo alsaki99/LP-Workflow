@@ -34,6 +34,31 @@ class DevAuthProvider:
         return self._users().get(uid) if uid else None
 
 
+class DemoAuthProvider(DevAuthProvider):
+    """Four fixed, synthetic personas for the isolated hosted demo."""
+
+    PERSONAS = (
+        ("engineer.one@example.com", "engineer"),
+        ("manager.one@example.com", "manager"),
+        ("permit.one@example.com", "permitting"),
+        ("vendor.one@example.com", "vendor"),
+    )
+
+    def users(self) -> UserDirectory:
+        configured = self._users()
+        return UserDirectory(
+            users={
+                uid: user
+                for uid, role in self.PERSONAS
+                if (user := configured.get(uid)) is not None and user.has_role(role)
+            }
+        )
+
+    def current_user(self, request: Request) -> User | None:
+        uid = request.session.get(SESSION_USER)
+        return self.users().get(uid) if uid else None
+
+
 class NoAuthProvider:
     """Tests only: the user comes from a request header."""
 
