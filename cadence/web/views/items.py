@@ -27,6 +27,7 @@ router = APIRouter(include_in_schema=False)
 
 BACK_LABELS = {
     "/": "the list",
+    "/queue": "the list",
     "/manager": "the team page",
     "/exceptions": "exceptions",
     "/lessons": "lessons",
@@ -35,10 +36,10 @@ BACK_LABELS = {
 }
 
 
-def back_link(request: Request) -> dict:
+def back_link(request: Request, list_path: str = "/") -> dict:
     """Where the person came from, so Back returns to the same tab, filters and page.
     Only same-site pages from a fixed list are honoured; anything else falls back to the list."""
-    default = {"url": "/", "label": "the list", "path": "/", "query": {}}
+    default = {"url": list_path, "label": "the list", "path": list_path, "query": {}}
     ref = request.query_params.get("from") or request.headers.get("referer", "")
     try:
         u = urlparse(ref)
@@ -52,6 +53,8 @@ def back_link(request: Request) -> dict:
     ):
         return default
     query = dict(parse_qsl(u.query, keep_blank_values=False))
+    if u.path == "/" and not query:
+        return default
     url = u.path + (f"?{urlencode(query)}" if query else "")
     return {"url": url, "label": BACK_LABELS[u.path], "path": u.path, "query": query}
 
@@ -83,8 +86,12 @@ def item_page(
             raise AccessDenied(
                 "This job is in a market you are not assigned to. Ask a manager if you need access."
             ) from None
-    back = back_link(request)
-    steps = neighbours(user, view, c.cfg, job_key, back["query"]) if back["path"] == "/" else None
+    back = back_link(request, "/queue" if c.settings.auth_mode == "demo" else "/")
+    steps = (
+        neighbours(user, view, c.cfg, job_key, back["query"])
+        if back["path"] in ("/", "/queue")
+        else None
+    )
     today = c.clock.today()
     extra = {
         "key_dates": KEY_DATES,

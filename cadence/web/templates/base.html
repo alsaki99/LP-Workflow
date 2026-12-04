@@ -22,7 +22,8 @@
     </a>
     {% if user %}
     <nav class="mainnav" aria-label="Main">
-      {% if user.has_role('engineer', 'permitting', 'vendor') %}<a href="/" {% if nav == '/' %}aria-current="page"{% endif %}>{{ icon('list-checks') }}My list</a>{% endif %}
+      {% if demo_mode %}<a href="/" {% if nav == '/' and not request.url.query %}aria-current="page"{% endif %}>Workspaces</a>{% endif %}
+      {% if user.has_role('engineer', 'permitting', 'vendor') %}<a href="{{ '/queue' if demo_mode else '/' }}" {% if nav == '/queue' or (nav == '/' and (not demo_mode or request.url.query)) %}aria-current="page"{% endif %}>{{ icon('list-checks') }}My list</a>{% endif %}
       {% if user.sees_everything %}
         <a href="/manager" {% if nav == '/manager' %}aria-current="page"{% endif %}>{{ icon('users') }}Team</a>
         <a href="/exceptions" {% if nav == '/exceptions' %}aria-current="page"{% endif %}>{{ icon('triangle-alert') }}Exceptions</a>
@@ -44,7 +45,7 @@
       <span><span class="who-name">{{ user.name }}</span> <span class="who-role">{{ user.roles|join(', ') }}</span></span>
       <form method="post" action="/logout" class="inline">
         <input type="hidden" name="csrf" value="{{ csrf }}">
-        <button class="btn btn-ghost btn-sm" type="submit">{{ icon('log-out') }}Sign out</button>
+        <button class="btn btn-ghost btn-sm" type="submit">{{ icon('log-out') }}{% if demo_mode %}Switch role{% else %}Sign out{% endif %}</button>
       </form>
     </div>
     {% endif %}

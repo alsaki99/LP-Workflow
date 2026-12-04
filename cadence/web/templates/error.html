@@ -4,6 +4,6 @@
 <div class="empty">
   <h1>{{ title }}</h1>
   <p>{{ message }}</p>
-  <a class="btn btn-primary" href="/">Go to my list</a>
+  <a class="btn btn-primary" href="{{ '/queue' if demo_mode else '/' }}">Go to my list</a>
 </div>
 {% endblock %}

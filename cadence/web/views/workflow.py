@@ -632,7 +632,7 @@ def delete_view(
     check_csrf(request, csrf)
     if not store.delete_view(c.sessions, user.id, view_id):
         raise HTTPException(404)
-    return RedirectResponse("/", status_code=303)
+    return RedirectResponse("/queue" if c.settings.auth_mode == "demo" else "/", status_code=303)
 
 
 # ---- team performance (M9, M12) --------------------------------------------------------------
