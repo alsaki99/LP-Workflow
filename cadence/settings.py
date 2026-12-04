@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import Literal
 from urllib.parse import urlsplit
 
-from pydantic import field_validator
+from pydantic import SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -25,6 +25,7 @@ class Settings(BaseSettings):
     data_dir: Path = Path("data")
     outbox_dir: Path = Path("outbox")
     auth_mode: Literal["dev", "none", "sso", "demo"] = "dev"
+    demo_password: SecretStr | None = None
     base_url: str = "http://localhost:8000"
     ai_analysis_url: str = ""
     stale_data_hours: int = 30

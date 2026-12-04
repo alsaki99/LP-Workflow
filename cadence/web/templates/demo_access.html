@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}Demo access{% endblock %}
+{% block content %}
+<div class="login">
+  <h1>Enter the demo password</h1>
+  <p class="lead">Unlock AI Analysis and all four LP-Workflow roles.</p>
+  <form method="post" action="/demo-access" class="demo-access-form">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label for="demo-password">Demo password</label>
+    <input id="demo-password" name="password" type="password" required{% if incorrect_password %} aria-invalid="true" aria-describedby="demo-password-error"{% endif %}>
+    {% if incorrect_password %}
+    <p id="demo-password-error" class="status-failed" role="alert">The password is incorrect. Try again.</p>
+    {% endif %}
+    <button class="btn btn-primary" type="submit">Continue</button>
+  </form>
+</div>
+{% endblock %}

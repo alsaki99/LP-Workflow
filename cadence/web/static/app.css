@@ -344,6 +344,8 @@ details.fold[open] summary { margin-bottom: 0.5rem; }
 /* ---- Sign in ------------------------------------------------------------------------- */
 .login { max-width: 30rem; margin: 3rem auto 0; }
 .login h1 { font-size: var(--fs-xl); }
+.demo-access-form { display: grid; gap: 0.65rem; margin-top: 1.5rem; }
+.demo-access-form .btn { justify-self: start; }
 .user-list { display: grid; margin-top: 1.5rem; border-top: 2px solid var(--ink); }
 .user-pick { display: flex; align-items: center; gap: 0.9rem; width: 100%; text-align: left; font: inherit; color: var(--ink); background: var(--sheet); border: 0; border-bottom: 1px solid var(--rule); padding: 0.75rem 0.5rem; cursor: pointer; }
 .user-pick:hover { background: var(--sheet-2); }

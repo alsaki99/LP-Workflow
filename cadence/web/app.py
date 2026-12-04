@@ -24,6 +24,7 @@ from cadence.settings import Settings, get_settings
 from cadence.store.db import create_all, make_engine, make_session_factory
 from cadence.web import rendering as _rendering
 from cadence.web.auth import DemoAuthProvider, DevAuthProvider, NoAuthProvider
+from cadence.web.demo_access import protect_demo
 from cadence.web.deps import (
     AccessDenied,
     AppContext,
@@ -115,6 +116,10 @@ def check_startup(settings: Settings) -> None:
             raise StartupError("Demo mode requires CADENCE_EMAIL_BACKEND=disabled.")
         if settings.env == "production" and not settings.base_url.startswith("https://"):
             raise StartupError("Hosted demo mode requires an https CADENCE_BASE_URL.")
+        if settings.env == "production" and (
+            settings.demo_password is None or not settings.demo_password.get_secret_value().strip()
+        ):
+            raise StartupError("Hosted demo mode requires CADENCE_DEMO_PASSWORD.")
 
 
 def create_app(settings: Settings | None = None, clock: Clock | None = None) -> FastAPI:
@@ -152,8 +157,10 @@ def create_app(settings: Settings | None = None, clock: Clock | None = None) -> 
         reader.view()
     except Exception as e:  # an empty or not-yet-migrated database must not stop the app starting
         log.warning("could not warm the view at startup: %s", type(e).__name__)
-    app.add_middleware(SecurityHeaders)
     session_seconds = max(1, int(settings.session_hours * 3600))
+    if settings.auth_mode == "demo" and settings.demo_password:
+        protect_demo(app, settings, session_seconds)
+    app.add_middleware(SecurityHeaders)
     app.add_middleware(SlidingSession, max_age=session_seconds)
     app.add_middleware(
         SessionMiddleware,
