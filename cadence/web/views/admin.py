@@ -5,14 +5,18 @@ from __future__ import annotations
 import re
 import secrets
 from pathlib import Path
+from typing import Literal
 
-from fastapi import APIRouter, Depends, File, Form, Request, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, Response, UploadFile
+from fastapi.responses import RedirectResponse
 from sqlalchemy import select
+from starlette.concurrency import run_in_threadpool
 
 from cadence.core.models import User
 from cadence.ingest import SUPPORTED_SUFFIXES
 from cadence.store.importer import ImportOutcome, import_file
 from cadence.store.tables import ImportRow
+from cadence.web import demo_import
 from cadence.web.deps import AppContext, check_csrf, ctx, require_role
 from cadence.web.rendering import render
 
@@ -25,11 +29,24 @@ def _history(c: AppContext) -> list[ImportRow]:
         return list(s.scalars(select(ImportRow).order_by(ImportRow.imported_at.desc()).limit(50)))
 
 
+def _practice_receipt(request: Request, c: AppContext):
+    if c.settings.auth_mode == "demo" and c.settings.secret_key:
+        return demo_import.load_receipt(
+            request.cookies.get(demo_import.RECEIPT_COOKIE), c.settings.secret_key
+        )
+    return None
+
+
 def _imports(request: Request, c: AppContext, outcome: ImportOutcome | None = None, status=200):
     return render(
         request,
         "imports.html",
-        {"history": _history(c), "outcome": outcome, "max_mb": c.settings.max_upload_mb},
+        {
+            "history": _history(c),
+            "outcome": outcome,
+            "max_mb": c.settings.max_upload_mb,
+            "practice_receipt": _practice_receipt(request, c),
+        },
         status,
     )
 
@@ -39,6 +56,47 @@ def imports_page(
     request: Request, user: User = Depends(require_role("admin")), c: AppContext = Depends(ctx)
 ):
     return _imports(request, c)
+
+
+@router.get("/admin/imports/sample/{kind}")
+def practice_sample(
+    kind: Literal["valid", "invalid"],
+    user: User = Depends(require_role("admin")),
+    c: AppContext = Depends(ctx),
+):
+    if c.settings.auth_mode != "demo":
+        raise HTTPException(404)
+    filename, body = demo_import.SAMPLES[kind]
+    return Response(
+        body,
+        media_type="application/json",
+        headers={
+            "Content-Disposition": f'attachment; filename="{filename}"',
+        },
+    )
+
+
+async def _practice_upload(request: Request, file: UploadFile, user: User, c: AppContext):
+    if _practice_receipt(request, c) is not None:
+        return _imports(
+            request, c, ImportOutcome("refused", "The practice import is already locked."), 409
+        )
+    contents = await file.read(demo_import.SAMPLE_LIMIT + 1)
+    outcome = await run_in_threadpool(demo_import.import_sample, contents, c.clock, user.id)
+    if outcome.status != "ok":
+        return _imports(request, c, outcome, 400)
+    assert c.settings.secret_key is not None  # required for the hosted demo
+    response = RedirectResponse("/admin/imports", status_code=303)
+    response.set_cookie(
+        demo_import.RECEIPT_COOKIE,
+        demo_import.receipt_signer(c.settings.secret_key).dumps(outcome.counts),
+        max_age=demo_import.RECEIPT_AGE,
+        path="/admin/imports",
+        httponly=True,
+        secure=c.settings.base_url.startswith("https://"),
+        samesite="lax",
+    )
+    return response
 
 
 @router.post("/admin/imports")
@@ -51,9 +109,7 @@ async def upload(
 ):
     check_csrf(request, csrf)
     if c.settings.auth_mode == "demo":
-        return _imports(
-            request, c, ImportOutcome("refused", "Uploads are disabled in the synthetic demo."), 403
-        )
+        return await _practice_upload(request, file, user, c)
     initial_only = c.settings.import_mode == "initial"
     if initial_only and c.view().import_id:
         return _imports(

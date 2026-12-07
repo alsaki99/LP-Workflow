@@ -30,7 +30,7 @@ app. When it is empty, the tile opens a local sample page that clearly labels it
 * The home page splits into AI Analysis and LP-Workflow. Use **Workspaces** to return to it from a role.
 * Sign in with the shared username and password, then choose Admin, Engineer, Manager, Permitting, or Vendor.
   Use **Switch role** to return to the role picker. Demo access lasts 12 hours by default.
-* **Admin One** can inspect the synthetic import history and download sample updates. Uploads are disabled.
+* **Admin One → Imports** has a one-time practice upload. Download a sample export from the page and upload it as-is. An invalid sample leaves the exercise open. A successful sample is validated in a separate database and locks the exercise in that browser. The shared demo queue uses its own synthetic import.
 * **Test scenarios** lists 18 named fictional projects. Each project gives the starting role and a task
   to try. Names and job IDs stay the same across deployments. The rest of the sample queue is generated
   at startup, and the demo seeds one opening snapshot into in-memory SQLite.

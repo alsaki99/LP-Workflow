@@ -11,7 +11,7 @@ director demo is available only with synthetic data:
 * `CADENCE_ENV=production` refuses the local `dev` login. Hosted demo mode is a separate opt-in that
   requires an in-memory SQLite database, disabled email, a long secret and an HTTPS base URL.
 * The shared demo login opens the Admin, Engineer, Manager, Permitting, and Vendor personas. Admin can
-  review synthetic import history. Demo data is temporary, uploads are disabled, and actions never reach Light Plan.
+  practice the opening import with a supplied sample file. The first success locks the exercise in that browser. Demo data is temporary, and actions never reach Light Plan.
 * Never load real exports or share this public demo link for real work. Use an approved identity provider
   and persistent data store before a company deployment.
 

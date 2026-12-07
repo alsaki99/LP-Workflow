@@ -169,7 +169,8 @@ def _run(
         missing = sum(i.code == MISSING_REQUIRED_FIELD for i in norm.issues)
         if not norm.records or missing:
             raise IngestError(
-                f"The opening export must contain valid jobs. {missing} rows lack required fields. "
+                "The opening export must contain valid jobs. "
+                f"{missing} {'row lacks' if missing == 1 else 'rows lack'} required fields. "
                 "Correct the source export and try again."
             )
     issues = norm.issues + check(norm.records, clock)

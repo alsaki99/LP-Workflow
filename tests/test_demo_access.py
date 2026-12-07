@@ -8,6 +8,7 @@ from cadence.demo_scenarios import SCENARIOS
 from cadence.settings import Settings
 from cadence.web.app import StartupError, check_startup, create_app
 from cadence.web.demo_access import ACCESS_COOKIE, ACCESS_PATH
+from cadence.web.demo_import import RECEIPT_COOKIE
 
 PASSWORD = secrets.token_urlsafe(24)
 
@@ -91,15 +92,8 @@ def test_shared_password_unlocks_workspace_and_all_five_roles():
             assert "Switch role" in signed_in.text
             if short_name == "admin":
                 imports = client.get("/admin/imports")
-                assert imports.status_code == 200 and "Uploads are disabled here" in imports.text
-                assert 'name="file"' not in imports.text
+                assert imports.status_code == 200 and "Practice the first import" in imports.text
                 assert client.get("/admin/lp-updates.csv").status_code == 200
-                upload = client.post(
-                    "/admin/imports",
-                    data={"csrf": csrf_token(imports)},
-                    files={"file": ("synthetic.json", b"[]")},
-                )
-                assert upload.status_code == 403
             else:
                 assert client.get("/admin/imports").status_code == 403
             home = client.get("/")
@@ -143,3 +137,70 @@ def test_named_demo_scenarios_are_seeded_and_searchable(clock):
         assert response.headers["location"] == "/items/MKTB1.D02.001.0001.A"
         report = client.get("/find", params={"q": "Moss Landing Duplicate"})
         assert "2 jobs match" in report.text
+
+
+def test_demo_practice_import_locks_after_success_across_role_and_instance_changes(clock):
+    app = create_app(demo_settings(), clock)
+    shared = app.state.ctx.view()
+    origin = "https://demo.example.com"
+    path = "/admin/imports"
+    with TestClient(app, base_url=origin) as client:
+        client.post(
+            ACCESS_PATH,
+            data={
+                "username": "sample-user",
+                "password": PASSWORD,
+                "csrf": csrf_token(client.get(ACCESS_PATH)),
+            },
+        )
+
+        def select_role(name):
+            return client.post(
+                "/login",
+                data={
+                    "user_id": f"{name}.one@example.com",
+                    "csrf": csrf_token(client.get("/login")),
+                },
+            )
+
+        select_role("manager")
+        assert client.get(f"{path}/sample/valid").status_code == 403
+        select_role("admin")
+        valid = client.get(f"{path}/sample/valid")
+        invalid = client.get(f"{path}/sample/invalid")
+        assert valid.status_code == invalid.status_code == 200
+        assert valid.headers["Content-Disposition"].startswith("attachment;")
+
+        def upload_sample(contents):
+            return client.post(
+                path,
+                data={"csrf": csrf_token(client.get(path))},
+                files={"file": ("synthetic.json", contents, "application/json")},
+            )
+
+        unknown = upload_sample(b"[]")
+        assert unknown.status_code == 400 and "upload it as-is" in unknown.text
+        failed = upload_sample(invalid.content)
+        assert failed.status_code == 400 and "1 row lacks required fields" in failed.text
+        assert RECEIPT_COOKIE not in client.cookies
+        assert 'name="file"' in client.get(path).text
+
+        success = upload_sample(valid.content)
+        assert success.status_code == 200 and "Practice import locked" in success.text
+        assert 'name="file"' not in success.text and RECEIPT_COOKIE in client.cookies
+        assert upload_sample(valid.content).status_code == 409
+        assert app.state.ctx.view().import_id == shared.import_id
+        assert app.state.ctx.view().by_key == shared.by_key
+
+        client.post("/logout", data={"csrf": csrf_token(client.get(path))})
+        select_role("vendor")
+        assert client.get(path).status_code == 403
+        client.post("/logout", data={"csrf": csrf_token(client.get("/queue"))})
+        select_role("admin")
+        assert "Practice import locked" in client.get(path).text
+
+        with TestClient(create_app(demo_settings(), clock), base_url=origin) as restarted:
+            restarted.cookies.update(client.cookies)
+            locked = restarted.get(path)
+            assert locked.status_code == 200 and "Practice import locked" in locked.text
+            assert 'name="file"' not in locked.text
