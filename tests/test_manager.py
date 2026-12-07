@@ -385,11 +385,11 @@ def test_team_page_leads_with_what_needs_a_manager(client):
     assert a["late_engineer"] == sum(1 for i in every if i["court"] == "engineer" and i["is_stale"])
     assert a["late_vendor"] == sum(1 for i in every if i["court"] == "vendor" and i["is_stale"])
     assert a["todo"] >= 1  # the demo's unlinked market at least
-    page = as_user(client, MANAGER).get("/manager").text
+    page = as_user(client, MANAGER).get("/manager").text.lower()
     assert (
         "on your to-do" in page
         and "late with engineering" in page
-        and "waiting for Light Plan" in page
+        and "waiting for light plan" in page
     )
 
 

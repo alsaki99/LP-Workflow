@@ -68,6 +68,10 @@ One line of reasoning each. Dates are 25 Nov 2026 unless noted. "Deviation" mean
 
 ## Interface decisions (see docs/UI.md)
 
+* **7 Dec 2026 · Workflow redesign.** A role-aware navigation rail and concise page headings keep queues,
+  handoffs and oversight easy to find. IBM Plex Sans sets the interface, with Atkinson retained for job IDs.
+  The demo entry uses an original corridor photograph. Amber marks the current stage, and reduced-motion
+  preferences disable transitions.
 * **Atkinson Hyperlegible Next, vendored**, instead of a CDN font: the brief forbids external assets, and the
   face's distinct characters suit job IDs. OFL 1.1 licence is shipped beside it.
 * **One small script file** (`static/app.js`) was added, which the old "no script" CSP test forbade. The CSP is

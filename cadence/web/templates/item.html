@@ -15,17 +15,15 @@
   {% endif %}
 </div>
 
-<section aria-label="Job details"><dl class="titleblock">
-  <div class="tb-cell tb-id">
-    <dt class="tb-label">Job ID</dt>
-    <dd class="tb-idrow">
-      <h1 class="tb-value">{{ jid(w.job_key) }}</h1>
-      <button class="btn btn-sm" type="button" data-copy="{{ w.job_id }}">{{ icon('copy') }}<span data-label>Copy ID</span></button>
-    </dd>
-  </div>
-  {% if w.project_title %}<div class="tb-cell"><dt class="tb-label">Project</dt><dd class="tb-value">{{ w.project_title }}</dd></div>{% endif %}
+<section class="job-sheet" aria-label="Job details">
+  <header class="job-heading">
+    <div>{% if w.project_title %}<h1>{{ w.project_title }}</h1><p class="job-code">{{ jid(w.job_key) }}</p>
+         {% else %}<h1>{{ jid(w.job_key) }}</h1>{% endif %}</div>
+    <button class="btn btn-sm" type="button" data-copy="{{ w.job_id }}">{{ icon('copy') }}<span data-label>Copy ID</span></button>
+  </header>
+  <dl class="titleblock">
   <div class="tb-cell"><dt class="tb-label">Market</dt><dd class="tb-value">{{ w.market }}</dd></div>
-  <div class="tb-cell"><dt class="tb-label">Vendor</dt><dd class="tb-value">{{ item.vendor or 'No vendor' }}</dd></div>
+  <div class="tb-cell"><dt class="tb-label">Vendor</dt><dd class="tb-value">{{ w.vendor or 'No vendor' }}</dd></div>
   <div class="tb-cell"><dt class="tb-label">Municipality</dt><dd class="tb-value">{{ item.municipality or 'Not recorded' }}</dd></div>
   <div class="tb-cell"><dt class="tb-label">With</dt><dd class="tb-value">{{ court(w.court) }}{% if w.waiting_on %}<div class="sub">{{ w.waiting_on }}</div>{% endif %}</dd></div>
   <div class="tb-cell"><dt class="tb-label">Rule</dt><dd class="tb-value">{{ w.rule_id or 'None matched' }}</dd></div>
@@ -62,7 +60,7 @@
 </section>
 {% endif %}
 
-<section class="section" aria-labelledby="route-h">
+<section class="section route-panel" aria-labelledby="route-h">
   <h2 id="route-h">Where it is on the route</h2>
   {% if route %}
     <p class="muted">{% if w.stage == 'complete' %}This job has completed every stop.{% else %}The six stops of the engineering process. Whoever owns the current stop has the next move.{% endif %}</p>

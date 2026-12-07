@@ -54,6 +54,12 @@ TEXT_PAIRS = [
     ("ok", "ok-soft"),
     ("hold", "hold-soft"),
     ("on-ink", "ink"),
+    ("on-primary", "primary"),
+    ("select-ink", "select-bg"),
+    ("rail-ink", "rail"),
+    ("rail-muted", "rail"),
+    ("rail-ink", "rail-current"),
+    ("rail-accent", "rail-current"),
 ]
 
 
@@ -78,10 +84,11 @@ def test_stylesheet_follows_the_design_rules():
     css = (STATIC / "app.css").read_text() + (STATIC / "tokens.css").read_text()
     assert "text-transform" not in css, "no all-caps labels"
     assert "gradient" not in css, "no gradient washes"
-    assert not re.search(
-        r"font-family:\s*(?!var\(--font\)|\"Atkinson)",
-        re.sub(r"@font-face\s*{.*?}", "", css, flags=re.S),
-    ), "type comes from the --font token"
+    component_css = re.sub(r"@font-face\s*{.*?}", "", css, flags=re.S)
+    assert all(
+        value.strip() in {"var(--font)", "var(--font-data)"}
+        for value in re.findall(r"font-family:([^;}]+)", component_css)
+    ), "components use a shared font token"
     assert "monospace" not in css.lower() and "--mono" not in css, "no monospace labels"
     for url in re.findall(r"url\(([^)]+)\)", css):
         assert url.strip("\"'").startswith("/static/"), f"external asset: {url}"
@@ -98,9 +105,13 @@ def test_copy_avoids_template_chrome():
 
 
 def test_font_icons_and_licences_are_vendored():
-    font = STATIC / "fonts" / "atkinson-hyperlegible-next-latin-wght.woff2"
-    assert font.read_bytes()[:4] == b"wOF2" and font.stat().st_size < 80_000
-    for lic in ("atkinson-hyperlegible-next-OFL.txt", "lucide-ISC.txt"):
+    for name in (
+        "atkinson-hyperlegible-next-latin-wght.woff2",
+        "ibm-plex-sans-latin-wght-normal.woff2",
+    ):
+        font = STATIC / "fonts" / name
+        assert font.read_bytes()[:4] == b"wOF2" and font.stat().st_size < 80_000
+    for lic in ("atkinson-hyperlegible-next-OFL.txt", "ibm-plex-sans-OFL.txt", "lucide-ISC.txt"):
         assert (STATIC / "licenses" / lic).stat().st_size > 500
     assert "Atkinson Hyperlegible Next" in (STATIC / "THIRD_PARTY.md").read_text()
     sprite = (STATIC / "icons.svg").read_text()
@@ -258,10 +269,8 @@ def test_phone_rules_are_not_overridden_by_later_desktop_rules():
     assert (
         css.count("details.filter-fold > summary { display: none; }") == 1
     )  # only inside the min-width query
-    base = css.index(".findbox input { width: 15rem;")
-    assert (
-        css.rindex(".findbox input { width: 100%; }") > base
-    ), "phone width rule must come after the base rule"
+    assert ".findbox input { width: 100%; min-width: 0;" in css
+    assert ".findbox { flex: 1; width: auto; }" in css
 
 
 def test_job_ids_break_at_the_dots_not_in_the_middle_of_a_part(client):

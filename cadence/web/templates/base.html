@@ -1,4 +1,15 @@
 {% from "_macros.html" import icon %}
+{% macro brand() %}
+<a class="brand" href="/" aria-label="LP-Workflow home">
+  <span class="brand-mark" aria-hidden="true">
+    <svg viewBox="0 0 24 24" focusable="false"><path d="M5 18.5V12l6.8-4v6.5L5 18.5Zm6.8-4V8l7.2-4.2V10.4l-7.2 4.1Z"/><path d="M11.8 20.2v-2.8l7.2-4.2V16l-7.2 4.2Z"/></svg>
+  </span>
+  <span>LP Workflow</span>
+</a>
+{% endmacro %}
+{% macro nav_link(href, label, glyph, active=false, count=none) %}
+<a href="{{ href }}"{% if active %} aria-current="page"{% endif %}>{{ icon(glyph) }}{{ label }}{% if count %} <span class="count">{{ count }}</span>{% endif %}</a>
+{% endmacro %}
 <!doctype html>
 <html lang="en">
 <head>
@@ -6,44 +17,68 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light dark">
   <title>{% block title %}LP-Workflow{% endblock %} - LP-Workflow</title>
-  <link rel="preload" href="/static/fonts/atkinson-hyperlegible-next-latin-wght.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/static/fonts/ibm-plex-sans-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="{{ asset('tokens.css') }}">
   <link rel="stylesheet" href="{{ asset('app.css') }}">
   <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
   <script src="{{ asset('app.js') }}" defer></script>
 </head>
-<body>
+<body class="{% if user %}workspace-shell{% else %}entry-shell{% endif %}">
 <a class="skip" href="#main">Skip to content</a>
+{% if user %}
+<div class="app-frame">
+  <aside class="workspace-sidebar" aria-label="Workspace">
+    {{ brand() }}
+    <details class="nav-disclosure" open>
+      <summary>{{ icon('rows-3') }} Menu</summary>
+      <nav class="mainnav" aria-label="Main">
+        <div class="nav-group">
+          <span class="nav-label">Work</span>
+          {% if user.has_role('engineer', 'permitting', 'vendor') %}{{ nav_link('/queue' if demo_mode else '/', 'My list', 'list-checks', nav == '/queue' or (nav == '/' and (not demo_mode or request.url.query))) }}{% endif %}
+          {% if user.sees_everything %}{{ nav_link('/manager', 'Team', 'users', nav == '/manager') }}{% endif %}
+          {% if todo_count is not none %}{{ nav_link('/todo', 'To-do', 'list-checks', nav == '/todo', todo_count) }}{% endif %}
+          {% if user.has_role('engineer', 'manager', 'admin') %}{{ nav_link('/reengineering', 'Re-engineering', 'pencil-ruler', nav == '/reengineering') }}{% endif %}
+        </div>
+        {% if user.sees_everything %}
+        <div class="nav-group">
+          <span class="nav-label">Oversight</span>
+          {{ nav_link('/exceptions', 'Exceptions', 'triangle-alert', nav == '/exceptions') }}
+          {{ nav_link('/performance', 'Performance', 'rows-4', nav == '/performance') }}
+          {% if user.has_role('manager', 'admin') %}{{ nav_link('/markets', 'Markets', 'users', nav == '/markets') }}{% endif %}
+          {% if user.has_role('admin') %}{{ nav_link('/admin/imports', 'Imports', 'upload', nav == '/admin/imports') }}{% endif %}
+        </div>
+        {% endif %}
+        {% if feature_lessons or demo_mode %}
+        <div class="nav-group">
+          <span class="nav-label">Resources</span>
+          {% if feature_lessons %}{{ nav_link('/lessons', 'Lessons', 'notebook-text', nav == '/lessons') }}{% endif %}
+          {% if demo_mode %}
+          {{ nav_link('/demo-scenarios', 'Test scenarios', 'notebook-text', nav == '/demo-scenarios') }}
+          {{ nav_link('/', 'Workspaces', 'rows-3', nav == '/' and not request.url.query) }}
+          {% endif %}
+        </div>
+        {% endif %}
+      </nav>
+    </details>
+    {% if demo_mode %}<div class="rail-note"><span class="rail-dot"></span> Demo workspace</div>{% endif %}
+  </aside>
+  <div class="app-content">
+{% endif %}
 <header class="topbar">
   <div class="topbar-inner">
-    <a class="brand" href="/" aria-label="LP-Workflow home">
-      <svg class="mark" viewBox="0 0 22 14" aria-hidden="true" focusable="false"><rect x="0" y="0" width="6" height="14" rx="1"></rect><rect x="8" y="0" width="6" height="14" rx="1"></rect><rect x="16" y="0" width="6" height="14" rx="1"></rect></svg>
-      LP-Workflow
-    </a>
-    {% if user %}
-    <nav class="mainnav" aria-label="Main">
-      {% if demo_mode %}<a href="/" {% if nav == '/' and not request.url.query %}aria-current="page"{% endif %}>Workspaces</a>{% endif %}
-      {% if demo_mode %}<a href="/demo-scenarios" {% if nav == '/demo-scenarios' %}aria-current="page"{% endif %}>Test scenarios</a>{% endif %}
-      {% if user.has_role('engineer', 'permitting', 'vendor') %}<a href="{{ '/queue' if demo_mode else '/' }}" {% if nav == '/queue' or (nav == '/' and (not demo_mode or request.url.query)) %}aria-current="page"{% endif %}>{{ icon('list-checks') }}My list</a>{% endif %}
-      {% if user.sees_everything %}
-        <a href="/manager" {% if nav == '/manager' %}aria-current="page"{% endif %}>{{ icon('users') }}Team</a>
-        <a href="/exceptions" {% if nav == '/exceptions' %}aria-current="page"{% endif %}>{{ icon('triangle-alert') }}Exceptions</a>
-        <a href="/performance" {% if nav == '/performance' %}aria-current="page"{% endif %}>{{ icon('rows-4') }}Performance</a>
-      {% endif %}
-      {% if todo_count is not none %}<a href="/todo" {% if nav == '/todo' %}aria-current="page"{% endif %}>{{ icon('list-checks') }}To-do{% if todo_count %} <span class="count">{{ todo_count }}</span>{% endif %}</a>{% endif %}
-      {% if user.has_role('engineer', 'manager', 'admin') %}<a href="/reengineering" {% if nav == '/reengineering' %}aria-current="page"{% endif %}>{{ icon('pencil-ruler') }}Re-engineering</a>{% endif %}
-      {% if user.has_role('manager', 'admin') %}<a href="/markets" {% if nav == '/markets' %}aria-current="page"{% endif %}>{{ icon('users') }}Markets</a>{% endif %}
-      {% if feature_lessons %}<a href="/lessons" {% if nav == '/lessons' %}aria-current="page"{% endif %}>{{ icon('notebook-text') }}Lessons</a>{% endif %}
-      {% if user.has_role('admin') %}<a href="/admin/imports" {% if nav == '/admin/imports' %}aria-current="page"{% endif %}>{{ icon('upload') }}Imports</a>{% endif %}
-    </nav>
+    {% if not user %}
+    {{ brand() }}
+    {% if demo_mode %}<span class="entry-context">Demo workspace</span>{% endif %}
+    {% else %}
     {% if nav != '/find' %}
     <form class="findbox" role="search" aria-label="Jobs" method="get" action="/find">
       <label class="sr-only" for="find-q">Find a job</label>
-      {{ icon('search') }}<input id="find-q" type="search" name="q" placeholder="Find a job (press /)" autocomplete="off">
+      {{ icon('search') }}<input id="find-q" type="search" name="q" placeholder="Find a job" autocomplete="off"><kbd aria-hidden="true">/</kbd>
     </form>
     {% endif %}
     <div class="who">
-      <span><span class="who-name">{{ user.name }}</span> <span class="who-role">{{ user.roles|join(', ') }}</span></span>
+      <span class="profile-mark" aria-hidden="true">{{ user.name[:1] }}</span>
+      <span class="who-identity"><span class="who-name">{{ user.name }}</span><span class="who-role">{{ user.roles|first|capitalize }}</span></span>
       <form method="post" action="/logout" class="inline">
         <input type="hidden" name="csrf" value="{{ csrf }}">
         <button class="btn btn-ghost btn-sm" type="submit">{{ icon('log-out') }}{% if demo_mode %}Switch role{% else %}Sign out{% endif %}</button>
@@ -53,7 +88,6 @@
   </div>
 </header>
 {% if user %}
-{% if demo_mode %}<div class="demo-banner" role="status"><strong>Synthetic demo</strong><span>Sample data only. Changes may reset when the demo restarts. Nothing is sent to Light Plan.</span></div>{% endif %}
 <div class="freshness {% if data_is_stale %}is-stale{% endif %}" role="status">
   <div class="freshness-inner">
     {% if not has_data %}
@@ -74,15 +108,17 @@
     {{ config_problem[0] }}{% if config_problem|length > 1 %} (and {{ config_problem|length - 1 }} more){% endif %}. Run <code>cadence config check</code> to see them all.</span></div>
 </div>
 {% endif %}
-<main id="main" class="page">
+<main id="main" class="page {% block page_class %}{% endblock %}">
 {% if user and has_data %}<p class="print-only">LP-Workflow list printed from the app. Data as of {{ data_as_of|datetime }}, plus decisions made in LP-Workflow.</p>{% endif %}
 {% block content %}{% endblock %}
 </main>
 <footer class="foot">
-  LP-Workflow {{ version }}. LP-Workflow never writes to Light Plan; decisions made here are its own record.
-  {% if user %}<a href="/api/docs">API documentation</a>. <button class="btn btn-ghost btn-sm" type="button" data-open-dialog="shortcuts">{{ icon('keyboard') }}Keyboard shortcuts</button>{% endif %}
+  <span>LP-Workflow {{ version }}{% if demo_mode %}. Sample data. Changes are temporary.{% endif %}</span>
+  {% if user %}<div class="foot-links"><a href="/api/docs">API documentation</a> <button class="btn btn-ghost btn-sm" type="button" data-open-dialog="shortcuts">{{ icon('keyboard') }}Keyboard shortcuts</button></div>{% endif %}
 </footer>
 {% if user %}
+  </div>
+</div>
 <dialog id="shortcuts" aria-labelledby="shortcuts-title">
   <h2 id="shortcuts-title">Keyboard shortcuts</h2>
   <dl class="keys">

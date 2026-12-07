@@ -24,6 +24,16 @@
   }
   applyDensity(readDensity());
 
+  // Keep the menu visible at desktop sizes and let the native disclosure handle narrow screens.
+  var navigation = document.querySelector("details.nav-disclosure");
+  if (navigation) {
+    var narrow = window.matchMedia("(max-width: 900px)");
+    function syncNavigation() { navigation.open = !narrow.matches; }
+    syncNavigation();
+    if (narrow.addEventListener) { narrow.addEventListener("change", syncNavigation); }
+    else { narrow.addListener(syncNavigation); }
+  }
+
   document.addEventListener("click", function (e) {
     var t = e.target.closest ? e.target.closest("button, a") : null;
     if (!t) { return; }

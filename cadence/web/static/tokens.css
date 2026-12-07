@@ -1,10 +1,11 @@
-/* LP-Workflow design tokens.
-   This is the ONE place to change the look: palette, type and radii.
-   To adopt a company brand, change the values below and nothing else.
-
-   Direction: a plan set on a drafting table. Cool paper, ink, redline red for what is
-   overdue, and locate-paint orange (the colour used to mark telecom lines) as the only accent. */
-
+/* Visual system for LP-Workflow. */
+@font-face {
+  font-family: "IBM Plex Sans";
+  src: url("/static/fonts/ibm-plex-sans-latin-wght-normal.woff2") format("woff2");
+  font-weight: 100 700;
+  font-style: normal;
+  font-display: swap;
+}
 @font-face {
   font-family: "Atkinson Hyperlegible Next";
   src: url("/static/fonts/atkinson-hyperlegible-next-latin-wght.woff2") format("woff2");
@@ -12,78 +13,100 @@
   font-style: normal;
   font-display: swap;
 }
-
 :root {
-  color-scheme: light dark;
+  color-scheme: light;
+  --page: #f2f5f8;
+  --sheet: #ffffff;
+  --sheet-2: #f6f8fb;
+  --ink: #17283c;
+  --pencil: #4d6074;
+  --rule: #dce4ed;
+  --rule-strong: #7f8fa2;
+  --locate: #a16a2a;
+  --locate-text: #754b1b;
+  --locate-soft: #faf0df;
+  --redline: #a3283d;
+  --redline-soft: #faeaf0;
+  --ok: #14634f;
+  --ok-soft: #e3f3ec;
+  --hold: #765014;
+  --hold-soft: #faf0d8;
+  --link: #1d568b;
+  --on-ink: #ffffff;
+  --primary: #214769;
+  --primary-hover: #183853;
+  --on-primary: #ffffff;
+  --select-bg: #e9f1f9;
+  --select-ink: #234969;
+  --halo: #28669a;
 
-  /* Surfaces */
-  --page: #eceeeb;          /* the drafting table */
-  --sheet: #ffffff;         /* the drawing sheet */
-  --sheet-2: #f4f5f3;       /* a quiet fill inside a sheet */
-  /* Text */
-  --ink: #16202a;
-  --pencil: #4a5662;        /* secondary text, 6.9:1 on the sheet */
-  /* Lines */
-  --rule: #cfd5da;
-  --rule-strong: #7d8994;   /* control borders and connectors, 3.6:1 on the sheet */
-  /* Meaning */
-  --locate: #f26a1b;        /* accent fill: marks, current stage, active nav */
-  --locate-text: #a43a00;   /* accent used as text */
-  --locate-soft: #fdeadd;
-  --redline: #b9232a;       /* stale, overdue, errors */
-  --redline-soft: #fbe8e9;
-  --ok: #1a6b41;
-  --ok-soft: #e3f1e8;
-  --hold: #6d5200;
-  --hold-soft: #fbf0cf;
-  --link: #1650a0;
-  --on-ink: #ffffff;        /* text on --ink fills */
-  /* Chart series, fixed order (validated with the data-viz palette check; orange and red are kept
-     out because they already mean "current stage" and "late") */
+  --rail: #14263b;
+  --rail-rule: #2f4259;
+  --rail-ink: #f1f5fa;
+  --rail-muted: #b5c7da;
+  --rail-current: #2a425a;
+  --rail-accent: #ffc37d;
+  --rail-mark: #f2b973;
+  --on-rail-mark: #182b40;
+  --scrim: rgb(10 22 37 / 0.66);
+  --shadow-panel: 0 20px 58px rgb(29 53 82 / 0.09);
+
   --series-1: #257de0;
   --series-2: #00b894;
   --series-3: #6a4ce2;
   --series-4: #f2a600;
 
-  /* Type: one family, chosen so similar characters (0 O, 1 l I, A09 vs AO9) stay distinct */
-  --font: "Atkinson Hyperlegible Next", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-data: "Atkinson Hyperlegible Next", var(--font);
   --fs-xs: 0.8125rem;
   --fs-sm: 0.875rem;
   --fs-md: 0.9375rem;
   --fs-lg: 1.125rem;
-  --fs-xl: 1.375rem;
-  --fs-2xl: 1.875rem;
-  --fs-num: 2.25rem;
-
-  /* Shape: square on data, round only on small controls */
-  --r-data: 3px;
-  --r-control: 6px;
+  --fs-xl: 1.4375rem;
+  --fs-2xl: 2.25rem;
+  --fs-num: 2.5rem;
+  --r-data: 12px;
+  --r-control: 8px;
+  --r-panel: 18px;
   --r-pill: 999px;
-
   --measure: 68ch;
-  --page-max: 1240px;
+  --page-max: 1360px;
+  --rail-width: 14rem;
+  --top-height: 4.5rem;
+  --gutter: clamp(1.15rem, 3.4vw, 3.25rem);
+  --ease: cubic-bezier(.2, .65, .3, 1);
+  --duration: 150ms;
 }
-
 @media (prefers-color-scheme: dark) {
   :root {
-    --page: #0f1418;
-    --sheet: #161d23;
-    --sheet-2: #1c252c;
-    --ink: #e8edf1;
-    --pencil: #a6b1bb;
-    --rule: #2c3741;
-    --rule-strong: #66737f;
-    --locate: #ff8a47;
-    --locate-text: #ffa271;
-    --locate-soft: #3a2415;
-    --redline: #ff8f8f;
-    --redline-soft: #3b1f21;
-    --ok: #76d6a0;
-    --ok-soft: #17301f;
-    --hold: #e8c766;
-    --hold-soft: #332a10;
-    --link: #8fb9ff;
-    --on-ink: #0f1418;
+    color-scheme: dark;
+    --page: #101b29;
+    --sheet: #182638;
+    --sheet-2: #203147;
+    --ink: #edf3fa;
+    --pencil: #b4c3d3;
+    --rule: #30435b;
+    --rule-strong: #778ba2;
+    --locate: #edb773;
+    --locate-text: #f4c38d;
+    --locate-soft: #3b2c22;
+    --redline: #ff9db0;
+    --redline-soft: #422836;
+    --ok: #8ae1c4;
+    --ok-soft: #203e3a;
+    --hold: #f5d38e;
+    --hold-soft: #403524;
+    --link: #a4cbf3;
+    --on-ink: #101b29;
+    --primary: #b4d4f2;
+    --primary-hover: #d0e5f8;
+    --on-primary: #17283c;
+    --select-bg: #283f58;
+    --select-ink: #dceeff;
+    --halo: #a4cbf3;
+    --rail: #101c2c;
+    --rail-rule: #2b3c52;
+    --shadow-panel: 0 20px 58px rgb(3 11 21 / 0.2);
     --series-1: #338ced;
     --series-2: #00a888;
     --series-3: #9887ef;

@@ -15,25 +15,26 @@
         {% if f.tab == 'waiting' and not manager_view %}Nothing is waiting on anyone else right now.{% elif manager_view %}No items here.{% else %}Nothing needs {{ who }} right now.{% endif %}
       {% elif manager_view %}
         <strong>{{ summary.n }} item{{ 's' if summary.n != 1 }}</strong>{% if f.stage and f.court %} at {{ stage_names[f.stage] }} in {{ f.court|court|lower }}{% elif f.stage %} at this stop{% endif %}.
-        {% if summary.stale %}{{ summary.stale }} {{ 'is' if summary.stale == 1 else 'are' }} late.{% endif %}
-        {% if summary.oldest_days is not none %}The oldest has waited {{ summary.oldest_days|age(summary.oldest_at_least, summary.oldest_business) }}.{% endif %}
       {% elif f.tab == 'waiting' %}
         <strong>{{ summary.n }} item{{ 's' if summary.n != 1 }}</strong> {{ 'is' if summary.n == 1 else 'are' }} with someone else.
-        {% if summary.stale %}{{ summary.stale }} {{ 'has' if summary.stale == 1 else 'have' }} been there too long.{% endif %}
-        {% if summary.oldest_days is not none %}The oldest has waited {{ summary.oldest_days|age(summary.oldest_at_least, summary.oldest_business) }}.{% endif %}
       {% else %}
         <strong>{{ summary.n }} item{{ 's' if summary.n != 1 }}</strong> {{ 'needs' if summary.n == 1 else 'need' }} {{ who }}.
-        {% if summary.stale %}{{ summary.stale }} {{ 'is' if summary.stale == 1 else 'are' }} late.{% endif %}
-        {% if summary.oldest_days is not none %}The oldest has waited {{ summary.oldest_days|age(summary.oldest_at_least, summary.oldest_business) }}.{% endif %}
       {% endif %}
     </p>
   </div>
   <div class="page-actions">
     <button class="btn" type="button" id="density" aria-pressed="false">{{ icon('rows-3') }}<span data-label>Compact rows</span></button>
-    <a class="btn" href="/export/queue.csv?{{ urlencode(params) }}">{{ icon('download') }}Download CSV</a>
-    <a class="btn" href="/api/queue?{{ urlencode(params) }}">{{ icon('file-json') }}Open as JSON</a>
+    <a class="btn btn-primary" href="/export/queue.csv?{{ urlencode(params) }}">{{ icon('download') }}Download CSV</a>
+    <a class="btn btn-ghost" href="/api/queue?{{ urlencode(params) }}">{{ icon('file-json') }}Open as JSON</a>
   </div>
 </div>
+
+{% if summary.n %}
+<dl class="queue-metrics" aria-label="Queue summary">
+  <div class="{% if summary.stale %}metric-late{% endif %}"><dt>Late</dt><dd>{{ summary.stale }}</dd></div>
+  {% if summary.oldest_days is not none %}<div><dt>Oldest wait</dt><dd>{{ summary.oldest_days|age(summary.oldest_at_least, summary.oldest_business) }}</dd></div>{% endif %}
+</dl>
+{% endif %}
 
 {% if no_markets %}
 <div class="alert alert-warn" role="alert">{{ icon('info') }}<div><strong>You are not assigned to a market yet.</strong> Your list stays empty until an admin adds you to a market in the settings.</div></div>
@@ -60,25 +61,9 @@
     <select id="f-market" name="market"><option value="">All markets</option>
       {% for m in r.markets %}<option {% if f.market == m %}selected{% endif %}>{{ m }}</option>{% endfor %}
     </select></label>
-  <label for="f-project">Project
-    <select id="f-project" name="project"><option value="">All projects</option>
-      {% for p in r.projects %}<option {% if f.project == p %}selected{% endif %}>{{ p }}</option>{% endfor %}
-    </select></label>
-  <label for="f-segment">Segment
-    <input id="f-segment" type="text" name="segment" value="{{ f.segment or '' }}" inputmode="numeric" autocomplete="off" placeholder="For example 004"></label>
-  <label for="f-section">Section
-    <input id="f-section" type="text" name="section" value="{{ f.section or '' }}" inputmode="numeric" autocomplete="off" placeholder="For example 1001"></label>
-  <label for="f-letter">Permit letter
-    <select id="f-letter" name="letter"><option value="">All letters</option>
-      {% for p in r.letters %}<option {% if f.letter == p %}selected{% endif %}>{{ p }}</option>{% endfor %}
-    </select></label>
   <label for="f-vendor">Vendor
     <select id="f-vendor" name="vendor"><option value="">All vendors</option>
       {% for v in r.vendors %}<option {% if f.vendor == v %}selected{% endif %}>{{ v }}</option>{% endfor %}
-    </select></label>
-  <label for="f-action">What is needed
-    <select id="f-action" name="action"><option value="">Everything</option>
-      {% for a in r.actions %}<option {% if f.action == a %}selected{% endif %}>{{ a }}</option>{% endfor %}
     </select></label>
   <label for="f-stage">Stop on the route
     <select id="f-stage" name="stage"><option value="">Any stop</option>
@@ -90,9 +75,25 @@
       <option value="only" {% if f.stale == 'only' %}selected{% endif %}>Late only</option>
       <option value="hide" {% if f.stale == 'hide' %}selected{% endif %}>Hide late</option>
     </select></label>
-  <details class="more-filters"{% if f.more or (f.engineer and user.sees_everything) %} open{% endif %}>
+  <details class="more-filters"{% if f.more or f.project or f.segment or f.section or f.letter or f.action or (f.engineer and user.sees_everything) %} open{% endif %}>
     <summary>More filters{% if f.more %} (in use){% endif %}</summary>
     <div class="more-grid">
+    <label for="f-project">Project
+      <select id="f-project" name="project"><option value="">All projects</option>
+        {% for p in r.projects %}<option {% if f.project == p %}selected{% endif %}>{{ p }}</option>{% endfor %}
+      </select></label>
+    <label for="f-segment">Segment
+      <input id="f-segment" type="text" name="segment" value="{{ f.segment or '' }}" inputmode="numeric" autocomplete="off" placeholder="For example 004"></label>
+    <label for="f-section">Section
+      <input id="f-section" type="text" name="section" value="{{ f.section or '' }}" inputmode="numeric" autocomplete="off" placeholder="For example 1001"></label>
+    <label for="f-letter">Permit letter
+      <select id="f-letter" name="letter"><option value="">All letters</option>
+        {% for p in r.letters %}<option {% if f.letter == p %}selected{% endif %}>{{ p }}</option>{% endfor %}
+      </select></label>
+    <label for="f-action">What is needed
+      <select id="f-action" name="action"><option value="">Everything</option>
+        {% for a in r.actions %}<option {% if f.action == a %}selected{% endif %}>{{ a }}</option>{% endfor %}
+      </select></label>
     {% if user.sees_everything %}
     <label for="f-engineer">Engineer
       <select id="f-engineer" name="engineer"><option value="">Any engineer</option>

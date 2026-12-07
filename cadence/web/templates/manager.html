@@ -11,23 +11,25 @@
       {% if stale_total %}{{ stale_total }} {{ 'has' if stale_total == 1 else 'have' }} waited too long.{% else %}None have waited too long.{% endif %}
       {% if s.unassigned %}{{ s.unassigned }} {{ 'has' if s.unassigned == 1 else 'have' }} no engineer.{% endif %}</p>
   </div>
-  <div class="page-actions">{% if workflow_owned %}<a class="btn" href="/admin/lp-updates.csv">Download Light Plan updates</a>{% endif %}<a class="btn" href="/api/manager/summary">{{ icon('file-json') }}Open as JSON</a></div>
+  <div class="page-actions">{% if workflow_owned %}<a class="btn" href="/admin/lp-updates.csv">{{ icon('download') }}Download Light Plan updates</a>{% endif %}<a class="btn btn-ghost" href="/api/manager/summary">{{ icon('file-json') }}Open as JSON</a></div>
 </div>
 
 {% set a = s.attention %}
-<section aria-labelledby="attn-h" class="attention">
-  <h2 id="attn-h" class="sr-only">Needs you</h2>
-  <a class="attn{% if a.todo %} is-hot{% endif %}" href="/todo"><span class="attn-n">{{ a.todo }}</span><span class="attn-l">on your to-do</span></a>
-  <a class="attn{% if a.late_engineer %} is-hot{% endif %}" href="/?court=engineer&amp;stale=only"><span class="attn-n">{{ a.late_engineer }}</span><span class="attn-l">late with engineering</span></a>
-  <a class="attn{% if a.late_vendor %} is-hot{% endif %}" href="/?court=vendor&amp;stale=only"><span class="attn-n">{{ a.late_vendor }}</span><span class="attn-l">late with vendors</span></a>
+<section aria-labelledby="attn-h" class="attention-panel">
+  <h2 id="attn-h">Needs attention</h2>
+  <div class="attention">
+  <a class="attn attn-primary{% if a.todo %} is-hot{% endif %}" href="/todo"><span class="attn-l">On your to-do</span><span class="attn-n">{{ a.todo }}</span>{{ icon('list-checks') }}</a>
+  <a class="attn{% if a.late_engineer %} is-hot{% endif %}" href="/?court=engineer&amp;stale=only"><span class="attn-l">Late with engineering</span><span class="attn-n">{{ a.late_engineer }}</span>{{ icon('pencil-ruler') }}</a>
+  <a class="attn{% if a.late_vendor %} is-hot{% endif %}" href="/?court=vendor&amp;stale=only"><span class="attn-l">Late with vendors</span><span class="attn-n">{{ a.late_vendor }}</span>{{ icon('hammer') }}</a>
   {% if not workflow_owned %}<a class="attn" href="/?court=any&amp;decision=pending"><span class="attn-n">{{ a.waiting_light_plan }}</span><span class="attn-l">waiting for Light Plan</span></a>
   <a class="attn{% if a.light_plan_disagrees %} is-hot{% endif %}" href="/exceptions?code=DECISION_NOT_IN_EXPORT"><span class="attn-n">{{ a.light_plan_disagrees }}</span><span class="attn-l">Light Plan disagrees</span></a>
   {% endif %}
-  <a class="attn" href="/reengineering"><span class="attn-n">{{ a.reengineering_open }}</span><span class="attn-l">in re-engineering</span></a>
+  <a class="attn" href="/reengineering"><span class="attn-l">In re-engineering</span><span class="attn-n">{{ a.reengineering_open }}</span>{{ icon('rows-3') }}</a>
+  </div>
 </section>
 
-<section aria-labelledby="route-h">
-  <h2 id="route-h" class="sr-only">Jobs at each stop of the route</h2>
+<section aria-labelledby="route-h" class="route-panel">
+  <h2 id="route-h">Engineering route</h2>
   <ol class="route is-flow">
     {% for p in s.pipeline %}
     <li>
@@ -83,7 +85,7 @@
 
 <section class="section" aria-labelledby="mk-h">
   <h2 id="mk-h">Where work sits, by market</h2>
-  <p class="muted">Darker cells hold more jobs. Open a number to see them.</p>
+  <p class="muted">More shading means more jobs. Open a number to see them.</p>
   {% set biggest = namespace(v=1) %}
   {% for m in s.markets %}{% for c in grid_courts %}{% if s.court_by_market[m][c] > biggest.v %}{% set biggest.v = s.court_by_market[m][c] %}{% endif %}{% endfor %}{% endfor %}
   <div class="table-wrap" tabindex="0" role="region" aria-label="Jobs by market and court"><table class="grid dense">

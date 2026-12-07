@@ -76,7 +76,7 @@ def test_shared_password_unlocks_workspace_and_all_five_roles():
         assert client.get("/ai-analysis").status_code == 200
 
         for short_name, role, page_name in (
-            ("admin", "Admin One", "Team"),
+            ("admin", "Admin One", "Imports"),
             ("engineer", "Engineer One", "My list"),
             ("manager", "Manager One", "Team"),
             ("permit", "Permitting One", "My list"),
@@ -91,6 +91,7 @@ def test_shared_password_unlocks_workspace_and_all_five_roles():
             assert role in signed_in.text and page_name in signed_in.text
             assert "Switch role" in signed_in.text
             if short_name == "admin":
+                assert signed_in.url.path == "/admin/imports"
                 imports = client.get("/admin/imports")
                 assert imports.status_code == 200 and "Practice the first import" in imports.text
                 assert client.get("/admin/lp-updates.csv").status_code == 200

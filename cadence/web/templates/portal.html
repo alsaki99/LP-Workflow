@@ -3,29 +3,26 @@
 {% block title %}Workspace{% endblock %}
 {% block content %}
 <section class="portal" aria-labelledby="portal-title">
-  <p class="portal-kicker">LP-Workflow workspace</p>
   <h1 id="portal-title">Choose a workspace</h1>
-  <p class="lead">Explore analysis or choose a role in the sample LP workflow.</p>
+  <p class="lead">Open the workflow demo or review the analysis workspace.</p>
   <div class="portal-grid">
     <a class="portal-card portal-card-analysis" href="{{ analysis_url or '/ai-analysis' }}"{% if analysis_url %} target="_blank" rel="noopener noreferrer"{% endif %}>
       <span class="portal-card-icon" aria-hidden="true">{{ icon('search') }}</span>
       <span class="portal-card-body">
-        <span class="portal-eyebrow">Workspace one</span>
         <span class="portal-card-title">AI Analysis</span>
-        <span class="portal-card-copy">Review a sample analysis overview and open the linked analysis workspace.</span>
+        <span class="portal-card-copy">Open the companion workspace for permit and authority analysis.</span>
         <span class="portal-card-action">Open AI Analysis {{ icon('chevron-right') }}</span>
       </span>
     </a>
     <a class="portal-card portal-card-workflow" href="/login">
       <span class="portal-card-icon" aria-hidden="true">{{ icon('list-checks') }}</span>
       <span class="portal-card-body">
-        <span class="portal-eyebrow">Workspace two</span>
         <span class="portal-card-title">LP-Workflow</span>
-        <span class="portal-card-copy">Explore sample projects, stage queues, decisions and team progress.</span>
+        <span class="portal-card-copy">Work sample projects through design, engineering review, permits, and closeout.</span>
         <span class="portal-card-action">Choose a demo role {{ icon('chevron-right') }}</span>
       </span>
     </a>
   </div>
-  <p class="portal-note"><a href="/demo-scenarios">Browse workflow test scenarios</a>. All LP-Workflow records are synthetic and changes are temporary.</p>
+  <p class="portal-note"><a href="/demo-scenarios">Browse workflow test scenarios</a></p>
 </section>
 {% endblock %}

@@ -1,8 +1,17 @@
 {% extends "base.html" %}
+{% from "_macros.html" import icon %}
 {% block title %}Sign in{% endblock %}
+{% block page_class %}role-page{% endblock %}
 {% block content %}
-<div class="login">
-  <p class="crumb"><a href="/">Back to the workspace choices</a></p>
+{% set role_details = {
+  'admin': ('upload', 'Practice an import and review its history.'),
+  'engineer': ('pencil-ruler', 'Review submissions and return redlines.'),
+  'manager': ('users', 'Assign work and follow the team’s queue.'),
+  'permitting': ('stamp', 'Track submissions, decisions, and issuance.'),
+  'vendor': ('hammer', 'Set forecasts and return drawings.')
+} %}
+<div class="login role-picker">
+  <p class="crumb"><a href="/">{{ icon('chevron-left') }} Workspaces</a></p>
   <h1>Choose a role</h1>
   {% if demo_mode %}
   <p class="lead">Choose a role to explore the sample data, or <a href="/demo-scenarios">browse the test scenarios</a>.</p>
@@ -13,9 +22,11 @@
     <input type="hidden" name="csrf" value="{{ csrf }}">
     <input type="hidden" name="next" value="{{ next }}">
     {% for u in users %}
+    {% set glyph, detail = role_details.get(u.roles|first, ('users', '')) %}
     <button class="user-pick" type="submit" name="user_id" value="{{ u.id }}">
-      <span class="avatar" aria-hidden="true">{{ u.name[:1] }}</span>
-      <span><span class="user-name">{{ u.name }}</span><span class="user-meta">{{ u.roles|join(', ') }}{% if not demo_mode %}, {{ u.id }}{% endif %}</span></span>
+      <span class="avatar" aria-hidden="true">{{ icon(glyph) }}</span>
+      <span class="user-pick-copy"><span class="user-name">{{ u.name }}</span><span class="user-meta">{% if demo_mode %}{{ detail }}{% else %}{{ u.roles|join(', ') }}, {{ u.id }}{% endif %}</span></span>
+      {{ icon('chevron-right') }}
     </button>
     {% endfor %}
   </form>

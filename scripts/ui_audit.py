@@ -152,10 +152,11 @@ async def run(args) -> int:
                     if overflow > 0:
                         problems.append(f"{tag}: scrolls sideways by {overflow}px")
                     font_ok = await page.evaluate(
-                        "document.fonts.check('16px \"Atkinson Hyperlegible Next\"')"
+                        "document.fonts.ready.then(() => [...document.fonts].some(face => "
+                        "face.family.includes('IBM Plex Sans') && face.status === 'loaded'))"
                     )
                     if not font_ok:
-                        problems.append(f"{tag}: the Atkinson font did not load")
+                        problems.append(f"{tag}: IBM Plex Sans did not load")
 
                     await page.evaluate(axe_src)
                     result = await page.evaluate(

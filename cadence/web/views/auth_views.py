@@ -31,7 +31,7 @@ def login_page(request: Request, next: str | None = None, c: AppContext = Depend
     return render(
         request,
         "login.html",
-        {"users": users, "next": _safe_next(next, "/queue" if demo else "/")},
+        {"users": users, "next": _safe_next(next, "" if demo else "/")},
     )
 
 
@@ -51,7 +51,11 @@ def login(
     request.session.clear()  # new session on login
     request.session[SESSION_USER] = user.id
     request.session["csrf"] = token
-    fallback = "/queue" if c.settings.auth_mode == "demo" else "/"
+    fallback = "/"
+    if c.settings.auth_mode == "demo":
+        fallback = "/queue"
+        if user.has_role("admin"):
+            fallback = "/admin/imports"
     return RedirectResponse(_safe_next(next, fallback), status_code=303)
 
 
