@@ -19,6 +19,7 @@ COLUMNS = (
     "Engineering status", "Permit status", "Permit number", "With", "Waiting on", "What is needed",
     "Stop on the route", "Days waiting", "Days counted as", "Waiting is a minimum", "Late",
     "Late after (days)", "Assigned to", "Rule",
+    "Redline return due", "Vendor promised date",
 )  # fmt: skip
 _STAGE = {s.id: s.label for s in STAGES}
 
@@ -40,6 +41,7 @@ def row_for(w: WorkItem, names: dict[str, str]) -> list:
         "Yes" if w.age_is_at_least else "No",
         "Yes" if w.is_stale else "No", "" if w.stale_days is None else w.stale_days,
         "; ".join(names.get(p, p) for p in people), w.rule_id or "",
+        w.redline_due, w.vendor_forecast,
     ]  # fmt: skip
 
 

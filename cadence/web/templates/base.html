@@ -23,6 +23,7 @@
     {% if user %}
     <nav class="mainnav" aria-label="Main">
       {% if demo_mode %}<a href="/" {% if nav == '/' and not request.url.query %}aria-current="page"{% endif %}>Workspaces</a>{% endif %}
+      {% if demo_mode %}<a href="/demo-scenarios" {% if nav == '/demo-scenarios' %}aria-current="page"{% endif %}>Test scenarios</a>{% endif %}
       {% if user.has_role('engineer', 'permitting', 'vendor') %}<a href="{{ '/queue' if demo_mode else '/' }}" {% if nav == '/queue' or (nav == '/' and (not demo_mode or request.url.query)) %}aria-current="page"{% endif %}>{{ icon('list-checks') }}My list</a>{% endif %}
       {% if user.sees_everything %}
         <a href="/manager" {% if nav == '/manager' %}aria-current="page"{% endif %}>{{ icon('users') }}Team</a>
@@ -57,6 +58,8 @@
   <div class="freshness-inner">
     {% if not has_data %}
       {{ icon('info') }}<span><strong>No data yet.</strong> An admin needs to import a Light Plan export.</span>
+    {% elif workflow_owned %}
+      {{ icon('shield-check') }}<span>Initial Light Plan export from {{ data_as_of|datetime }}. Later updates are recorded in LP-Workflow.</span>
     {% elif data_is_stale %}
       {{ icon('clock') }}<span><strong>Data may be out of date.</strong> The latest export is from {{ data_as_of|datetime }}, more than {{ stale_hours }} hours ago. Check Light Plan before acting.</span>
     {% else %}

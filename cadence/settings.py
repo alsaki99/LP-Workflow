@@ -29,6 +29,7 @@ class Settings(BaseSettings):
     demo_password: SecretStr | None = None
     base_url: str = "http://localhost:8000"
     ai_analysis_url: str = ""
+    import_mode: Literal["initial", "recurring"] = "initial"
     stale_data_hours: int = 30
     email_backend: Literal["file", "smtp", "disabled"] = "file"
     email_from: str = "cadence@example.com"

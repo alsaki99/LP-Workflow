@@ -120,6 +120,8 @@ def load_records(s: Session) -> WorkflowRecords:
             r.forecast_on,
             r.entered_by,
             r.entered_at,
+            r.decision_id,
+            r.vendor_assignment_id,
         )
         for r in s.scalars(select(VendorForecastRow).order_by(VendorForecastRow.id))
     ]
@@ -242,7 +244,11 @@ class NewDecision:
 
 
 def record_decision(
-    sessions: sessionmaker[Session], new: NewDecision, seen_decision_id: int | None
+    sessions: sessionmaker[Session],
+    new: NewDecision,
+    seen_decision_id: int | None,
+    *,
+    assignment_id: int | None = None,
 ) -> int:
     """Append one decision to the chain. `seen_decision_id` is the latest decision on this job the
     person saw; if another one was recorded since, refuse instead of deciding twice."""
@@ -253,6 +259,12 @@ def record_decision(
         )
         if (latest_here or None) != (seen_decision_id or None):
             raise Conflict(new.job_key)
+        if assignment_id is not None:
+            assigned = s.scalar(
+                select(func.max(JobAssignmentRow.id)).where(JobAssignmentRow.job_key == new.job_key)
+            )
+            if (assigned or 0) != assignment_id:
+                raise Conflict(new.job_key)
         last = s.scalars(select(DecisionRow).order_by(DecisionRow.id.desc()).limit(1)).first()
         prev = last.row_hash if last else GENESIS
         fields = new.__dict__ | {
@@ -373,6 +385,7 @@ def change_markets(sessions, base, changes: list[dict], by: str, at: datetime) -
 
 def add_assignment(sessions, **kw) -> None:
     with sessions.begin() as s:
+        _lock(s)
         s.add(JobAssignmentRow(**kw))
     log.info("job reassigned job=%s role=%s", kw.get("job_id"), kw.get("role"))
 

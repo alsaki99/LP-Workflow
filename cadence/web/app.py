@@ -137,7 +137,13 @@ def create_app(settings: Settings | None = None, clock: Clock | None = None) -> 
 
         create_all(engine)
         seed_demo_state(sessions, settings, clock)
-    reader = Reader(sessions, config, clock, settings.stale_data_hours)
+    reader = Reader(
+        sessions,
+        config,
+        clock,
+        settings.stale_data_hours,
+        workflow_owned=settings.import_mode == "initial",
+    )
     users_fn = lambda: config.get().users  # noqa: E731
     if settings.auth_mode == "none":
         auth = NoAuthProvider(users_fn)
@@ -218,6 +224,13 @@ def create_app(settings: Settings | None = None, clock: Clock | None = None) -> 
             "data_is_stale": view.data_is_stale,
             "config_ok": reader.config.error is None,
         }
+
+    if settings.auth_mode == "demo":
+        from cadence.demo_scenarios import SCENARIOS
+
+        @app.get("/demo-scenarios", include_in_schema=False)
+        def demo_scenarios(request: Request):
+            return render(request, "demo_scenarios.html", {"scenario_groups": SCENARIOS})
 
     @app.get("/ai-analysis", include_in_schema=False)
     def ai_analysis(request: Request):

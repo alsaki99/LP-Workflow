@@ -30,9 +30,9 @@ app. When it is empty, the tile opens a local sample page that clearly labels it
 * The home page splits into AI Analysis and LP-Workflow. Use **Workspaces** to return to it from a role.
 * Sign in with the shared username and password, then choose engineer, manager, permitting or vendor.
   Use **Switch role** to return to the role picker. Demo access lasts 12 hours by default.
-* Startup generates two randomized synthetic exports in temporary storage and imports them into an
-  in-memory SQLite database. This gives the stage queues, manager rollups and performance pages sample
-  history without a database service or durable records.
+* **Test scenarios** lists 18 named fictional projects. Each project gives the starting role and a task
+  to try. Names and job IDs stay the same across deployments. The rest of the sample queue is generated
+  at startup, and the demo seeds one opening snapshot into in-memory SQLite.
 * Workflow actions work against that in-memory data and disappear when the Vercel instance restarts.
   The demo never sends updates to Light Plan and has email disabled.
 

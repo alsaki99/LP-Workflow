@@ -1,0 +1,216 @@
+"""The opening export and the daily workflow owned by the app."""
+
+import csv
+import io
+import json
+from concurrent.futures import ThreadPoolExecutor
+
+import pytest
+from fastapi.testclient import TestClient
+
+from cadence.settings import Settings
+from cadence.store.importer import import_file
+from cadence.web.app import create_app
+from tests.conftest import ADMIN, ENGINEER, ENGINEER2, MANAGER, PERMITTING, as_user
+from tests.test_web import csrf_of
+
+JOB = "MKTA1.A01.001.0001.A"
+OTHER = "MKTA1.A01.001.0002.A"
+VENDOR = "vendor.one@example.com"
+
+
+def row(key, objectid, **changes):
+    return {
+        "objectid": objectid,
+        "permitname": key,
+        "status": "Engineering Received",
+        "permitstatus": "Not Started",
+        "market": "MKTA1",
+        "engineering_vendor": "Vendor A",
+        "engineering_received": "2026-11-23",
+    } | changes
+
+
+@pytest.fixture
+def opening(settings, sessions, clock):
+    config = settings.model_copy(
+        update={"import_mode": Settings.model_fields["import_mode"].default}
+    )
+    with TestClient(create_app(config, clock)) as client:
+        yield client
+
+
+def upload(client, name, rows):
+    as_user(client, ADMIN)
+    csrf = csrf_of(client.get("/admin/imports").text)
+    return client.post(
+        "/admin/imports", data={"csrf": csrf}, files={"file": (name, json.dumps(rows))}
+    )
+
+
+def record(client, user, action, *, seen=None, reason="", key=JOB):
+    as_user(client, user)
+    page = client.get(f"/items/{key}")
+    if seen is None:
+        item = client.get(f"/api/items/{key}").json()["work_item"]
+        seen = item["decision_id"] or ""
+    return client.post(
+        f"/items/{key}/decide",
+        follow_redirects=False,
+        data={
+            "action": action,
+            "seen_decision": seen,
+            "reason_text": reason,
+            "csrf": csrf_of(page.text),
+        },
+    )
+
+
+def current(client, user=MANAGER):
+    return as_user(client, user).get(f"/api/items/{JOB}").json()
+
+
+def test_initial_upload_rejects_bad_inputs_then_locks_after_a_success(
+    opening, sessions, clock, tmp_path
+):
+    valid = [row(JOB, 1)]
+    assert upload(opening, "opening-11-23-2026_09_00_00.json", []).status_code == 400
+    broken = [row(JOB, 1), row(OTHER, 2, market="")]
+    assert upload(opening, "opening-11-23-2026_09_00_00.json", broken).status_code == 400
+    assert upload(opening, "opening-12-01-2026_09_00_00.json", valid).status_code == 400
+    assert as_user(opening, ADMIN).get("/health").json()["latest_import"] is None
+
+    response = upload(opening, "opening-11-23-2026_09_00_00.json", valid)
+    assert response.status_code == 200 and 'name="file"' not in response.text
+    assert current(opening)["work_item"]["status"] == "Engineering Received"
+    assert as_user(opening, ADMIN).get("/health").json()["data_is_stale"] is False
+
+    replacement = [row(JOB, 1, status="Engineering Approved")]
+    assert upload(opening, "later-11-24-2026_09_00_00.json", replacement).status_code == 409
+    later = tmp_path / "later-11-24-2026_09_00_00.json"
+    later.write_text(json.dumps(replacement), encoding="utf-8")
+    assert (
+        import_file(later, sessions, clock, force_backfill=True, initial_only=True).status
+        == "refused"
+    )
+    assert current(opening)["work_item"]["status"] == "Engineering Received"
+
+
+def test_two_different_opening_imports_cannot_both_succeed(sessions, clock, tmp_path):
+    paths = [tmp_path / f"opening-11-23-2026_0{n}_00_00.json" for n in (8, 9)]
+    for objectid, path in enumerate(paths, start=1):
+        path.write_text(json.dumps([row(JOB, objectid)]), encoding="utf-8")
+    with ThreadPoolExecutor(2) as pool:
+        first, second = (
+            pool.submit(import_file, path, sessions, clock, initial_only=True) for path in paths
+        )
+        assert {first.result().status, second.result().status} == {"ok", "refused"}
+
+
+def test_job_scoped_assignment_and_all_local_handoffs(opening):
+    assert upload(
+        opening, "opening-11-23-2026_09_00_00.json", [row(JOB, 1), row(OTHER, 2)]
+    ).is_success
+    as_user(opening, MANAGER)
+    csrf = csrf_of(opening.get(f"/items/{JOB}").text)
+    response = opening.post(
+        f"/items/{JOB}/assign",
+        follow_redirects=False,
+        data={
+            "role": "engineer",
+            "person": ENGINEER2,
+            "reason_text": "Synthetic specialist review",
+            "csrf": csrf,
+        },
+    )
+    assert response.status_code == 303
+    queue = as_user(opening, ENGINEER2).get("/api/queue").json()["items"]
+    assert [item["job_key"] for item in queue] == [JOB]
+    assert opening.get(f"/api/items/{OTHER}").status_code == 403
+    assert "Send back with a redline" in opening.get(f"/items/{JOB}").text
+
+    assert record(opening, ENGINEER2, "send_back", reason="Synthetic redline").status_code == 303
+    assert current(opening)["work_item"]["court"] == "vendor"
+    assert record(opening, ENGINEER, "submit_drawings").status_code == 409
+    assert record(opening, VENDOR, "submit_drawings").status_code == 303
+    review = current(opening, ENGINEER2)
+    assert review["work_item"]["court"] == "engineer"
+    assert review["record"]["engineering_received"] == "2026-11-24"
+    copied = as_user(opening, MANAGER).get("/admin/lp-updates.csv").text.lstrip("\ufeff")
+    assert next(csv.DictReader(io.StringIO(copied)))["set_status"] == "Engineering Received"
+    assert record(opening, ENGINEER2, "approve", seen=0).status_code == 409
+    assert record(opening, ENGINEER2, "approve").status_code == 303
+
+    assert record(opening, PERMITTING, "submit_permit").status_code == 303
+    assert current(opening)["work_item"]["court"] == "authority"
+    assert (
+        record(
+            opening, PERMITTING, "reject_permit", reason="Synthetic authority comment"
+        ).status_code
+        == 303
+    )
+    assert (
+        record(opening, ENGINEER2, "send_back", reason="Synthetic second redline").status_code
+        == 303
+    )
+    assert record(opening, VENDOR, "submit_drawings").status_code == 303
+    assert record(opening, ENGINEER2, "approve").status_code == 303
+    assert current(opening)["work_item"]["court"] == "permitting"
+    assert record(opening, PERMITTING, "submit_permit").status_code == 303
+    assert record(opening, PERMITTING, "approve_permit").status_code == 303
+    assert record(opening, PERMITTING, "issue_permit").status_code == 303
+    assert record(opening, VENDOR, "receive_as_builts").status_code == 303
+    state = current(opening)["work_item"]
+    assert (state["stage"], state["decision_sync"]) == ("complete", "recorded")
+    ready = opening.get("/admin/lp-updates.csv").text.lstrip("\ufeff")
+    (mirror,) = csv.DictReader(io.StringIO(ready))
+    assert mirror["job_id"] == JOB
+    assert mirror["set_status"] == "Engineering Approved"
+    assert mirror["set_permit_status"] == "Permit Issued"
+    assert mirror["set_as_builts_received"] == "2026-11-24"
+
+
+def test_forecast_stays_with_its_vendor_and_redline_round(opening):
+    rows = [row(JOB, 1), row(OTHER, 2, engineering_vendor="Vendor B")]
+    assert upload(opening, "opening-11-23-2026_09_00_00.json", rows).is_success
+
+    def set_forecast():
+        as_user(opening, VENDOR)
+        csrf = csrf_of(opening.get(f"/items/{JOB}").text)
+        response = opening.post(
+            f"/items/{JOB}/forecast",
+            follow_redirects=False,
+            data={
+                "csrf": csrf,
+                "forecast_on": "2026-12-15",
+            },
+        )
+        assert response.status_code == 303
+        assert current(opening)["work_item"]["vendor_forecast"] == "2026-12-15"
+
+    def assign_vendor(vendor):
+        as_user(opening, MANAGER)
+        csrf = csrf_of(opening.get(f"/items/{JOB}").text)
+        response = opening.post(
+            f"/items/{JOB}/assign",
+            follow_redirects=False,
+            data={
+                "csrf": csrf,
+                "role": "vendor",
+                "person": vendor,
+                "reason_text": "Synthetic reassignment",
+            },
+        )
+        assert response.status_code == 303
+        assert current(opening)["work_item"]["vendor_forecast"] is None
+
+    assert record(opening, ENGINEER, "send_back", reason="First synthetic round").status_code == 303
+    set_forecast()
+    assign_vendor("Vendor B")
+    assign_vendor("Vendor A")
+    set_forecast()
+    assert record(opening, VENDOR, "submit_drawings").status_code == 303
+    assert (
+        record(opening, ENGINEER, "send_back", reason="Second synthetic round").status_code == 303
+    )
+    assert current(opening)["work_item"]["vendor_forecast"] is None

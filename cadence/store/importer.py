@@ -14,6 +14,7 @@ from sqlalchemy import delete, func, insert, select, text
 from sqlalchemy.orm import Session, sessionmaker
 
 from cadence.core.clock import Clock
+from cadence.core.vocab import MISSING_REQUIRED_FIELD
 from cadence.ingest import IngestError, read_any
 from cadence.ingest.base import sha256_of, taken_at_for
 from cadence.lessons.capture import capture_candidates
@@ -58,7 +59,9 @@ def _lock_imports(s: Session) -> None:
         s.execute(text("BEGIN IMMEDIATE"))
 
 
-def _precheck(s: Session, path: Path, sha: str, force_backfill: bool) -> ImportOutcome | None:
+def _precheck(
+    s: Session, path: Path, sha: str, force_backfill: bool, initial_only: bool
+) -> ImportOutcome | None:
     name = path.name
     existing = s.scalars(select(ImportRow).where(ImportRow.file_sha256 == sha)).first()
     if existing is not None and existing.status == "ok":
@@ -73,6 +76,12 @@ def _precheck(s: Session, path: Path, sha: str, force_backfill: bool) -> ImportO
         s.delete(existing)
         s.flush()
     prev = latest_import(s)
+    if initial_only and prev is not None:
+        return ImportOutcome(
+            "refused",
+            "The initial export is already loaded. Record further changes in LP-Workflow.",
+            source_name=name,
+        )
     taken = taken_at_for(path)
     if prev is not None and taken <= prev.taken_at and not force_backfill:
         return ImportOutcome(
@@ -93,6 +102,7 @@ def import_file(
     emit_removed: bool = True,
     capture_lessons: bool = True,
     imported_by: str | None = None,
+    initial_only: bool = False,
 ) -> ImportOutcome:
     path = Path(path)
     name = path.name
@@ -104,10 +114,12 @@ def import_file(
     try:
         with sessions.begin() as s:
             _lock_imports(s)  # checks and the import below see one consistent database
-            early = _precheck(s, path, sha, force_backfill)
+            early = _precheck(s, path, sha, force_backfill, initial_only)
             if early is not None:
                 return early
-            outcome = _run(s, path, sha, clock, emit_removed, capture_lessons, imported_by)
+            outcome = _run(
+                s, path, sha, clock, emit_removed, capture_lessons, imported_by, initial_only
+            )
         log.info(
             "import ok id=%s records=%s issues=%s events=%s",
             outcome.import_id,
@@ -145,9 +157,21 @@ def _run(
     emit_removed: bool,
     capture_lessons: bool,
     imported_by: str | None,
+    initial_only: bool,
 ) -> ImportOutcome:
     batch = read_any(path)
     norm = normalize(batch, clock)
+    if initial_only:
+        if batch.taken_at > clock.now():
+            raise IngestError(
+                "The export date is in the future. Check the original export timestamp."
+            )
+        missing = sum(i.code == MISSING_REQUIRED_FIELD for i in norm.issues)
+        if not norm.records or missing:
+            raise IngestError(
+                f"The opening export must contain valid jobs. {missing} rows lack required fields. "
+                "Correct the source export and try again."
+            )
     issues = norm.issues + check(norm.records, clock)
     dd = dedupe(norm.records)
     issues += dd.issues

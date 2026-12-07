@@ -4,6 +4,7 @@ import secrets
 import pytest
 from fastapi.testclient import TestClient
 
+from cadence.demo_scenarios import SCENARIOS
 from cadence.settings import Settings
 from cadence.web.app import StartupError, check_startup, create_app
 from cadence.web.demo_access import ACCESS_COOKIE, ACCESS_PATH
@@ -89,3 +90,38 @@ def test_shared_password_unlocks_workspace_and_all_four_roles():
             assert "Choose a role" in client.get("/login").text
             signed_out = client.post("/logout", data={"csrf": csrf_token(signed_in)})
             assert "Choose a role" in signed_out.text
+
+
+def test_named_demo_scenarios_are_seeded_and_searchable(clock):
+    app = create_app(demo_settings(), clock)
+    named = [case for group in SCENARIOS.values() for case in group]
+    view = app.state.ctx.view()
+    for case in named:
+        found = [job for job in view.work_items if job.job_id == case.job_id]
+        assert len(found) == (2 if case.duplicates else 1), case.title
+        assert all(
+            job.project_title == case.title and job.court == case.court for job in found
+        ), case.title
+    assert len(view.work_items) >= 200
+
+    with TestClient(app, base_url="https://demo.example.com") as client:
+        response = client.get("/demo-scenarios", follow_redirects=False)
+        assert response.headers["location"] == ACCESS_PATH
+        client.post(
+            ACCESS_PATH,
+            data={
+                "username": "sample-user",
+                "password": PASSWORD,
+                "csrf": csrf_token(client.get(ACCESS_PATH)),
+            },
+        )
+        page = client.get("/demo-scenarios")
+        assert page.status_code == 200 and all(case.title in page.text for case in named)
+        client.post(
+            "/login",
+            data={"user_id": "manager.one@example.com", "csrf": csrf_token(client.get("/login"))},
+        )
+        response = client.get("/find", params={"q": "Copperline Crossing"}, follow_redirects=False)
+        assert response.headers["location"] == "/items/MKTB1.D02.001.0001.A"
+        report = client.get("/find", params={"q": "Moss Landing Duplicate"})
+        assert "2 jobs match" in report.text

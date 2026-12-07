@@ -4,6 +4,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 export CADENCE_DATABASE_URL="${CADENCE_DATABASE_URL:-sqlite:///data/demo.db}"
+export CADENCE_IMPORT_MODE=recurring
 if [ ! -f .env ]; then
   cp .env.example .env
   python3 - <<'PY'

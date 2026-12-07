@@ -80,6 +80,7 @@ def build_work_items(
                 market=it.market,
                 vendor=it.vendor,
                 project=jid.project if jid else it.project,
+                project_title=it.project if jid and it.project != jid.project else None,
                 municipality=it.municipality,
                 status=it.status,
                 permit_status=it.permit_status,

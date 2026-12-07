@@ -511,7 +511,7 @@ def test_csv_cells_cannot_run_as_formulas_and_never_include_notes():
     for bad in ("=1+1", "+cmd", "-2+3", "@SUM(A1)", "\tx", "\rx"):
         assert safe_cell(bad).startswith("'"), bad
     assert safe_cell("Vendor A") == "Vendor A" and safe_cell(None) == "" and safe_cell(7) == "7"
-    assert not any("note" in c.lower() or "redline" in c.lower() for c in COLUMNS)
+    assert not any("note" in c.lower() or "redline summary" in c.lower() for c in COLUMNS)
 
 
 def test_a_hostile_vendor_name_is_neutralized_in_the_export(settings, clock, sessions, tmp_path):

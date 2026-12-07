@@ -30,6 +30,7 @@
     <tr class="{% if w.is_stale %}row-stale{% endif %}"><td data-label="Job ID">{{ jid(w.job_key, true) }}</td><td data-label="Market">{{ w.market }}</td><td data-label="Needed">{{ w.action }}</td><td class="num" data-label="Waiting">{{ age(w) }}</td><td data-label="Assign">{{ assign_form(w, 'engineer', engineers, '/todo#unassigned') }}</td></tr>
     {% endfor %}</tbody></table></div>
   {{ more(unassigned_engineer|length, limit) }}
+  {% if unassigned_engineer|length > limit %}<p><a href="/?court=engineer&amp;assigned=none">Open all unassigned engineering jobs</a></p>{% endif %}
   {% else %}<p class="muted">None.</p>{% endif %}
 </section>
 
@@ -42,6 +43,7 @@
     <tr class="{% if w.is_stale %}row-stale{% endif %}"><td data-label="Job ID">{{ jid(w.job_key, true) }}</td><td data-label="Market">{{ w.market }}</td><td data-label="Needed">{{ w.action }}</td><td class="num" data-label="Waiting">{{ age(w) }}</td><td data-label="Assign">{{ assign_form(w, 'permitting', permitting, '/todo#permitting') }}</td></tr>
     {% endfor %}</tbody></table></div>
   {{ more(unassigned_permitting|length, limit) }}
+  {% if unassigned_permitting|length > limit %}<p><a href="/?court=permitting&amp;assigned=none">Open all unassigned permitting jobs</a></p>{% endif %}
   {% else %}<p class="muted">None.</p>{% endif %}
 </section>
 

@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}Workflow test scenarios{% endblock %}
+{% block content %}
+<div class="page-head"><div>
+  <h1>Workflow test scenarios</h1>
+  <p class="lead">Pick a fictional project and try the handoff. Use Switch role to check what the next person sees. Find a project again by name or job ID.</p>
+</div></div>
+{% for group, scenarios in scenario_groups.items() %}
+<section class="section" aria-labelledby="cases-{{ loop.index }}">
+  <h2 id="cases-{{ loop.index }}">{{ group }}</h2>
+  <div class="table-wrap" tabindex="0" role="region" aria-label="{{ group }}"><table class="grid stack">
+    <thead><tr><th scope="col">Project</th><th scope="col">Start as</th><th scope="col">What to try</th></tr></thead>
+    <tbody>{% for case in scenarios %}
+      {% set destination = '/find?' ~ urlencode({'q': case.job_id}) %}
+      <tr>
+        <td data-label="Project"><a href="{{ destination if user and user.name == case.persona else '/login?' ~ urlencode({'next': destination}) }}">{{ case.title }}</a><div class="sub">{{ case.job_id }}</div></td>
+        <td data-label="Start as">{{ case.persona }}</td>
+        <td data-label="What to try">{{ case.task }}</td>
+      </tr>
+    {% endfor %}</tbody>
+  </table></div>
+</section>
+{% endfor %}
+{% endblock %}

@@ -21,7 +21,9 @@ class JsonAdapter:
             ) from e
         if isinstance(data, dict):
             if isinstance(data.get("features"), list):
-                data = [f.get("attributes", f) for f in data["features"] if isinstance(f, dict)]
+                data = [
+                    f.get("attributes", f) if isinstance(f, dict) else f for f in data["features"]
+                ]
             elif isinstance(data.get("records"), list):
                 data = data["records"]
         if not isinstance(data, list) or not all(isinstance(r, dict) for r in data):

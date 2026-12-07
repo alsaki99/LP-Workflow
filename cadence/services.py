@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import logging
 import threading
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta
 from pathlib import Path
 
@@ -51,6 +51,7 @@ class DataView:
     base_markets: MarketMap | None = (
         None  # the Markets & people page (or markets.yaml), without cover
     )
+    workflow_owned: bool = False
 
     @property
     def by_key(self) -> dict[str, WorkItem]:
@@ -112,11 +113,14 @@ class Reader:
         config: ConfigProvider,
         clock: Clock,
         stale_data_hours: int = 30,
+        *,
+        workflow_owned: bool = False,
     ):
         self.sessions = sessions
         self.config = config
         self.clock = clock
         self.stale_hours = stale_data_hours
+        self.workflow_owned = workflow_owned
         self._key: tuple | None = None
         self._view: DataView | None = None
         self._lock = threading.Lock()
@@ -147,22 +151,52 @@ class Reader:
     def _is_stale(self, latest: ImportRow | None) -> bool:
         if latest is None:
             return True
-        return self.clock.now() - latest.taken_at > timedelta(hours=self.stale_hours)
+        return not self.workflow_owned and (
+            self.clock.now() - latest.taken_at > timedelta(hours=self.stale_hours)
+        )
 
     def _build(self, s: Session, latest: ImportRow | None, cfg: AppConfig) -> DataView:
         if latest is None:
-            return DataView(None, None, None, True, markets=cfg.markets)
+            return DataView(
+                None, None, None, True, workflow_owned=self.workflow_owned, markets=cfg.markets
+            )
         items = load_current_items(s)
         records = wf_store.load_records(s)
         today = self.clock.today()
         base_markets = wf.market_state(cfg.markets, records.market_changes)
         markets, coverers = wf.effective_markets(base_markets, records.covers, today)
-        ov = wf.overlay(items, records.decisions, latest.id, records.status_changes)
-        vo = wf.vendor_overlay(ov.items, records.assignments, latest.id)
+        eligible = {
+            role: {u.id for u in cfg.users.with_role(role)} for role in ("engineer", "permitting")
+        }
+        markets = MarketMap(
+            {
+                code: replace(
+                    market,
+                    engineers=tuple(uid for uid in market.engineers if uid in eligible["engineer"]),
+                    permitting=tuple(
+                        uid for uid in market.permitting if uid in eligible["permitting"]
+                    ),
+                )
+                for code, market in markets.markets.items()
+            }
+        )
+        overlay = wf.owned_overlay if self.workflow_owned else wf.overlay
+        ov = overlay(items, records.decisions, latest.id, records.status_changes)
+        vo = wf.vendor_overlay(
+            ov.items, records.assignments, latest.id, workflow_owned=self.workflow_owned
+        )
         built = build_work_items(vo.items, cfg.rules, markets, self.clock)
         effective = {i.job_key: i for i in vo.items}
         work_items = wf.finish(
-            built.items, effective, records, ov.latest, coverers, today, markets, vo.states
+            built.items,
+            effective,
+            records,
+            ov.latest,
+            coverers,
+            today,
+            markets,
+            vo.states,
+            eligible=eligible,
         )
         # a job a manager has given to someone is no longer "no engineer for this market"
         placed = {w.objectid for w in work_items if w.court == "engineer" and w.assignees}
@@ -182,6 +216,7 @@ class Reader:
             source_name=latest.source_name,
             data_as_of=latest.taken_at,
             data_is_stale=self._is_stale(latest),
+            workflow_owned=self.workflow_owned,
             row_count=latest.row_count,
             record_count=latest.record_count,
             items={i.job_key: i for i in items},

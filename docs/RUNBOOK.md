@@ -88,23 +88,20 @@ Every setting is an environment variable (or a line in `.env`) with the `CADENCE
 | `MAX_UPLOAD_MB` | `20` | Largest file the Imports page accepts |
 | `SESSION_HOURS` | `12` | Idle time before signing in again (section 11) |
 
-## 4. Importing real files
+## 4. Opening the workflow from Light Plan
 
-Real exports never go into the repository or into any AI tool. Do this on your own machine:
+Use the approved Light Plan export for the opening queue. Keep it in approved storage outside the repository and AI tools. On the workflow host, run:
 
 ```bash
 cadence import "path/to/engineering_editor-MM-DD-YYYY_HH_MM_SS.json"
 ```
 
-* Files must be imported **oldest first**. The date comes from the file name; otherwise from the file's
-  modified time. An older file is refused unless you pass `--force-backfill`.
-* The same file twice is skipped, not an error. Failed imports are rolled back and recorded.
+* Initial intake closes after the first successful import. Failed imports are recorded and may be corrected and retried.
 * `.csv` and `.xlsx` files with the same column names work too.
 * Or sign in as an admin and use the **Imports** page (up to 20 MB).
-* To import a folder: copy files to `data/incoming/` and run `cadence import-latest`.
+* After opening the queue, record job progress in LP-Workflow. Managers can use **Download Light Plan updates** on the Team page to copy the current state of changed jobs into Light Plan.
 
-**Start archiving the daily export now.** History (how long an item has been in a state, what changed)
-only exists from the first import onward.
+Historical exports can still be replayed against a separate test database with `CADENCE_IMPORT_MODE=recurring`. In that mode, load exports oldest first or use `cadence import-latest`.
 
 ## 5. Check the numbers before anyone sees a screen
 
@@ -266,14 +263,11 @@ Each job is a separate command that exits when it finishes; there is no schedule
 Schedule them from outside:
 
 ```cron
-# crontab: import after the daily export lands, then send digests
-30 9 * * 1-5  cd /path/to/cadence && docker compose run --rm importer
+# crontab: send a digest once the workflow is running
 45 9 * * 1-5  cd /path/to/cadence && docker compose run --rm digest
 ```
 
-On a company container host, use its scheduled-job feature to run the same two commands
-(`cadence import-latest`, `cadence digest run`). Decide the time with the team: a digest sent before
-the day's export is imported shows yesterday's data and will carry the stale-data warning.
+On a company container host, use its scheduled-job feature to run `cadence digest run`. Decide the time with the team based on when people update the workflow.
 
 `scripts/ci_docker.sh` builds the image and runs `config check` and the full test suite inside it.
 **The real build has not been run** (no registry access where this was built). `make image-sim` rebuilds what the

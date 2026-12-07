@@ -3,6 +3,7 @@
 {% block title %}{{ work_item.job_key }}{% endblock %}
 {% block content %}
 {% set w = work_item %}
+{% set shown_record = effective if workflow_owned else item %}
 <div class="crumb-row">
   <p class="crumb"><a href="{{ back.url }}">{{ icon('chevron-left') }}Back to {{ back.label }}</a></p>
   {% if steps %}
@@ -22,6 +23,7 @@
       <button class="btn btn-sm" type="button" data-copy="{{ w.job_id }}">{{ icon('copy') }}<span data-label>Copy ID</span></button>
     </dd>
   </div>
+  {% if w.project_title %}<div class="tb-cell"><dt class="tb-label">Project</dt><dd class="tb-value">{{ w.project_title }}</dd></div>{% endif %}
   <div class="tb-cell"><dt class="tb-label">Market</dt><dd class="tb-value">{{ w.market }}</dd></div>
   <div class="tb-cell"><dt class="tb-label">Vendor</dt><dd class="tb-value">{{ item.vendor or 'No vendor' }}</dd></div>
   <div class="tb-cell"><dt class="tb-label">Municipality</dt><dd class="tb-value">{{ item.municipality or 'Not recorded' }}</dd></div>
@@ -47,6 +49,8 @@
 
 {% if w.decision_sync == 'pending' %}
 <div class="alert alert-info decision-state" role="status">{{ icon('clock') }}<div><strong>{{ action_past[w.decision_action] }} in LP-Workflow by {{ names.get(w.decision_by, w.decision_by) }} on {{ w.decision_on|date }}.</strong> Light Plan does not show it yet, so this page shows the job as decided. It clears when an export catches up.</div></div>
+{% elif w.decision_sync == 'recorded' %}
+<div class="alert alert-info decision-state" role="status">{{ icon('circle-check') }}<div><strong>{{ action_past[w.decision_action] }}</strong> by {{ names.get(w.decision_by, w.decision_by) }} on {{ w.decision_on|date }}.</div></div>
 {% elif w.decision_sync == 'contradicted' %}
 <div class="alert alert-error decision-state" role="alert">{{ icon('triangle-alert') }}<div><strong>Light Plan shows something other than the decision made here.</strong> {{ action_past[w.decision_action] }} by {{ names.get(w.decision_by, w.decision_by) }} on {{ w.decision_on|date }}. Check Light Plan and decide again if needed.</div></div>
 {% endif %}
@@ -71,9 +75,9 @@
 {% if actions or can_forecast or can_act %}
 <section class="section" aria-labelledby="act-h">
   <h2 id="act-h">Record a decision or update</h2>
-  <p class="muted">Decisions made here are the official engineering record. They cannot be edited or deleted; a new decision replaces an earlier one.</p>
+  <p class="muted">{% if workflow_owned %}Updates move the job to its next step and are saved in its history.{% else %}Decisions made here are the official engineering record. They cannot be edited or deleted; a new decision replaces an earlier one.{% endif %}</p>
   <div class="act-grid">
-  {% for a, label in actions %}
+  {% for a, label, reason_required in actions %}
     <form class="act-card" method="post" action="/items/{{ w.job_key|urlq }}/decide">
       <h3>{{ label }}</h3>
       <input type="hidden" name="csrf" value="{{ csrf }}">
@@ -83,14 +87,16 @@
       {% if a == 'send_back' %}<p class="muted small">Due back from the vendor by <strong>{{ redline_due_preview|date }}</strong>. After that it shows as late.</p>{% endif %}
       {% if a == 'reopen' %}<p class="muted small">In Light Plan the engineering approved date is cleared and Engineering in Progress is populated. LP-Workflow tracks it under Re-engineering.</p>{% endif %}
       {% if a == 'approve' %}<p class="muted small">The job moves to permitting.</p>{% endif %}
-      <label for="r-{{ a }}">Reason{% if a == 'approve' %} (optional){% endif %}
-        <select id="r-{{ a }}" name="reason_code"{% if a != 'approve' %} required{% endif %}>
+      {% if reasons.get(a) %}
+      <label for="r-{{ a }}">Reason{% if not reason_required %} (optional){% endif %}
+        <select id="r-{{ a }}" name="reason_code"{% if reason_required %} required{% endif %}>
           <option value="">Choose a reason</option>
           {% for r in reasons.get(a, []) %}<option>{{ r }}</option>{% endfor %}
           <option value="other">Other (write your own)</option>
         </select></label>
-      <label for="t-{{ a }}">In your words{% if a == 'approve' %} (optional){% else %} (needed for Other){% endif %}
-        <textarea id="t-{{ a }}" name="reason_text" rows="2" maxlength="1000"></textarea></label>
+      {% endif %}
+      <label for="t-{{ a }}">{% if reasons.get(a) %}In your words{% if not reason_required %} (optional){% else %} (needed for Other){% endif %}{% elif reason_required %}Reason{% else %}Note (optional){% endif %}
+        <textarea id="t-{{ a }}" name="reason_text" rows="2" maxlength="1000"{% if reason_required and not reasons.get(a) %} required{% endif %}></textarea></label>
       <button class="btn btn-primary" type="submit">{{ label }}</button>
     </form>
   {% endfor %}
@@ -146,7 +152,7 @@
       <label for="as-{{ role }}">{{ role_labels[role] }}
         <select id="as-{{ role }}" name="person">
           <option value="">{% if role == 'vendor' %}Light Plan's vendor ({{ lp_vendor or 'none' }}){% else %}The market's people{% endif %}</option>
-          {% for p in people %}{% if role == 'vendor' %}<option {% if w.vendor_change == 'pending' and w.vendor == p %}selected{% endif %}>{{ p }}</option>{% else %}<option value="{{ p.id }}">{{ p.name }}</option>{% endif %}{% endfor %}
+          {% for p in people %}{% if role == 'vendor' %}<option {% if w.vendor_change in ('pending', 'recorded') and w.vendor == p %}selected{% endif %}>{{ p }}</option>{% else %}<option value="{{ p.id }}">{{ p.name }}</option>{% endif %}{% endfor %}
         </select></label>
       <label for="asr-{{ role }}">Reason
         <select id="asr-{{ role }}" name="reason_code">
@@ -208,10 +214,10 @@
 
 <div class="section two-col">
   <section aria-labelledby="lp-h">
-    <h2 id="lp-h">Status in Light Plan</h2>
+    <h2 id="lp-h">{{ 'Current workflow status' if workflow_owned else 'Status in Light Plan' }}</h2>
     <dl class="kv">
-      <dt>Engineering</dt><dd>{{ item.status }}</dd>
-      <dt>Permit</dt><dd>{{ item.permit_status }}</dd>
+      <dt>Engineering</dt><dd>{{ shown_record.status }}</dd>
+      <dt>Permit</dt><dd>{{ shown_record.permit_status }}</dd>
       <dt>Permit number</dt><dd>{{ item.permit_number or 'None yet' }}</dd>
       <dt>Build type</dt><dd>{{ item.build_type or 'Not recorded' }}</dd>
       <dt>Route type</dt><dd>{{ item.ug_route_type or 'Not recorded' }}</dd>
@@ -222,8 +228,8 @@
   <section aria-labelledby="dates-h">
     <h2 id="dates-h">Key dates</h2>
     <dl class="kv">
-      {% for f, label in key_dates %}<dt>{{ label }}</dt><dd>{{ item[f]|date }}</dd>{% endfor %}
-      <dt>In this state since</dt><dd>{{ item.first_seen_in_state|date }}{% if item.first_seen_is_baseline %} or earlier{% endif %}</dd>
+      {% for f, label in key_dates %}<dt>{{ label }}</dt><dd>{{ shown_record[f]|date }}</dd>{% endfor %}
+      <dt>In this state since</dt><dd>{{ shown_record.first_seen_in_state|date }}{% if shown_record.first_seen_is_baseline %} or earlier{% endif %}</dd>
     </dl>
   </section>
 </div>

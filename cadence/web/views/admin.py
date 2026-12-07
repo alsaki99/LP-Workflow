@@ -25,15 +25,20 @@ def _history(c: AppContext) -> list[ImportRow]:
         return list(s.scalars(select(ImportRow).order_by(ImportRow.imported_at.desc()).limit(50)))
 
 
+def _imports(request: Request, c: AppContext, outcome: ImportOutcome | None = None, status=200):
+    return render(
+        request,
+        "imports.html",
+        {"history": _history(c), "outcome": outcome, "max_mb": c.settings.max_upload_mb},
+        status,
+    )
+
+
 @router.get("/admin/imports")
 def imports_page(
     request: Request, user: User = Depends(require_role("admin")), c: AppContext = Depends(ctx)
 ):
-    return render(
-        request,
-        "imports.html",
-        {"history": _history(c), "outcome": None, "max_mb": c.settings.max_upload_mb},
-    )
+    return _imports(request, c)
 
 
 @router.post("/admin/imports")
@@ -45,6 +50,17 @@ async def upload(
     c: AppContext = Depends(ctx),
 ):
     check_csrf(request, csrf)
+    initial_only = c.settings.import_mode == "initial"
+    if initial_only and c.view().import_id:
+        return _imports(
+            request,
+            c,
+            ImportOutcome(
+                "refused",
+                "The initial export is already loaded. Record further changes in LP-Workflow.",
+            ),
+            409,
+        )
     original = Path(file.filename or "upload").name
     suffix = Path(original).suffix.lower()
     limit = c.settings.max_upload_mb * 1024 * 1024
@@ -87,14 +103,10 @@ async def upload(
                 emit_removed=c.cfg.rules.emit_removed_events,
                 capture_lessons=c.settings.feature_lessons,
                 imported_by=user.id,
+                initial_only=initial_only,
             )
             c.reader.invalidate()
             c.reader.view()  # build it now, so the admin waits rather than the next engineer
             if outcome.status in ("failed", "refused"):
                 status = 400
-    return render(
-        request,
-        "imports.html",
-        {"history": _history(c), "outcome": outcome, "max_mb": c.settings.max_upload_mb},
-        status,
-    )
+    return _imports(request, c, outcome, status)

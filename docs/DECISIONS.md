@@ -243,3 +243,10 @@ One line of reasoning each. Dates are 25 Nov 2026 unless noted. "Deviation" mean
 * **2026-12-04 — The hosted demo requires a shared username and password.** A separate signed browser
   cookie keeps the demo unlocked when the viewer switches roles. It expires after a credential change or
   when its lifetime ends.
+
+## 7 December 2026 · Opening export and specialist assignment
+
+- LP-Workflow uses one successful Light Plan export to open the queue. The default initial-intake mode validates required fields and refuses a replacement snapshot even when `--force-backfill` is supplied.
+- The local decision log now drives supported status transitions. Vendor drawings return a job to engineering. Permitting records submission, the authority's decision, and issuance. After engineering reapproves a rejected permit, it is ready for a new submission. A manager can download the current state of changed jobs for manual entry into Light Plan.
+- Managers can assign a specific review across markets. The active assignee can act on that job through the existing engineering permissions. The assignment does not add that person to the market roster. Offboarded overrides fall back to current roster eligibility.
+- `CADENCE_IMPORT_MODE=recurring` is retained for historical replay and tests of the former import and reconciliation model. It is not the default for operating a new workflow.

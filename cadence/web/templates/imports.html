@@ -2,21 +2,25 @@
 {% from "_macros.html" import icon %}
 {% block title %}Imports{% endblock %}
 {% block content %}
-<div class="page-head"><div><h1>Imports</h1><p class="lead">Load a Light Plan engineering export. LP-Workflow reads the file only; nothing is written back to Light Plan.</p></div></div>
+<div class="page-head"><div><h1>Imports</h1><p class="lead">{% if workflow_owned %}Load the initial Light Plan engineering export. Record later changes in LP-Workflow.{% else %}Load a Light Plan engineering export. LP-Workflow reads the file only; nothing is written back to Light Plan.{% endif %}</p></div></div>
 {% if outcome %}
 {% set kind = {'ok': 'ok', 'skipped': 'info', 'refused': 'warn', 'failed': 'error'}[outcome.status] %}
 <div class="alert alert-{{ kind }}" role="alert">
   {{ icon('circle-check' if outcome.status == 'ok' else 'info' if outcome.status == 'skipped' else 'triangle-alert') }}
-  <div><strong>{{ {'ok': 'Imported', 'skipped': 'Already imported', 'refused': 'Not imported', 'failed': 'Import failed'}[outcome.status] }}.</strong> {{ outcome.message }}{% if outcome.status == 'ok' %} <a href="/manager">See what changed on the Team page</a>.{% elif outcome.status == 'skipped' %} Nothing new to load.{% elif outcome.status in ('failed', 'refused') %} Fix the file and import it again; nothing was changed.{% endif %}</div>
+  <div><strong>{{ {'ok': 'Imported', 'skipped': 'Already imported', 'refused': 'Not imported', 'failed': 'Import failed'}[outcome.status] }}.</strong> {{ outcome.message }}{% if outcome.status == 'ok' %} <a href="/manager">{{ 'Open the Team page' if workflow_owned else 'See what changed on the Team page' }}</a>.{% elif outcome.status == 'failed' %} Fix the file and import it again; nothing was changed.{% endif %}</div>
 </div>
 {% endif %}
+{% if workflow_owned and has_data %}
+<p>The initial export has been loaded. Use the <a href="/admin/lp-updates.csv">Light Plan update file</a> to copy current workflow changes into Light Plan.</p>
+{% else %}
 <form method="post" action="/admin/imports" enctype="multipart/form-data" class="upload">
   <input type="hidden" name="csrf" value="{{ csrf }}">
   <label class="file-label" for="export-file">Export file (.json, .csv or .xlsx, up to {{ max_mb }} MB)
     <input id="export-file" type="file" name="file" accept=".json,.csv,.xlsx" required></label>
   <button class="btn btn-primary" type="submit">{{ icon('upload') }}Import file</button>
 </form>
-<p class="muted small">Import files oldest first. The date comes from the file name (engineering_editor-MM-DD-YYYY_HH_MM_SS); without one, LP-Workflow uses the file's modified time.</p>
+<p class="muted small">{% if workflow_owned %}Choose the export that represents the opening queue. Preserve the original export date in its file name.{% else %}Import files oldest first. The date comes from the file name (engineering_editor-MM-DD-YYYY_HH_MM_SS); without one, LP-Workflow uses the file's modified time.{% endif %}</p>
+{% endif %}
 
 <section class="section" aria-labelledby="hist-h">
   <h2 id="hist-h">History</h2>

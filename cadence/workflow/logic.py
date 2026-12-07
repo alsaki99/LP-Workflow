@@ -26,8 +26,12 @@ from cadence.workflow.model import (
     CONTRADICTED,
     ESC_DONE,
     PENDING,
+    RECEIVE_AS_BUILTS,
+    RECORDED,
     REOPEN,
     SEND_BACK,
+    SUBMIT_DRAWINGS,
+    TARGET_PERMIT_STATUS,
     TARGET_STATUS,
     Assignment,
     Cover,
@@ -76,21 +80,28 @@ def allowed_actions(item: Record) -> list[str]:
     return []
 
 
-def apply_decision(item: ItemState, d: Decision) -> ItemState:
+def apply_decision(item: ItemState, d: Decision, *, workflow_owned: bool = False) -> ItemState:
     """The job as Light Plan will show it once the decision is applied (docs/LP_BOT.md)."""
     day = d.decided_at.date()
     update: dict = {
-        "status": TARGET_STATUS[d.action],
+        "status": TARGET_STATUS.get(d.action, item.status),
+        "permit_status": TARGET_PERMIT_STATUS.get(d.action, item.permit_status),
         "first_seen_in_state": day,
         "first_seen_is_baseline": False,
     }
     if d.action == APPROVE:
         update["engineering_approved"] = day
+        if workflow_owned and item.permit_status == "Permit Rejected":
+            update["permit_status"] = "Not Started"  # the revised permit is ready to file again
     elif d.action == SEND_BACK:
         update["internal_redline"] = day
     elif d.action == REOPEN:
         update["engineering_approved"] = None
         update["engineering_in_progress"] = day
+    elif d.action == SUBMIT_DRAWINGS:
+        update["engineering_received"] = day
+    elif d.action == RECEIVE_AS_BUILTS:
+        update["as_builts_received"] = day
     return item.model_copy(update=update)
 
 
@@ -152,7 +163,7 @@ class Overlay:
 
 def sync_state(d: Decision, current: ItemState | None, latest_import_id: int, changes: set) -> str:
     """Has Light Plan caught up with this decision?"""
-    target = TARGET_STATUS[d.action]
+    target = TARGET_STATUS.get(d.action)
     if any(
         oid == d.objectid and status == target and imp > d.based_on_import_id
         for oid, status, imp in changes
@@ -168,6 +179,31 @@ def sync_state(d: Decision, current: ItemState | None, latest_import_id: int, ch
     ) != (d.based_on_status, d.based_on_permit_status):
         return CONTRADICTED
     return PENDING
+
+
+def owned_overlay(
+    items: list[ItemState], decisions: list[Decision], latest_import_id: int, changes: set
+) -> Overlay:
+    """Replay local updates in order, starting from the last snapshot at cutover."""
+    history: dict[str, list[Decision]] = defaultdict(list)
+    for d in sorted(decisions, key=lambda d: d.id):
+        history[d.job_key].append(d)
+    out = Overlay(items=[], history=dict(history))
+    for baseline in items:
+        item = baseline
+        for d in history[baseline.job_key]:
+            if d.objectid != item.objectid:
+                continue
+            if d.based_on_import_id != latest_import_id and (
+                sync_state(d, baseline, latest_import_id, changes) != PENDING
+            ):
+                continue
+            if (item.status, item.permit_status) != (d.based_on_status, d.based_on_permit_status):
+                continue
+            item = apply_decision(item, d, workflow_owned=True)
+            out.latest[item.job_key] = (d, RECORDED)
+        out.items.append(item)
+    return out
 
 
 def overlay(
@@ -193,7 +229,7 @@ def overlay(
                     job_id=last.job_id,
                     field="status",
                     message=(
-                        f"Decision {last.id} ({last.action}) expected '{TARGET_STATUS[last.action]}' "
+                        f"Decision {last.id} ({last.action}) expected '{TARGET_STATUS.get(last.action) or TARGET_PERMIT_STATUS.get(last.action)}' "
                         "but the latest export shows something else"
                     ),
                 )
@@ -282,7 +318,11 @@ class VendorOverlay:
 
 
 def vendor_overlay(
-    items: list[ItemState], assignments: list[Assignment], latest_import_id: int
+    items: list[ItemState],
+    assignments: list[Assignment],
+    latest_import_id: int,
+    *,
+    workflow_owned: bool = False,
 ) -> VendorOverlay:
     """A vendor change made here shows at once and waits for Light Plan, like a decision."""
     latest = {k: a for (k, role), a in latest_assignments(assignments).items() if role == "vendor"}
@@ -293,7 +333,10 @@ def vendor_overlay(
             out.items.append(it)
             continue
         newer = latest_import_id > a.based_on_import_id
-        if it.vendor == a.person and newer:
+        if workflow_owned and it.objectid == a.objectid:
+            out.states[it.job_key] = RECORDED
+            out.items.append(it.model_copy(update={"vendor": a.person}))
+        elif it.vendor == a.person and newer:
             out.states[it.job_key] = CONFIRMED
             out.items.append(it)
         elif it.vendor == a.based_on_vendor or not newer:
@@ -320,12 +363,16 @@ def vendor_overlay(
 # ---- finishing work items --------------------------------------------------------------------
 
 
-def latest_forecast(forecasts: list[Forecast], item: Record) -> Forecast | None:
-    """The newest forecast entered while the job was in the state it is in now."""
+def latest_forecast(
+    forecasts: list[Forecast], item: ItemState, decision_id: int | None, assignment_id: int | None
+) -> Forecast | None:
+    """The newest promise for this passage through the state and this vendor assignment."""
     mine = [
         f
         for f in forecasts
         if (f.for_status, f.for_permit_status) == (item.status, item.permit_status)
+        and (f.decision_id, f.vendor_assignment_id) == (decision_id, assignment_id)
+        and f.entered_at.date() >= item.first_seen_in_state
     ]
     return max(mine, key=lambda f: f.id) if mine else None
 
@@ -357,6 +404,8 @@ def finish(
     today: date,
     markets: MarketMap | None = None,
     vendor_states: dict[str, str] | None = None,
+    *,
+    eligible: dict[str, set[str]] | None = None,
 ) -> list[WorkItem]:
     """Add reassignments, forecasts, notes, decisions, coverage and re-engineering to each item."""
     chosen = latest_assignments(records.assignments)
@@ -375,21 +424,36 @@ def finish(
         it = effective.get(w.job_key)
         update: dict = {}
         eng = chosen.get((w.job_key, "engineer"))
-        if eng is not None and eng.person:
+        if (
+            eng is not None
+            and eng.person
+            and (eligible is None or eng.person in eligible["engineer"])
+        ):
             update["engineer_reassigned"] = True
             if w.court == "engineer":
                 update.update(assignees=[eng.person], primary_assignee=eng.person)
             elif w.court in ("vendor", "permitting", "authority"):
                 update["watchers"] = [eng.person]
         perm = chosen.get((w.job_key, "permitting"))
-        if perm is not None and perm.person:
+        if (
+            perm is not None
+            and perm.person
+            and (eligible is None or perm.person in eligible["permitting"])
+        ):
             update.update(permitting_assignees=[perm.person], permitting_reassigned=True)
         elif markets is not None:
             update["permitting_assignees"] = markets.permitting_for(w.market)
         if w.job_key in vendor_states:
             update["vendor_change"] = vendor_states[w.job_key]
+        dec = latest.get(w.job_key)
+        vendor_assignment = chosen.get((w.job_key, "vendor"))
         if it is not None and w.court == "vendor":
-            f = latest_forecast(forecasts.get(w.job_key, []), it)
+            f = latest_forecast(
+                forecasts.get(w.job_key, []),
+                it,
+                dec[0].id if dec else None,
+                vendor_assignment.id if vendor_assignment else None,
+            )
             if f is not None:
                 update["vendor_forecast"] = f.forecast_on
                 update["is_stale"] = today > f.forecast_on
@@ -397,7 +461,6 @@ def finish(
         if n is not None:
             update["note"] = n.text
             update["note_by"] = n.written_by
-        dec = latest.get(w.job_key)
         if dec is not None:
             d, state = dec
             update.update(

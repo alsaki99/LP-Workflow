@@ -21,6 +21,7 @@ from cadence.web.queries import (
     base_markets_of,
     can_act,
     can_view_item,
+    job_actions,
     known_vendors,
     lp_update_rows,
     manager_todo,
@@ -33,8 +34,8 @@ from cadence.web.queries import (
 )
 from cadence.web.rendering import render
 from cadence.web.views.export import safe_cell
-from cadence.workflow.logic import allowed_actions, custom_reason_counts
-from cadence.workflow.model import ACTION_PAST, OTHER, SEND_BACK
+from cadence.workflow.logic import custom_reason_counts, latest_assignments
+from cadence.workflow.model import ACTION_PAST, OTHER, SEND_BACK, UPDATES_WITH_REASON
 
 router = APIRouter(include_in_schema=False)
 
@@ -52,8 +53,8 @@ def _job(c: AppContext, user: User, job_key: str):
         raise AccessDenied(NO_ACCESS)
     if not can_act(user, w, markets):
         raise AccessDenied(
-            "Only engineers on this job's market, its assigned vendor, and managers can record this. "
-            "Ask a manager to add you to the market or assign your vendor if needed."
+            "Only the people responsible for this job and managers can record this update. "
+            "Ask a manager about a job assignment if you need access."
         )
     return view, w, eff
 
@@ -104,12 +105,14 @@ def decide(
 ):
     check_csrf(request, csrf)
     view, w, eff = _job(c, user, job_key)
-    if action not in allowed_actions(eff):
+    if action not in job_actions(user, w, markets_of(view, c.cfg), eff, view.workflow_owned):
         raise HTTPException(
             409,
             "That decision is not possible for this job in its current state. Reload the job to see it.",
         )
-    code, words = _reason(c.cfg, action, reason_code, reason_text, required=action != "approve")
+    code, words = _reason(
+        c.cfg, action, reason_code, reason_text, required=action in UPDATES_WITH_REASON
+    )
     today = c.clock.today()
     try:
         seen = int(seen_decision) if seen_decision.strip() else None
@@ -131,11 +134,12 @@ def decide(
         decided_at=c.clock.now(),
     )
     try:
-        store.record_decision(c.sessions, new, seen)
+        assigned = max((a.id for a in view.records.assignments if a.job_key == job_key), default=0)
+        store.record_decision(c.sessions, new, seen, assignment_id=assigned)
     except store.Conflict:
         raise HTTPException(
             409,
-            "Someone recorded a decision on this job a moment ago. Reload it and check before deciding.",
+            "This job's status or assignment just changed. Reload it before recording your update.",
         ) from None
     return _back_to_job(job_key, back)
 
@@ -154,7 +158,7 @@ def forecast(
     c: AppContext = Depends(ctx),
 ):
     check_csrf(request, csrf)
-    _view, w, eff = _job(c, user, job_key)
+    view, w, eff = _job(c, user, job_key)
     if w.court != "vendor":
         raise HTTPException(
             409, "A vendor forecast can only be recorded while the vendor holds the job."
@@ -170,6 +174,7 @@ def forecast(
         raise HTTPException(400, "The vendor's forecast cannot be in the past.")
     if day > today + timedelta(days=730):
         raise HTTPException(400, "That date is more than two years away. Check the year.")
+    assignment = latest_assignments(view.records.assignments).get((w.job_key, "vendor"))
     store.add_forecast(
         c.sessions,
         job_key=w.job_key,
@@ -180,6 +185,8 @@ def forecast(
         forecast_on=day,
         entered_by=user.id,
         entered_at=c.clock.now(),
+        decision_id=w.decision_id,
+        vendor_assignment_id=assignment.id if assignment else None,
     )
     return _back_to_job(job_key, back)
 
@@ -403,7 +410,8 @@ def markets_people(
         raise HTTPException(404)
     if role not in ("engineer", "permitting") or action not in ("link", "unlink", "primary"):
         raise HTTPException(400, "That change is not possible.")
-    _person(c.cfg, person, role)
+    if action != "unlink":
+        _person(c.cfg, person, role)
     linked = m.engineers if role == "engineer" else m.permitting
     if action == "link" and person in linked:
         raise HTTPException(400, "That person is already linked to this market.")
@@ -545,6 +553,7 @@ LP_COLUMNS = (
     "clear_engineering_approved", "set_internal_redline", "set_engineering_in_progress",
     "expect_status", "expect_permit_status", "reason", "decided_by", "decided_at", "row_hash",
     "assignment_id", "set_vendor", "expect_vendor",
+    "set_permit_status", "set_engineering_received", "set_as_builts_received", "clear_vendor",
 )  # fmt: skip
 
 
@@ -553,7 +562,7 @@ def lp_updates_csv(rows: list[dict]) -> str:
     out = csv.writer(buf)
     out.writerow(LP_COLUMNS)
     for r in rows:
-        out.writerow([safe_cell(r[k]) for k in LP_COLUMNS])
+        out.writerow([safe_cell(r.get(k)) for k in LP_COLUMNS])
     return buf.getvalue()
 
 

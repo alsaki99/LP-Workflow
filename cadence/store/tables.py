@@ -212,6 +212,8 @@ class VendorForecastRow(Base):
     forecast_on: Mapped[date] = mapped_column(Date)
     entered_by: Mapped[str] = mapped_column(String(255))
     entered_at: Mapped[datetime] = mapped_column(UTCDateTime())
+    decision_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    vendor_assignment_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
 
 
 class ItemNoteRow(Base):

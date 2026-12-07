@@ -29,17 +29,26 @@ from cadence.workflow.model import (
     ACTION_LABELS,
     ACTION_PAST,
     APPROVE,
+    APPROVE_PERMIT,
     ESC_STAGE_LABELS,
     ESC_STAGES,
+    ISSUE_PERMIT,
     PENDING,
+    RECEIVE_AS_BUILTS,
+    RECORDED,
+    REJECT_PERMIT,
     REOPEN,
     ROLE_LABELS,
     SEND_BACK,
+    SUBMIT_DRAWINGS,
+    SUBMIT_PERMIT,
     SYNC_LABELS,
     TARGET_STATUS,
+    UPDATES_WITH_REASON,
 )
 
 PAGE_SIZE = 50
+NO_VENDOR_FILTER = "(No vendor)"
 
 
 def markets_of(view: DataView, cfg: AppConfig):
@@ -235,7 +244,7 @@ def user_queue(user: User, view: DataView, cfg: AppConfig, f: QueueFilters) -> Q
     if f.market:
         out = [w for w in out if w.market == f.market]
     if f.vendor:
-        out = [w for w in out if (w.vendor or "") == f.vendor]
+        out = [w for w in out if (w.vendor or NO_VENDOR_FILTER) == f.vendor]
     if f.action:
         out = [w for w in out if w.action == f.action]
     if f.permitting:
@@ -286,7 +295,7 @@ def user_queue(user: User, view: DataView, cfg: AppConfig, f: QueueFilters) -> Q
         counts_by_action=dict(Counter(w.action for w in out).most_common()),
         tab_counts={t: len(v) for t, v in tabs.items()},
         markets=sorted({w.market for w in base}),
-        vendors=sorted({w.vendor for w in base if w.vendor}),
+        vendors=sorted({w.vendor or NO_VENDOR_FILTER for w in base}),
         actions=sorted({w.action for w in base}),
         projects=sorted({w.project for w in base if w.project}),
         letters=sorted({w.permit_letter for w in base if w.permit_letter}),
@@ -303,7 +312,15 @@ def matches_text(w: WorkItem, needle: str) -> bool:
     n = needle.strip().lower()
     return bool(n) and any(
         n in (v or "").lower()
-        for v in (w.job_key, w.job_id, w.municipality, w.vendor, w.permit_number, w.waiting_on)
+        for v in (
+            w.job_key,
+            w.job_id,
+            w.project_title,
+            w.municipality,
+            w.vendor,
+            w.permit_number,
+            w.waiting_on,
+        )
     )
 
 
@@ -504,12 +521,53 @@ def assignment_text(a, cfg: AppConfig) -> str:
 
 
 def can_act(user: User, w: WorkItem, markets) -> bool:
-    """Engineers, managers and the matching vendor can record updates they own."""
-    if user.has_role("manager"):
-        return True
-    if user.has_role("vendor") and user.vendor == w.vendor:
-        return w.court == "vendor"
-    return user.has_role("engineer") and w.market in markets.markets_for(user.id)
+    """The people who may record a note on this job."""
+    return can_decide(user, w, markets) or can_vendor_update(user, w) or can_permit_update(user, w)
+
+
+def can_decide(user: User, w: WorkItem, markets) -> bool:
+    return user.has_role("manager", "admin") or (
+        user.has_role("engineer")
+        and (
+            user.id in w.assignees
+            or user.id in w.watchers
+            or w.market in markets.markets_for(user.id)
+        )
+    )
+
+
+def can_vendor_update(user: User, w: WorkItem) -> bool:
+    return w.court == "vendor" and (
+        user.has_role("manager", "admin") or (user.has_role("vendor") and user.vendor == w.vendor)
+    )
+
+
+def can_permit_update(user: User, w: WorkItem) -> bool:
+    return w.court in ("permitting", "authority") and (
+        user.has_role("manager", "admin")
+        or (user.has_role("permitting") and user.id in w.permitting_assignees)
+    )
+
+
+def job_actions(user: User, w: WorkItem, markets, eff, workflow_owned: bool) -> list[str]:
+    actions = allowed_actions(eff) if can_decide(user, w, markets) else []
+    if not workflow_owned:
+        return actions
+    if w.court == "on_hold":
+        return []
+    if can_vendor_update(user, w):
+        if w.stage == "gdbs":
+            actions.append(RECEIVE_AS_BUILTS)
+        elif eff.status in ("Engineering in Progress", "Engineering Redline"):
+            actions.append(SUBMIT_DRAWINGS)
+    if can_permit_update(user, w):
+        transitions = {
+            "Not Started": (SUBMIT_PERMIT,),
+            "Permit Submitted": (APPROVE_PERMIT, REJECT_PERMIT),
+            "Permit Approved": (ISSUE_PERMIT,),
+        }
+        actions.extend(transitions.get(eff.permit_status, ()))
+    return actions
 
 
 def redline_due(cfg: AppConfig, eff, today: date) -> date:
@@ -525,7 +583,7 @@ def redline_due(cfg: AppConfig, eff, today: date) -> date:
 def workflow_detail(user: User, view: DataView, cfg: AppConfig, w: WorkItem, eff) -> dict:
     markets = markets_of(view, cfg)
     acting = can_act(user, w, markets)
-    actions = allowed_actions(eff) if acting else []
+    actions = job_actions(user, w, markets, eff, view.workflow_owned)
     history = list(reversed(view.decisions.get(w.job_key, [])))
     escalation = next(
         (e for e in reversed(view.records.escalations) if e.job_key == w.job_key), None
@@ -587,7 +645,7 @@ def workflow_detail(user: User, view: DataView, cfg: AppConfig, w: WorkItem, eff
         "lp_vendor": view.items[w.job_key].vendor if w.job_key in view.items else None,
         "role_labels": ROLE_LABELS,
         "can_act": acting,
-        "actions": [(a, ACTION_LABELS[a]) for a in actions],
+        "actions": [(a, ACTION_LABELS[a], a in UPDATES_WITH_REASON) for a in actions],
         "action_past": ACTION_PAST,
         "reasons": cfg.reasons,
         "seen_decision": history[0].id if history else "",
@@ -687,6 +745,8 @@ def known_vendors(view: DataView) -> list[str]:
 def lp_update_rows(view: DataView) -> list[dict]:
     """Decisions and vendor changes Light Plan does not show yet, with the exact field changes
     (docs/LP_BOT.md)."""
+    if view.workflow_owned:
+        return current_lp_updates(view)
     rows = []
     chosen = latest_assignments(view.records.assignments)
     for w in view.work_items:
@@ -746,6 +806,40 @@ def lp_update_rows(view: DataView) -> list[dict]:
         )
     rows.sort(key=lambda r: (r["decided_at"], str(r["decision_id"]), str(r["assignment_id"])))
     return rows
+
+
+def current_lp_updates(view: DataView) -> list[dict]:
+    """One current-state row per changed job for people updating Light Plan by hand."""
+    rows = []
+    assignments = latest_assignments(view.records.assignments)
+    fields = (
+        "status",
+        "permit_status",
+        "vendor",
+        "engineering_in_progress",
+        "engineering_received",
+        "engineering_approved",
+        "internal_redline",
+        "as_builts_received",
+    )
+    for job in view.work_items:
+        item = view.effective[job.job_key]
+        assignment = assignments.get((job.job_key, "vendor"))
+        if job.decision_sync != RECORDED and (
+            assignment is None or assignment.objectid != job.objectid
+        ):
+            continue
+        # A job can return to its opening status after someone copied an intermediate change.
+        row = {f"set_{field}": getattr(item, field) for field in fields}
+        row.update(
+            job_id=item.job_id,
+            objectid=item.objectid,
+            action="copy_workflow_state",
+            clear_engineering_approved="yes" if item.engineering_approved is None else "",
+            clear_vendor="yes" if item.vendor is None else "",
+        )
+        rows.append(row)
+    return sorted(rows, key=lambda row: (row["job_id"], row["objectid"]))
 
 
 def list_exceptions(
@@ -818,16 +912,17 @@ def queue_summary(items: list[WorkItem]) -> dict:
 
 def vendor_rows(items: list[WorkItem], limit: int = 12) -> list[dict]:
     """Vendors holding work: how many jobs are with them, how many are stale, the longest wait."""
-    by: dict[str, list[WorkItem]] = defaultdict(list)
+    by: dict[str | None, list[WorkItem]] = defaultdict(list)
     for w in items:
         if w.court == "vendor":
-            by[w.vendor or "No vendor"].append(w)
+            by[w.vendor].append(w)
     rows = []
     for name, ws in by.items():
         first = oldest(ws)
         rows.append(
             {
-                "vendor": name,
+                "vendor": name or "No vendor",
+                "vendor_filter": name or NO_VENDOR_FILTER,
                 "count": len(ws),
                 "stale": sum(1 for w in ws if w.is_stale),
                 "oldest_days": first.age_days if first else None,

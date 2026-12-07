@@ -145,6 +145,7 @@ class WorkItem(BaseModel):
     watchers: list[str] = Field(default_factory=list)
     stage: str | None = None
     stage_flag: str | None = None
+    project_title: str | None = None
     age_unit: str = "calendar_days"
     waiting_on: str | None = None  # who holds it, for vendor, permitting and authority items
     segment: str | None = None  # job ID parts (MARKET.PROJECT.SEGMENT.SECTION.LETTER)

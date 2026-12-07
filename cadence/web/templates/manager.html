@@ -11,7 +11,7 @@
       {% if stale_total %}{{ stale_total }} {{ 'has' if stale_total == 1 else 'have' }} waited too long.{% else %}None have waited too long.{% endif %}
       {% if s.unassigned %}{{ s.unassigned }} {{ 'has' if s.unassigned == 1 else 'have' }} no engineer.{% endif %}</p>
   </div>
-  <div class="page-actions"><a class="btn" href="/api/manager/summary">{{ icon('file-json') }}Open as JSON</a></div>
+  <div class="page-actions">{% if workflow_owned %}<a class="btn" href="/admin/lp-updates.csv">Download Light Plan updates</a>{% endif %}<a class="btn" href="/api/manager/summary">{{ icon('file-json') }}Open as JSON</a></div>
 </div>
 
 {% set a = s.attention %}
@@ -20,8 +20,9 @@
   <a class="attn{% if a.todo %} is-hot{% endif %}" href="/todo"><span class="attn-n">{{ a.todo }}</span><span class="attn-l">on your to-do</span></a>
   <a class="attn{% if a.late_engineer %} is-hot{% endif %}" href="/?court=engineer&amp;stale=only"><span class="attn-n">{{ a.late_engineer }}</span><span class="attn-l">late with engineering</span></a>
   <a class="attn{% if a.late_vendor %} is-hot{% endif %}" href="/?court=vendor&amp;stale=only"><span class="attn-n">{{ a.late_vendor }}</span><span class="attn-l">late with vendors</span></a>
-  <a class="attn" href="/?court=any&amp;decision=pending"><span class="attn-n">{{ a.waiting_light_plan }}</span><span class="attn-l">waiting for Light Plan</span></a>
+  {% if not workflow_owned %}<a class="attn" href="/?court=any&amp;decision=pending"><span class="attn-n">{{ a.waiting_light_plan }}</span><span class="attn-l">waiting for Light Plan</span></a>
   <a class="attn{% if a.light_plan_disagrees %} is-hot{% endif %}" href="/exceptions?code=DECISION_NOT_IN_EXPORT"><span class="attn-n">{{ a.light_plan_disagrees }}</span><span class="attn-l">Light Plan disagrees</span></a>
+  {% endif %}
   <a class="attn" href="/reengineering"><span class="attn-n">{{ a.reengineering_open }}</span><span class="attn-l">in re-engineering</span></a>
 </section>
 
@@ -72,8 +73,8 @@
     <thead><tr><th scope="col">Vendor</th><th scope="col" class="num">Jobs with the vendor</th><th scope="col" class="num">Late</th><th scope="col" class="num">Longest wait</th></tr></thead>
     <tbody>{% for v in s.vendors %}<tr>
       <td>{% if v.vendor != 'No vendor' %}<a href="/?{{ urlencode({'court': 'any', 'vendor': v.vendor}) }}">{{ v.vendor }}</a>{% else %}{{ v.vendor }}{% endif %}</td>
-      <td class="num"><a href="/?{{ urlencode({'court': 'vendor', 'vendor': v.vendor}) }}">{{ v.count }}</a></td>
-      <td class="num">{% if v.stale %}<a class="stale-pill" href="/?{{ urlencode({'court': 'vendor', 'vendor': v.vendor, 'stale': 'only'}) }}" aria-label="{{ v.stale }} late for {{ v.vendor }}">{{ v.stale }}</a>{% else %}0{% endif %}</td>
+      <td class="num"><a href="/?{{ urlencode({'court': 'vendor', 'vendor': v.vendor_filter}) }}">{{ v.count }}</a></td>
+      <td class="num">{% if v.stale %}<a class="stale-pill" href="/?{{ urlencode({'court': 'vendor', 'vendor': v.vendor_filter, 'stale': 'only'}) }}" aria-label="{{ v.stale }} late for {{ v.vendor }}">{{ v.stale }}</a>{% else %}0{% endif %}</td>
       <td class="num">{{ v.oldest_days|age(v.oldest_at_least, v.oldest_business) }}</td>
     </tr>{% endfor %}</tbody>
   </table></div>

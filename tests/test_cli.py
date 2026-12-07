@@ -18,6 +18,7 @@ def env(tmp_path, monkeypatch, days):
     for k, v in {
         "CADENCE_ENV": "test",
         "CADENCE_AUTH_MODE": "none",
+        "CADENCE_IMPORT_MODE": "recurring",
         "CADENCE_DATABASE_URL": f"sqlite:///{tmp_path / 'cli.db'}",
         "CADENCE_CONFIG_DIR": str(cfg),
         "CADENCE_DATA_DIR": str(tmp_path / "data"),
