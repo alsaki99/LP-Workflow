@@ -10,13 +10,12 @@ director demo is available only with synthetic data:
 
 * `CADENCE_ENV=production` refuses the local `dev` login. Hosted demo mode is a separate opt-in that
   requires an in-memory SQLite database, disabled email, a long secret and an HTTPS base URL.
-* Anyone with a hosted demo link can choose one of four sample roles. The manager demo is intentionally
-  open, but can see only randomized synthetic records; demo actions are temporary and never reach Light Plan.
+* The shared demo login opens the Admin, Engineer, Manager, Permitting, and Vendor personas. Admin can
+  review synthetic import history. Demo data is temporary, uploads are disabled, and actions never reach Light Plan.
 * Never load real exports or share this public demo link for real work. Use an approved identity provider
   and persistent data store before a company deployment.
 
-* **Decisions name whoever is signed in.** With no-password demo sign-in that proves nothing, so the decision log is
-  only an official record once real sign-in exists. Until then treat decisions as a trial.
+* **Decisions name whoever is signed in.** The shared demo login identifies a sample persona. Treat demo decisions as a trial until individual company sign-in is available.
 
 Treat the director preview as a synthetic demonstration, and the rest of the app as a local tool until SSO
 exists. IT will also need to approve anything that stores or serves real Light Plan data.

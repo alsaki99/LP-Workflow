@@ -35,9 +35,10 @@ class DevAuthProvider:
 
 
 class DemoAuthProvider(DevAuthProvider):
-    """Four fixed, synthetic personas for the isolated hosted demo."""
+    """Fixed synthetic personas for the isolated hosted demo."""
 
     PERSONAS = (
+        ("admin.one@example.com", "admin"),
         ("engineer.one@example.com", "engineer"),
         ("manager.one@example.com", "manager"),
         ("permit.one@example.com", "permitting"),

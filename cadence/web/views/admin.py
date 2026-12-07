@@ -50,6 +50,10 @@ async def upload(
     c: AppContext = Depends(ctx),
 ):
     check_csrf(request, csrf)
+    if c.settings.auth_mode == "demo":
+        return _imports(
+            request, c, ImportOutcome("refused", "Uploads are disabled in the synthetic demo."), 403
+        )
     initial_only = c.settings.import_mode == "initial"
     if initial_only and c.view().import_id:
         return _imports(

@@ -2,7 +2,7 @@
 {% from "_macros.html" import icon %}
 {% block title %}Imports{% endblock %}
 {% block content %}
-<div class="page-head"><div><h1>Imports</h1><p class="lead">{% if workflow_owned %}Load the initial Light Plan engineering export. Record later changes in LP-Workflow.{% else %}Load a Light Plan engineering export. LP-Workflow reads the file only; nothing is written back to Light Plan.{% endif %}</p></div></div>
+<div class="page-head"><div><h1>Imports</h1><p class="lead">{% if demo_mode %}Review the opening import for this demo. Uploads are disabled here.{% elif workflow_owned %}Load the initial Light Plan engineering export. Record later changes in LP-Workflow.{% else %}Load a Light Plan engineering export. LP-Workflow reads the file only; nothing is written back to Light Plan.{% endif %}</p></div></div>
 {% if outcome %}
 {% set kind = {'ok': 'ok', 'skipped': 'info', 'refused': 'warn', 'failed': 'error'}[outcome.status] %}
 <div class="alert alert-{{ kind }}" role="alert">
@@ -10,7 +10,9 @@
   <div><strong>{{ {'ok': 'Imported', 'skipped': 'Already imported', 'refused': 'Not imported', 'failed': 'Import failed'}[outcome.status] }}.</strong> {{ outcome.message }}{% if outcome.status == 'ok' %} <a href="/manager">{{ 'Open the Team page' if workflow_owned else 'See what changed on the Team page' }}</a>.{% elif outcome.status == 'failed' %} Fix the file and import it again; nothing was changed.{% endif %}</div>
 </div>
 {% endif %}
-{% if workflow_owned and has_data %}
+{% if demo_mode %}
+<p>The demo starts with a synthetic Light Plan export. You can download the <a href="/admin/lp-updates.csv">sample Light Plan update file</a>.</p>
+{% elif workflow_owned and has_data %}
 <p>The initial export has been loaded. Use the <a href="/admin/lp-updates.csv">Light Plan update file</a> to copy current workflow changes into Light Plan.</p>
 {% else %}
 <form method="post" action="/admin/imports" enctype="multipart/form-data" class="upload">

@@ -37,9 +37,12 @@ def test_hosted_demo_requires_shared_password():
         check_startup(demo_settings(demo_username=""))
 
 
-def test_shared_password_unlocks_workspace_and_all_four_roles():
+def test_shared_password_unlocks_workspace_and_all_five_roles():
     with TestClient(create_app(demo_settings()), base_url="https://demo.example.com") as client:
         assert client.get("/manager", follow_redirects=False).headers["location"] == ACCESS_PATH
+        assert (
+            client.get("/admin/imports", follow_redirects=False).headers["location"] == ACCESS_PATH
+        )
         assert client.get("/api/openapi.json").status_code == 401
         assert client.post("/login", follow_redirects=False).headers["location"] == ACCESS_PATH
         page = client.get(ACCESS_PATH)
@@ -72,18 +75,33 @@ def test_shared_password_unlocks_workspace_and_all_four_roles():
         assert client.get("/ai-analysis").status_code == 200
 
         for short_name, role, page_name in (
+            ("admin", "Admin One", "Team"),
             ("engineer", "Engineer One", "My list"),
             ("manager", "Manager One", "Team"),
             ("permit", "Permitting One", "My list"),
             ("vendor", "Vendor One", "My list"),
         ):
             selector = client.get("/login")
+            assert selector.text.count('class="user-pick"') == 5
             signed_in = client.post(
                 "/login",
                 data={"user_id": f"{short_name}.one@example.com", "csrf": csrf_token(selector)},
             )
             assert role in signed_in.text and page_name in signed_in.text
             assert "Switch role" in signed_in.text
+            if short_name == "admin":
+                imports = client.get("/admin/imports")
+                assert imports.status_code == 200 and "Uploads are disabled here" in imports.text
+                assert 'name="file"' not in imports.text
+                assert client.get("/admin/lp-updates.csv").status_code == 200
+                upload = client.post(
+                    "/admin/imports",
+                    data={"csrf": csrf_token(imports)},
+                    files={"file": ("synthetic.json", b"[]")},
+                )
+                assert upload.status_code == 403
+            else:
+                assert client.get("/admin/imports").status_code == 403
             home = client.get("/")
             assert "Choose a workspace" in home.text
             assert "AI Analysis" in home.text and "Choose a demo role" in home.text
