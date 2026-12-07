@@ -244,7 +244,7 @@
 <section class="section" aria-labelledby="rec-h">
   <h2 id="rec-h">Recorded in LP-Workflow</h2>
   <p class="muted">Newest first. Nothing here can be changed or deleted.</p>
-  <div class="table-wrap" tabindex="0" role="region" aria-label="Recorded in LP-Workflow"><table class="grid dense">
+  <div class="table-wrap" tabindex="0" role="region" aria-label="Workflow activity table"><table class="grid dense">
     <thead><tr><th scope="col">When</th><th scope="col">What</th><th scope="col">By</th><th scope="col">Detail</th></tr></thead>
     <tbody>
     {% for r in timeline %}
@@ -259,7 +259,7 @@
   <h2 id="hist-h">Revisions</h2>
   {% if events %}
   <p class="muted">Every change LP-Workflow has seen in this job, newest first.</p>
-  <div class="table-wrap" tabindex="0" role="region" aria-label="Revisions"><table class="grid dense">
+  <div class="table-wrap" tabindex="0" role="region" aria-label="Revision history table"><table class="grid dense">
     <thead><tr><th scope="col">Rev</th><th scope="col">Date</th><th scope="col">Change</th></tr></thead>
     <tbody>
     {% for e in events %}
@@ -280,7 +280,7 @@
 <section class="section" aria-labelledby="sup-h">
   <h2 id="sup-h">Other rows with this job ID</h2>
   <p class="muted">Cancelled or replaced rows that share this ID. LP-Workflow uses the live row above.</p>
-  <div class="table-wrap" tabindex="0" role="region" aria-label="Other rows with this job ID"><table class="grid dense"><thead><tr><th scope="col">Object ID</th><th scope="col">Engineering</th><th scope="col">Permit</th><th scope="col">Last edited</th></tr></thead>
+  <div class="table-wrap" tabindex="0" role="region" aria-label="Related Light Plan rows table"><table class="grid dense"><thead><tr><th scope="col">Object ID</th><th scope="col">Engineering</th><th scope="col">Permit</th><th scope="col">Last edited</th></tr></thead>
   <tbody>{% for s in superseded %}<tr><td>{{ s.objectid }}</td><td>{{ s.status }}</td><td>{{ s.permit_status }}</td><td>{{ s.last_edited_date|date }}</td></tr>{% endfor %}</tbody></table></div>
 </section>
 {% endif %}
