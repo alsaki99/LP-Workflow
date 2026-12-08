@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import icon, jid, age, court %}
+{% from "_macros.html" import icon, jid, age, court, report_tools %}
 {% block title %}{{ work_item.job_key }}{% endblock %}
 {% block content %}
 {% set w = work_item %}
@@ -20,7 +20,10 @@
   <header class="job-heading">
     <div>{% if w.project_title %}<h1>{{ w.project_title }}</h1><p class="job-code">{{ jid(w.job_key) }}</p>
          {% else %}<h1>{{ jid(w.job_key) }}</h1>{% endif %}</div>
-    <button class="btn btn-sm" type="button" data-copy="{{ w.job_id }}">{{ icon('copy') }}<span data-label>Copy ID</span></button>
+    <div class="page-actions">
+      <a class="btn btn-sm" href="#job-data">{{ icon('rows-3') }}History and CSV</a>
+      <button class="btn btn-sm" type="button" data-copy="{{ w.job_id }}">{{ icon('copy') }}<span data-label>Copy ID</span></button>
+    </div>
   </header>
   <section class="why" aria-labelledby="handoff-h">
     <div>
@@ -244,6 +247,12 @@
   <p class="notes">{{ item.redline_summary or 'None recorded.' }}</p>
 </details>
 
+<section class="section" aria-labelledby="job-data">
+  <h2 id="job-data" tabindex="-1">History and CSV</h2>
+  {{ report_tools(report_fields, report_params, report_keep, 'Download job CSV') }}
+  {% if report_params and not (timeline or events or superseded) %}<p class="muted">No history matches these filters.</p>{% endif %}
+</section>
+
 {% if timeline %}
 <section class="section" aria-labelledby="rec-h">
   <h2 id="rec-h">Recorded in LP-Workflow</h2>
@@ -259,15 +268,15 @@
 </section>
 {% endif %}
 
-<section class="section" aria-labelledby="hist-h">
+{% if report_params.get('section', 'revisions') == 'revisions' %}<section class="section" aria-labelledby="hist-h">
   <h2 id="hist-h">Revisions</h2>
   {% if events %}
   <p class="muted">Every change LP-Workflow has seen in this job, newest first.</p>
   <div class="table-wrap" tabindex="0" role="region" aria-label="Revision history table"><table class="grid dense">
     <thead><tr><th scope="col">Rev</th><th scope="col">Date</th><th scope="col">Change</th></tr></thead>
     <tbody>
-    {% for e in events %}
-    <tr><td class="rev-n">{{ events|length - loop.index0 }}</td><td class="nowrap">{{ e.occurred_on|date }}</td><td>
+    {% for number, e in revisions %}
+    <tr><td class="rev-n">{{ number }}</td><td class="nowrap">{{ e.occurred_on|date }}</td><td>
       {% if e.kind == 'ADDED' %}First seen as <strong>{{ e.new_value }}</strong>
       {% elif e.kind == 'REMOVED' %}No longer in the export (was {{ e.old_value }})
       {% elif e.kind == 'STATUS_CHANGED' %}{{ 'Engineering status' if e.field == 'status' else 'Permit status' }} changed from {{ e.old_value }} to <strong>{{ e.new_value }}</strong>
@@ -276,9 +285,9 @@
     {% endfor %}
     </tbody></table></div>
   {% else %}
-  <p class="muted">No changes recorded since this job was first imported{% if item.first_seen_is_baseline %}. History starts with the first import{% endif %}.</p>
+  <p class="muted">{% if report_params %}No revisions match these filters.{% else %}No changes recorded since this job was first imported{% if item.first_seen_is_baseline %}. History starts with the first import{% endif %}.{% endif %}</p>
   {% endif %}
-</section>
+</section>{% endif %}
 
 {% if superseded %}
 <section class="section" aria-labelledby="sup-h">

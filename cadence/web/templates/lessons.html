@@ -1,10 +1,11 @@
 {% extends "base.html" %}
-{% from "_macros.html" import icon, jid, pager %}
+{% from "_macros.html" import icon, jid, pager, download_csv %}
 {% block title %}Lessons{% endblock %}
 {% block content %}
 <div class="page-head"><div><h1>Lessons from permit rejections</h1>
-  <p class="lead">LP-Workflow keeps the reason each time a permit is rejected or its notes change while rejected. Tags stay in LP-Workflow and are never sent to Light Plan.</p></div></div>
-<div class="chips" aria-label="Filter by reason">{% for t, n in tag_counts %}<a class="chip-link {% if f.tag == t or (t == 'Untagged' and f.tag == 'untagged') %}is-on{% endif %}" href="?tag={{ 'untagged' if t == 'Untagged' else t|urlq }}">{{ t }} <b>{{ n }}</b></a>{% endfor %}</div>
+  <p class="lead">LP-Workflow keeps the reason each time a permit is rejected or its notes change while rejected. Tags stay in LP-Workflow and are never sent to Light Plan.</p></div>
+  <div class="page-actions">{{ download_csv(f | dict_clean) }}</div></div>
+<div class="chips" aria-label="Filter by reason">{% for t, n in tag_counts %}<a class="chip-link {% if f.tag == t or (t == 'Untagged' and f.tag == 'untagged') %}is-on{% endif %}" href="?{{ urlencode(f | dict_merge({'tag': 'untagged' if t == 'Untagged' else t}) | dict_clean) }}">{{ t }} <b>{{ n }}</b></a>{% endfor %}</div>
 <form class="filters" method="get" action="/lessons" role="search" data-autosubmit>
   <label for="l-q">Search notes<input id="l-q" type="search" name="q" value="{{ f.q or '' }}"></label>
   <label for="l-market">Market<select id="l-market" name="market"><option value="">All markets</option>{% for m in markets %}<option {% if f.market == m %}selected{% endif %}>{{ m }}</option>{% endfor %}</select></label>

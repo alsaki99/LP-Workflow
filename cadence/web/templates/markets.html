@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% from "_macros.html" import icon %}
+{% from "_macros.html" import report_tools %}
 {% block title %}Markets and people{% endblock %}
 {% block content %}
 <div class="page-head">
@@ -16,6 +17,7 @@
   {% for u in unlinked %}<a href="/markets?add={{ u.code|urlq }}#add-h">{{ u.code }}</a> ({{ u.jobs }} open job{{ 's' if u.jobs != 1 }}){% if not loop.last %}, {% endif %}{% endfor %}. Their jobs show as unassigned until you add them.</div></div>
 {% endif %}
 
+{{ report_tools(report_fields, report_params) }}
 <section class="section" aria-labelledby="mk-h">
   <h2 id="mk-h">Markets</h2>
   {% for r in rows %}
@@ -70,7 +72,8 @@
     </div>
   </article>
   {% else %}
-  <div class="empty"><h2>No markets yet</h2><p>Add the first market below.</p></div>
+  {% if report_params and not unlinked %}<div class="empty"><h3>No markets match these filters</h3></div>
+  {% elif not all_rows %}<div class="empty"><h3>No markets yet</h3><p>Add the first market below.</p></div>{% endif %}
   {% endfor %}
 </section>
 
@@ -80,7 +83,7 @@
   <form class="filters form-row" method="post" action="/coverage/add">
     <input type="hidden" name="csrf" value="{{ csrf }}">
     <label for="cv-market">Market
-      <select id="cv-market" name="market" required>{% for r in rows %}<option value="{{ r.code }}">{{ r.code }}, {{ r.name }}</option>{% endfor %}</select></label>
+      <select id="cv-market" name="market" required>{% for r in all_rows %}<option value="{{ r.code }}">{{ r.code }}, {{ r.name }}</option>{% endfor %}</select></label>
     <label for="cv-engineer">Engineer
       <select id="cv-engineer" name="engineer" required>{% for u in engineers %}<option value="{{ u.id }}">{{ u.name }}</option>{% endfor %}</select></label>
     <label for="cv-start">First day (optional)

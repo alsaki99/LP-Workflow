@@ -35,6 +35,28 @@
 {% endif %}
 {%- endmacro %}
 
+{% macro download_csv(params, label='Download CSV') -%}
+<a class="btn" href="?{{ urlencode(params | dict_merge({'format': 'csv'})) }}">{{ icon('download') }}{{ label }}</a>
+{%- endmacro %}
+
+{% macro report_tools(fields, params, keep={}, label='Download CSV') -%}
+<form class="report-tools filters" method="get" aria-label="Filter this report">
+  {% for name, value in keep.items() %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
+  {% for name, title, options in fields %}
+  <label for="report-{{ name }}">{{ title }}
+    {% if options is none %}<input id="report-{{ name }}" type="search" name="{{ name }}" value="{{ params.get(name, '') }}" maxlength="200">
+    {% elif options == 'date' %}<input id="report-{{ name }}" type="date" name="{{ name }}" value="{{ params.get(name, '') }}">
+    {% else %}<select id="report-{{ name }}" name="{{ name }}"><option value="">All</option>{% for value, text in options %}<option value="{{ value }}"{% if params.get(name) == value %} selected{% endif %}>{{ text }}</option>{% endfor %}</select>{% endif %}
+  </label>
+  {% endfor %}
+  <div class="filter-actions">
+    <button type="submit" class="btn btn-primary">Apply filters</button>
+    {% if params %}<a class="btn btn-ghost" href="?{{ urlencode(keep) }}">Clear filters</a>{% endif %}
+    {{ download_csv(keep | dict_merge(params), label) }}
+  </div>
+</form>
+{%- endmacro %}
+
 {# The engineering route: six stops, with the job's position marked. #}
 {% macro route(stops) -%}
 <ol class="route" aria-label="Where this job is on the engineering route">

@@ -2,15 +2,17 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from urllib.parse import urlencode
 
 from fastapi import APIRouter, Depends, Request
 
 from cadence.core.models import User
-from cadence.core.vocab import COURTS
+from cadence.core.vocab import COURT_LABELS, COURTS
 from cadence.web.deps import AppContext, ctx, require_role
-from cadence.web.queries import manager_summary
+from cadence.web.queries import list_exceptions, manager_summary
 from cadence.web.rendering import render
+from cadence.web.reporting import choices, csv_sections, report_params, wants_csv
 
 router = APIRouter(include_in_schema=False)
 GRID_COURTS = ("engineer", "vendor", "permitting", "authority", "on_hold", "needs_look", "done")
@@ -22,11 +24,128 @@ def manager_page(
     user: User = Depends(require_role("manager", "admin")),
     c: AppContext = Depends(ctx),
 ):
-    s = manager_summary(c.view(), c.cfg)
+    view = c.view()
+    params = report_params(request, "market")
+    market = params.get("market")
+    options = choices(w.market for w in view.work_items)
+    if market:
+        with c.sessions() as session:
+            objectids = {r["objectid"] for r in list_exceptions(session, view, market=market)}
+        view = replace(
+            view,
+            work_items=[w for w in view.work_items if w.market == market],
+            stored_issues=[i for i in view.stored_issues if i.objectid in objectids],
+            computed_issues=[i for i in view.computed_issues if i.objectid in objectids],
+        )
+    s = manager_summary(view, c.cfg)
+    if wants_csv(request):
+        return csv_sections(
+            "lp-workflow-team.csv",
+            (
+                "Needs attention",
+                ("Market", "Metric", "Count"),
+                ((market, key.replace("_", " "), n) for key, n in s.attention.items()),
+            ),
+            (
+                "Engineering route",
+                ("Market", "Stage", "With", "Count", "Late", "Flagged", "Flag"),
+                (
+                    (
+                        market,
+                        r["label"],
+                        r["owner"],
+                        r["count"],
+                        r["stale"],
+                        r["flag_count"],
+                        r["flag_text"],
+                    )
+                    for r in s.pipeline
+                ),
+            ),
+            (
+                "Route ownership",
+                ("Market", "Stage", "With", "Count", "Late"),
+                (
+                    (market, r["label"], COURT_LABELS[x["court"]], x["count"], x["late"])
+                    for r in s.pipeline
+                    for x in r["by_court"]
+                ),
+            ),
+            (
+                "Engineers",
+                (
+                    "Market",
+                    "Engineer",
+                    "Actions",
+                    "Late",
+                    "Oldest days",
+                    "Age is a minimum",
+                    "Age unit",
+                    "Waiting on others",
+                ),
+                (
+                    (
+                        market,
+                        r.name,
+                        r.actions,
+                        r.stale,
+                        r.oldest_days,
+                        r.oldest_at_least,
+                        "Business days" if r.oldest_business else "Calendar days",
+                        r.waiting,
+                    )
+                    for r in s.engineers
+                ),
+            ),
+            (
+                "Vendors",
+                (
+                    "Market",
+                    "Vendor",
+                    "Count",
+                    "Late",
+                    "Oldest days",
+                    "Age is a minimum",
+                    "Age unit",
+                ),
+                (
+                    (
+                        market,
+                        r["vendor"],
+                        r["count"],
+                        r["stale"],
+                        r["oldest_days"],
+                        r["oldest_at_least"],
+                        "Business days" if r["oldest_business"] else "Calendar days",
+                    )
+                    for r in s.vendors
+                ),
+            ),
+            (
+                "Jobs by market",
+                ("Market", "With", "Count"),
+                (
+                    (m, COURT_LABELS[key], n)
+                    for m, courts in s.court_by_market.items()
+                    for key, n in courts.items()
+                ),
+            ),
+            (
+                "Exceptions",
+                ("Market", "Code", "Count"),
+                ((market, code, n) for code, n in s.exceptions_by_code.items()),
+            ),
+        )
     return render(
         request,
         "manager.html",
-        {"s": s, "grid_courts": GRID_COURTS, "all_courts": COURTS},
+        {
+            "s": s,
+            "grid_courts": GRID_COURTS,
+            "all_courts": COURTS,
+            "report_params": params,
+            "report_fields": (("market", "Market", options),),
+        },
     )
 
 

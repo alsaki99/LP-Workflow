@@ -7,6 +7,7 @@ from __future__ import annotations
 import csv
 import io
 import re
+from dataclasses import replace
 from datetime import date, timedelta
 from urllib.parse import parse_qsl, quote, urlencode
 
@@ -33,7 +34,15 @@ from cadence.web.queries import (
     unlinked_markets,
 )
 from cadence.web.rendering import render
-from cadence.web.views.export import safe_cell
+from cadence.web.reporting import (
+    choices,
+    csv_response,
+    csv_sections,
+    matches,
+    report_params,
+    safe_cell,
+    wants_csv,
+)
 from cadence.workflow.logic import custom_reason_counts, latest_assignments
 from cadence.workflow.model import ACTION_PAST, OTHER, SEND_BACK, UPDATES_WITH_REASON
 
@@ -229,14 +238,84 @@ def reengineering_page(
     c: AppContext = Depends(ctx),
 ):
     show = show if show in ("open", "all") else "open"
-    rows = reengineering_rows(user, c.view(), c.cfg, show)
+    all_rows = reengineering_rows(user, c.view(), c.cfg, show)
+    names = {u.id: u.name for u in c.cfg.users.users.values()}
+    params = report_params(request, "q", "market", "stage", "owner")
+    rows = []
+    for r in all_rows:
+        w, e = r["w"], r["e"]
+        owner = names.get(e.owner, e.owner) if e.owner else "Unassigned"
+        if (
+            params.get("market", w.market) == w.market
+            and params.get("stage", r["stage"]) == r["stage"]
+            and params.get("owner", owner) == owner
+            and matches(
+                params.get("q"),
+                w.job_key,
+                w.project_title,
+                w.vendor,
+                w.municipality,
+                owner,
+                r["label"],
+                e.reason_text,
+                e.reason_code,
+                e.raised_at,
+            )
+        ):
+            rows.append(r)
+    if wants_csv(request):
+        return csv_response(
+            "lp-workflow-reengineering.csv",
+            (
+                "Job ID",
+                "Project",
+                "Market",
+                "Town",
+                "Stage",
+                "Needed",
+                "Owner",
+                "Raised",
+                "Raised by",
+                "Reason",
+                "Details",
+            ),
+            (
+                (
+                    r["w"].job_key,
+                    r["w"].project_title,
+                    r["w"].market,
+                    r["w"].municipality,
+                    r["label"],
+                    r["w"].action,
+                    names.get(r["e"].owner, r["e"].owner),
+                    r["e"].raised_at,
+                    names.get(r["e"].raised_by, r["e"].raised_by),
+                    r["e"].reason_code,
+                    r["e"].reason_text,
+                )
+                for r in rows
+            ),
+        )
     return render(
         request,
         "reengineering.html",
         {
             "rows": rows,
             "show": show,
-            "names": {u.id: u.name for u in c.cfg.users.users.values()},
+            "names": names,
+            "report_params": params,
+            "report_fields": (
+                ("q", "Search escalations", None),
+                ("market", "Market", choices(r["w"].market for r in all_rows)),
+                ("stage", "Stage", sorted({(r["stage"], r["label"]) for r in all_rows})),
+                (
+                    "owner",
+                    "Owner",
+                    choices(
+                        names.get(r["e"].owner, r["e"].owner) or "Unassigned" for r in all_rows
+                    ),
+                ),
+            ),
         },
     )
 
@@ -312,9 +391,11 @@ def close(
 
 
 @router.get("/coverage")
-def coverage_page(user: User = Depends(require_role("manager", "admin"))):
+def coverage_page(request: Request, user: User = Depends(require_role("manager", "admin"))):
     """Cover moved to the Markets & people page."""
-    return RedirectResponse("/markets#cover", status_code=303)
+    params = report_params(request, "q", "region", "assignment", "format")
+    path = "/markets" + (f"?{urlencode(params)}" if params else "")
+    return RedirectResponse(path if wants_csv(request) else path + "#cover", status_code=303)
 
 
 @router.get("/markets")
@@ -327,15 +408,104 @@ def markets_page(
     today = c.clock.today()
     view = c.view()
     seed = next((ch for ch in view.records.market_changes if ch.source == "seed"), None)
+    all_rows = market_rows(view, c.cfg, today)
+    unlinked = unlinked_markets(view, c.cfg)
+    names = {u.id: u.name for u in c.cfg.users.users.values()}
+    params = report_params(request, "q", "region", "assignment")
+    assignment = params.get("assignment")
+    rows = [
+        r
+        for r in all_rows
+        if (not params.get("region") or r["region"] == params["region"])
+        and assignment != "unlinked"
+        and (assignment != "no_engineer" or not r["engineers"])
+        and (assignment != "no_permitting" or not r["permitting"])
+        and matches(
+            params.get("q"),
+            r["code"],
+            r["name"],
+            r["region"],
+            *(names.get(person, person) for person in r["engineers"] + r["permitting"]),
+            *(names.get(x["c"].engineer, x["c"].engineer) for x in r["covers"]),
+        )
+    ]
+    unlinked = (
+        [r for r in unlinked if matches(params.get("q"), r["code"])]
+        if (not params.get("region") and assignment in (None, "unlinked"))
+        else []
+    )
+    if wants_csv(request):
+        return csv_sections(
+            "lp-workflow-markets.csv",
+            (
+                "Markets",
+                (
+                    "Market",
+                    "Name",
+                    "Region",
+                    "Engineers",
+                    "Permitting",
+                    "Open jobs",
+                    "Unassigned jobs",
+                ),
+                (
+                    (
+                        r["code"],
+                        r["name"],
+                        r["region"],
+                        "; ".join(names.get(e, e) for e in r["engineers"]),
+                        "; ".join(names.get(e, e) for e in r["permitting"]),
+                        r["open"],
+                        r["unassigned"],
+                    )
+                    for r in rows
+                ),
+            ),
+            (
+                "Cover",
+                ("Market", "Engineer", "Starts", "Ends", "Active"),
+                (
+                    (
+                        r["code"],
+                        names.get(x["c"].engineer, x["c"].engineer),
+                        x["c"].starts_on,
+                        x["c"].ends_on,
+                        "Yes" if x["active"] else "No",
+                    )
+                    for r in rows
+                    for x in r["covers"]
+                ),
+            ),
+            (
+                "Unlinked markets",
+                ("Market", "Open jobs"),
+                ((r["code"], r["jobs"]) for r in unlinked),
+            ),
+        )
     return render(
         request,
         "markets.html",
         {
-            "rows": market_rows(view, c.cfg, today),
-            "unlinked": unlinked_markets(view, c.cfg),
+            "rows": rows,
+            "all_rows": all_rows,
+            "unlinked": unlinked,
             "engineers": sorted(c.cfg.users.with_role("engineer"), key=lambda u: u.name),
             "permitting": sorted(c.cfg.users.with_role("permitting"), key=lambda u: u.name),
-            "names": {u.id: u.name for u in c.cfg.users.users.values()},
+            "names": names,
+            "report_params": params,
+            "report_fields": (
+                ("q", "Market or person", None),
+                ("region", "Region", choices(r["region"] for r in all_rows)),
+                (
+                    "assignment",
+                    "Assignment",
+                    [
+                        ("no_engineer", "No engineer"),
+                        ("no_permitting", "No permitting member"),
+                        ("unlinked", "Unlinked markets"),
+                    ],
+                ),
+            ),
             "today": today,
             "seeded_at": seed.changed_at if seed else None,
             "add_code": add.strip().upper()[:20]
@@ -568,10 +738,23 @@ def lp_updates_csv(rows: list[dict]) -> str:
 
 @router.get("/admin/lp-updates.csv")
 def lp_updates(
+    request: Request,
     user: User = Depends(require_role("admin", "manager")),
     c: AppContext = Depends(ctx),
 ):
-    body = lp_updates_csv(lp_update_rows(c.view()))
+    view = c.view()
+    params = report_params(request, "market", "q")
+    items = {w.objectid: w for w in view.work_items}
+    rows = []
+    for row in lp_update_rows(view):
+        w = items.get(row["objectid"])
+        if params.get("market") and (not w or w.market != params["market"]):
+            continue
+        if matches(
+            params.get("q"), row["job_id"], w.project_title if w else None, w.vendor if w else None
+        ):
+            rows.append(row)
+    body = lp_updates_csv(rows)
     name = f"lp-workflow-lp-updates-{c.clock.today().isoformat()}.csv"
     return Response(
         content="﻿" + body,
@@ -583,6 +766,106 @@ def lp_updates(
 # ---- manager to-do (D16) ---------------------------------------------------------------------
 
 
+TODO_SECTIONS = {
+    "unassigned_engineer": "Unassigned engineering",
+    "unassigned_permitting": "Unassigned permitting",
+    "unlinked": "Unlinked markets",
+    "contradicted": "Light Plan disagreements",
+    "no_owner": "Re-engineering without an owner",
+    "late_no_note": "Late jobs without a note",
+    "cover_ending": "Coverage ending",
+    "vendor_waiting": "Vendor changes waiting for Light Plan",
+    "custom_reasons": "Custom reasons",
+}
+
+
+def _todo_entries(data, market_by_object, names):
+    for key in ("unassigned_engineer", "unassigned_permitting", "late_no_note", "vendor_waiting"):
+        for w in data[key]:
+            yield (
+                key,
+                w,
+                (
+                    w.market,
+                    w.job_key,
+                    w.project_title,
+                    names.get(w.primary_assignee, w.primary_assignee),
+                    w.vendor,
+                    w.action,
+                    w.age_days,
+                    None,
+                    None,
+                ),
+            )
+    for r in data["unlinked"]:
+        yield "unlinked", r, (r["code"], None, None, None, None, None, None, None, r["jobs"])
+    for r in data["contradicted"]:
+        yield (
+            "contradicted",
+            r,
+            (
+                market_by_object.get(r["objectid"]),
+                r["job_key"] or r["job_id"],
+                None,
+                None,
+                None,
+                r["message"],
+                None,
+                None,
+                None,
+            ),
+        )
+    for r in data["no_owner"]:
+        w = r["w"]
+        yield (
+            "no_owner",
+            r,
+            (
+                w.market,
+                w.job_key,
+                w.project_title,
+                None,
+                w.vendor,
+                r["e"].reason_code or r["e"].reason_text,
+                None,
+                r["e"].raised_at,
+                None,
+            ),
+        )
+    for cover in data["cover_ending"]:
+        yield (
+            "cover_ending",
+            cover,
+            (
+                cover.market,
+                None,
+                None,
+                names.get(cover.engineer, cover.engineer),
+                None,
+                None,
+                None,
+                cover.ends_on,
+                None,
+            ),
+        )
+    for r in data["custom_reasons"]:
+        yield (
+            "custom_reasons",
+            r,
+            (
+                None,
+                None,
+                None,
+                None,
+                None,
+                f"{ACTION_PAST.get(r['purpose'], 'Note on a job')}: {r['text']}",
+                None,
+                None,
+                r["count"],
+            ),
+        )
+
+
 @router.get("/todo")
 def todo_page(
     request: Request,
@@ -591,17 +874,65 @@ def todo_page(
 ):
     view = c.view()
     today = c.clock.today()
+    params = report_params(request, "q", "market", "section")
+    market = params.get("market")
+    records = view.records
+    if market:
+        keys = {w.job_key for w in view.work_items if w.market == market}
+        records = replace(
+            records,
+            decisions=[r for r in records.decisions if r.job_key in keys],
+            notes=[r for r in records.notes if r.job_key in keys],
+        )
+    names = {u.id: u.name for u in c.cfg.users.users.values()}
+    data = manager_todo(view, c.cfg, today) | {
+        "custom_reasons": custom_reason_counts(records, c.clock.now() - timedelta(days=90))
+    }
+    market_by_object = {i.objectid: i.market for i in view.items.values()}
+    groups: dict[str, list] = {k: [] for k in TODO_SECTIONS}
+    exported = []
+    for key, row, columns in _todo_entries(data, market_by_object, names):
+        if (
+            params.get("section", key) == key
+            and (not market or key == "custom_reasons" or columns[0] == market)
+            and matches(params.get("q"), TODO_SECTIONS[key], *columns)
+        ):
+            groups[key].append(row)
+            exported.append((TODO_SECTIONS[key], *columns))
+    if wants_csv(request):
+        return csv_response(
+            "lp-workflow-todo.csv",
+            (
+                "Section",
+                "Market",
+                "Job ID",
+                "Project",
+                "Person",
+                "Vendor",
+                "Details",
+                "Waiting days",
+                "Date",
+                "Count",
+            ),
+            exported,
+        )
     return render(
         request,
         "todo.html",
-        manager_todo(view, c.cfg, today)
+        groups
         | {
+            "limit": data["limit"],
+            "actionable": sum(len(groups[key]) for key in list(TODO_SECTIONS)[:5]),
+            "selected_section": params.get("section"),
+            "report_params": params,
+            "report_fields": (
+                ("q", "Search to-do", None),
+                ("market", "Market", choices(w.market for w in view.work_items)),
+                ("section", "To-do section", TODO_SECTIONS.items()),
+            ),
             "engineers": sorted(c.cfg.users.with_role("engineer"), key=lambda u: u.name),
             "permitting": sorted(c.cfg.users.with_role("permitting"), key=lambda u: u.name),
-            "names": {u.id: u.name for u in c.cfg.users.users.values()},
-            "custom_reasons": custom_reason_counts(
-                view.records, c.clock.now() - timedelta(days=90)
-            ),
+            "names": names,
             "action_past": ACTION_PAST,
         },
     )
@@ -685,6 +1016,100 @@ def _performance_charts(d: dict) -> list:
     ]
 
 
+PERFORMANCE_SECTIONS = (
+    ("engineers", "Engineers"),
+    ("vendors", "Vendors"),
+    ("trends", "Weekly trends"),
+)
+
+
+def _performance_export(d: dict):
+    engineer_keys = (
+        "name",
+        "reviews",
+        "approved",
+        "sent_back",
+        "median_days",
+        "within_rate",
+        "send_back_rate",
+        "permit_rejection_rate",
+        "reengineering_rate",
+        "open",
+        "late",
+    )
+    vendor_keys = (
+        "vendor",
+        "holding",
+        "reviews",
+        "sent_back",
+        "send_back_rate",
+        "median_return_days",
+        "on_time_rate",
+        "forecast_rate",
+    )
+    return csv_sections(
+        "lp-workflow-performance.csv",
+        (
+            "Engineers",
+            (
+                "Engineer",
+                "Decisions",
+                "Approved",
+                "Sent back",
+                "Median days",
+                "Within target (rate)",
+                "Sent back (rate)",
+                "Permit rejected (rate)",
+                "Reopened (rate)",
+                "Open now",
+                "Late now",
+            ),
+            ((r.get(k) for k in engineer_keys) for r in d["engineers"]),
+        ),
+        (
+            "Vendors",
+            (
+                "Vendor",
+                "Holding now",
+                "Decisions",
+                "Sent back",
+                "Sent back (rate)",
+                "Median return days",
+                "On time (rate)",
+                "Met forecast (rate)",
+            ),
+            ((r.get(k) for k in vendor_keys) for r in d["vendors"]),
+        ),
+        (
+            "Weekly open work",
+            ("Week", "Engineer jobs", "Vendor jobs", "Permitting jobs", "Authority jobs"),
+            (
+                (
+                    r["week"],
+                    *(
+                        r[key] if r["has_data"] else None
+                        for key in ("engineer", "vendor", "permitting", "authority")
+                    ),
+                )
+                for r in d["open_work"]
+            ),
+        ),
+        (
+            "Weekly outcomes",
+            ("Week", "Approved", "Sent back", "Permit rejected (rate)"),
+            (
+                (
+                    r["week"],
+                    r["approved"] if r["has_data"] else None,
+                    r["sent_back"] if r["has_data"] else None,
+                    r["rejection_rate"],
+                )
+                for r in d["flow"]
+            ),
+        ),
+    )
+
+
 @router.get("/performance")
 def performance_page(
     request: Request,
@@ -695,4 +1120,39 @@ def performance_page(
     view = c.view()
     with c.sessions() as s:
         d = performance(s, view, c.cfg, c.clock.today(), days)
-    return render(request, "performance.html", d | {"charts": _performance_charts(d)})
+    params = report_params(request, "q", "section")
+    section = params.get("section", "")
+    show_trends = section == "trends" or (not section and not params.get("q"))
+    d["engineers"] = (
+        [r for r in d["engineers"] if matches(params.get("q"), r["name"])]
+        if section in ("", "engineers")
+        else []
+    )
+    d["vendors"] = (
+        [r for r in d["vendors"] if matches(params.get("q"), r["vendor"])]
+        if section in ("", "vendors")
+        else []
+    )
+    for key in ("open_work", "flow"):
+        d[key] = (
+            [r for r in d[key] if r["week"] >= d["start"] - timedelta(days=6)]
+            if show_trends
+            else []
+        )
+    if wants_csv(request):
+        return _performance_export(d)
+    return render(
+        request,
+        "performance.html",
+        d
+        | {
+            "charts": _performance_charts(d) if show_trends else [],
+            "show_trends": show_trends,
+            "report_params": params,
+            "performance_section": section,
+            "report_fields": (
+                ("q", "Engineer or vendor name", None),
+                ("section", "Report section", PERFORMANCE_SECTIONS),
+            ),
+        },
+    )

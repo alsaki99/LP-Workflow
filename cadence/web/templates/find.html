@@ -1,31 +1,43 @@
 {% extends "base.html" %}
-{% from "_macros.html" import icon, jid, age, court %}
+{% from "_macros.html" import icon, jid, age, court, download_csv, pager %}
 {% block title %}Find a job{% endblock %}
 {% block content %}
 <div class="page-head"><div><h1>Find a job</h1>
-  <p class="lead">Search every job you can see, including finished and on-hold ones. Enter a job ID, project name, town, vendor or permit number.</p></div></div>
+  <p class="lead">Search every job you can see, including finished and on-hold ones. Start with a job ID, project name, town, vendor or permit number.</p></div>
+  <div class="page-actions">{{ download_csv(params) }}</div></div>
 <form class="findform" role="search" aria-label="Search all jobs" method="get" action="/find">
+  {% for name, value in filter_search_params.items() %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
   <label class="sr-only" for="find-main">Job ID, project name, town, vendor or permit number</label>
   <input id="find-main" type="search" name="q" value="{{ q }}" autocomplete="off" placeholder="For example MKTA1.A01.001.0001.A" autofocus>
   <button class="btn btn-primary" type="submit">{{ icon('search') }}Find</button>
 </form>
-{% if q and results %}
-<p class="muted small">{{ total }} job{{ 's' if total != 1 }} match{{ 'es' if total == 1 }} <strong>{{ cleaned or q }}</strong>{% if total > shown %}. Showing the first {{ shown }}; type more of the ID to narrow it{% endif %}.
+{% include "_queue_filters.html" %}
+{% if filtered %}
+<ul class="active-filters" aria-label="Applied filters">
+  {% for label, value, remaining in active_filters %}
+  <li><a class="chip-link" href="?{{ urlencode(remaining) }}"><span><span class="sr-only">Remove filter </span><strong>{{ label }}</strong> {{ value }}</span>{{ icon('x') }}</a></li>
+  {% endfor %}
+  <li><a class="clear-filters" href="/find">Clear filters</a></li>
+</ul>
+{% endif %}
+{% if results %}
+<p class="muted small report-count">{{ total }} job{{ 's' if total != 1 }}{% if q %} match{{ 'es' if total == 1 }} <strong>{{ cleaned or q }}</strong>{% endif %}.
   {% if results|map(attribute='job_id')|unique|list|length < results|length %}Some IDs appear more than once because Light Plan has more than one live row for them.{% endif %}</p>
-<div class="table-wrap" tabindex="0" role="region" aria-label="Matching jobs"><table class="grid" data-rows>
-  <thead><tr><th scope="col">Job ID</th><th scope="col">Where it is</th><th scope="col">Vendor</th><th scope="col">With</th><th scope="col" class="num">Waiting</th></tr></thead>
-  <tbody>{% for w in results %}<tr>
-    <td>{{ jid(w.job_key, true) }}{% if w.project_title %}<div class="sub">{{ w.project_title }}</div>{% elif w.municipality %}<div class="sub">{{ w.municipality }}</div>{% endif %}</td>
-    <td><strong>{{ w.action }}</strong><div class="sub">{{ w.status|sentence }}, {{ w.permit_status|permit }}</div></td>
-    <td class="nowrap">{{ w.vendor or 'No vendor' }}</td>
-    <td>{{ court(w.court) }}</td>
-    <td class="num">{{ age(w) }}</td>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Matching jobs"><table class="grid stack" data-rows role="table">
+  <thead><tr role="row"><th scope="col">Project / job ID</th><th scope="col">Where it is</th><th scope="col">Vendor</th><th scope="col">With</th><th scope="col" class="num">Waiting</th></tr></thead>
+  <tbody>{% for w in results %}<tr role="row">
+    <td class="queue-job" data-label="Job ID">{{ jid(w.job_key, true, w.project_title or w.municipality) }}</td>
+    <td data-label="Where it is"><span><strong>{{ w.action }}</strong><span class="sub waiting-on">{{ w.status|sentence }}, {{ w.permit_status|permit }}</span></span></td>
+    <td class="nowrap" data-label="Vendor">{{ w.vendor or 'No vendor' }}</td>
+    <td data-label="With">{{ court(w.court) }}</td>
+    <td class="num" data-label="Waiting">{{ age(w) }}</td>
   </tr>{% endfor %}</tbody>
 </table></div>
+{{ pager(page, pages, params) }}
 {% elif q %}
 <div class="empty"><h2>No job matches "{{ q }}"</h2>
   <p>Check the name or ID for typos. Results include jobs you have access to.</p></div>
 {% else %}
-<div class="empty"><h2>Start with a job ID or project name</h2><p>If exactly one job matches, LP-Workflow opens it for you.</p></div>
+<div class="empty"><h2>No jobs match these filters</h2></div>
 {% endif %}
 {% endblock %}

@@ -7,7 +7,7 @@ from fastapi.responses import RedirectResponse
 
 from cadence.core.models import User
 from cadence.core.vocab import COURT_LABELS, ENG_STATUSES, PERMIT_STATUSES
-from cadence.rules.stages import STAGES
+from cadence.rules.stages import COMPLETE, STAGES
 from cadence.web.deps import AppContext, ctx, current_user, optional_user
 from cadence.web.queries import (
     QueueFilters,
@@ -18,6 +18,8 @@ from cadence.web.queries import (
     user_queue,
 )
 from cadence.web.rendering import render
+from cadence.web.reporting import wants_csv
+from cadence.web.views.export import export_queue
 
 router = APIRouter(include_in_schema=False)
 
@@ -94,6 +96,8 @@ def my_list(
     if c.settings.auth_mode == "demo" and request.url.path == "/" and not request.query_params:
         return render(request, "portal.html", {"analysis_url": c.settings.ai_analysis_url})
     user = current_user(user)
+    if wants_csv(request):
+        return export_queue(request, user, c)
     if user.sees_everything and not request.query_params and not user.has_role("engineer"):
         return RedirectResponse("/manager", status_code=303)
     view = c.view()
@@ -101,7 +105,7 @@ def my_list(
     r = user_queue(user, view, c.cfg, f)
     rows, page, pages = paginate(r.items, page_number(page))
     names = {u.id: u.name for u in c.cfg.users.users.values()}
-    stages = {s.id: s.label for s in STAGES}
+    stages = {s.id: s.label for s in STAGES} | {COMPLETE: "Complete"}
     params = f.as_query()
     wide = user.sees_everything and bool(f.court or f.stage)
     filters = applied_filters(params, names, stages, wide)
@@ -120,6 +124,7 @@ def my_list(
             "total": len(r.items),
             "summary": queue_summary(r.items),
             "stages": list(stages.items()),
+            "courts": list(COURT_LABELS.items()),
             "params": params,
             "filter_search_params": {k: v for k, v in params.items() if k != "q"},
             "active_filters": filters,

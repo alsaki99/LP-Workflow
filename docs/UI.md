@@ -10,6 +10,12 @@ LP Workflow serves the engineering, permitting, vendor, manager and administrati
 - Job details start with the project name and the current handoff, including an Update job link when the signed-in role can make updates. The six-stop engineering route shows progress and ownership. Manager views put exceptions and overdue queues first, then show the route and workload.
 - Admin One opens Imports directly, where practice controls sit alongside import history. The active and completed practice states have distinct instructions.
 
+## Filters and CSV downloads
+
+Find a job lists every record available to the signed-in role, including completed and on-hold work. It shares advanced filters with the work list. The work list keeps **Download CSV** in **List options**. Find a job and the other data pages show a download beside their report or search controls.
+
+CSV files contain every matching result across pages. Team, Performance, Markets, To-do, and job detail use a **Section** column for related tables. On a job, **History and CSV** filters revisions, activity and related rows by date, section or text. The file also includes the job overview. Light Plan update files retain their existing column layout and take the current Team market when opened from a filtered dashboard.
+
 ## Visual system
 
 Shared colors, typography, radii and transitions are defined in [tokens.css](../cadence/web/static/tokens.css). Components use those tokens for both themes.

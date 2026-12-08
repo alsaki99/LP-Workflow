@@ -7,7 +7,6 @@
 {% set stage_names = dict(stages) %}
 {% set own = user.has_role('engineer') %}
 {% set who = 'you' if (not user.sees_everything or (own and not f.engineer)) else (engineer_name or 'the engineers') %}
-{% set more_active = f.more or f.project or f.segment or f.section or f.letter or f.action or (f.engineer and user.sees_everything) %}
 {% set can_save_view = filtered or f.court == 'any' %}
 <div class="page-head">
   <div>
@@ -64,108 +63,7 @@
   </details>
 </div>
 
-<details class="filter-fold">
-<summary>{{ icon('funnel') }}Filters{% if filtered %}<span class="filter-count">{{ active_filters|length }} applied</span>{% endif %}{{ icon('chevron-right') }}</summary>
-<form class="filters" method="get" action="{{ request.url.path }}" aria-label="Filter work list">
-  <input type="hidden" name="tab" value="{{ f.tab }}">
-  {% if f.q %}<input type="hidden" name="q" value="{{ f.q }}">{% endif %}
-  {% if f.court %}<input type="hidden" name="court" value="{{ f.court }}">{% endif %}
-  {% if f.engineer and not user.sees_everything %}<input type="hidden" name="engineer" value="{{ f.engineer }}">{% endif %}
-  <label for="f-market">Market
-    <select id="f-market" name="market"><option value="">All markets</option>
-      {% for m in r.markets %}<option {% if f.market == m %}selected{% endif %}>{{ m }}</option>{% endfor %}
-    </select></label>
-  <label for="f-vendor">Vendor
-    <select id="f-vendor" name="vendor"><option value="">All vendors</option>
-      {% for v in r.vendors %}<option {% if f.vendor == v %}selected{% endif %}>{{ v }}</option>{% endfor %}
-    </select></label>
-  <label for="f-stage">Stop on the route
-    <select id="f-stage" name="stage"><option value="">Any stop</option>
-      {% for sid, slabel in stages %}<option value="{{ sid }}" {% if f.stage == sid %}selected{% endif %}>{{ slabel }}</option>{% endfor %}
-    </select></label>
-  <label for="f-stale">Age
-    <select id="f-stale" name="stale">
-      <option value="all" {% if f.stale == 'all' %}selected{% endif %}>All items</option>
-      <option value="only" {% if f.stale == 'only' %}selected{% endif %}>Late only</option>
-      <option value="hide" {% if f.stale == 'hide' %}selected{% endif %}>Hide late</option>
-    </select></label>
-  <details class="more-filters"{% if more_active %} open{% endif %}>
-    <summary>More filters{% if more_active %} (in use){% endif %}</summary>
-    <div class="more-grid">
-    <label for="f-project">Project
-      <select id="f-project" name="project"><option value="">All projects</option>
-        {% for p in r.projects %}<option {% if f.project == p %}selected{% endif %}>{{ p }}</option>{% endfor %}
-      </select></label>
-    <label for="f-segment">Segment
-      <input id="f-segment" type="text" name="segment" value="{{ f.segment or '' }}" inputmode="numeric" autocomplete="off" placeholder="For example 004"></label>
-    <label for="f-section">Section
-      <input id="f-section" type="text" name="section" value="{{ f.section or '' }}" inputmode="numeric" autocomplete="off" placeholder="For example 1001"></label>
-    <label for="f-letter">Permit letter
-      <select id="f-letter" name="letter"><option value="">All letters</option>
-        {% for p in r.letters %}<option {% if f.letter == p %}selected{% endif %}>{{ p }}</option>{% endfor %}
-      </select></label>
-    <label for="f-action">What is needed
-      <select id="f-action" name="action"><option value="">Everything</option>
-        {% for a in r.actions %}<option {% if f.action == a %}selected{% endif %}>{{ a }}</option>{% endfor %}
-      </select></label>
-    {% if user.sees_everything %}
-    <label for="f-engineer">Engineer
-      <select id="f-engineer" name="engineer"><option value="">Any engineer</option>
-        {% for e in r.engineers %}<option value="{{ e }}" {% if f.engineer == e %}selected{% endif %}>{{ names.get(e, e) }}</option>{% endfor %}
-      </select></label>
-    {% endif %}
-    <label for="f-permitting">Permitting member
-      <select id="f-permitting" name="permitting"><option value="">Anyone</option>
-        {% for p in r.permitting_people %}<option value="{{ p }}" {% if f.permitting == p %}selected{% endif %}>{{ names.get(p, p) }}</option>{% endfor %}
-      </select></label>
-    <label for="f-status">Engineering status
-      <select id="f-status" name="status"><option value="">Any status</option>
-        {% for s in eng_statuses %}<option {% if f.status == s %}selected{% endif %}>{{ s }}</option>{% endfor %}
-      </select></label>
-    <label for="f-permit">Permit status
-      <select id="f-permit" name="permit"><option value="">Any permit status</option>
-        {% for s in permit_statuses %}<option {% if f.permit == s %}selected{% endif %}>{{ s }}</option>{% endfor %}
-      </select></label>
-    <label for="f-town">Town
-      <select id="f-town" name="town"><option value="">Any town</option>
-        {% for s in r.towns %}<option {% if f.town == s %}selected{% endif %}>{{ s }}</option>{% endfor %}
-      </select></label>
-    <label for="f-decision">Decided in LP-Workflow
-      <select id="f-decision" name="decision">
-        <option value="">Either</option>
-        <option value="any" {% if f.decision == 'any' %}selected{% endif %}>Any decision</option>
-        {% if not workflow_owned %}
-        <option value="pending" {% if f.decision == 'pending' %}selected{% endif %}>Waiting for Light Plan</option>
-        <option value="contradicted" {% if f.decision == 'contradicted' %}selected{% endif %}>Light Plan shows something else</option>
-        {% endif %}
-      </select></label>
-    <label for="f-reeng">Re-engineering
-      <select id="f-reeng" name="reeng">
-        <option value="">Either</option>
-        <option value="open" {% if f.reeng == 'open' %}selected{% endif %}>Open</option>
-        <option value="any" {% if f.reeng == 'any' %}selected{% endif %}>Ever</option>
-      </select></label>
-    {% if user.sees_everything %}
-    <label for="f-assigned">Assignment
-      <select id="f-assigned" name="assigned">
-        <option value="">Any</option>
-        <option value="none" {% if f.assigned == 'none' %}selected{% endif %}>Nobody holds it</option>
-        <option value="reassigned" {% if f.assigned == 'reassigned' %}selected{% endif %}>Reassigned by a manager</option>
-      </select></label>
-    {% endif %}
-    <label for="f-older">Waiting more than (days)
-      <input id="f-older" type="number" name="older" min="0" max="10000" value="{{ f.older if f.older is not none else '' }}" inputmode="numeric"></label>
-    <label for="f-rfrom">Received from
-      <input id="f-rfrom" type="date" name="received_from" value="{{ f.received_from.isoformat() if f.received_from else '' }}"></label>
-    <label for="f-rto">Received to
-      <input id="f-rto" type="date" name="received_to" value="{{ f.received_to.isoformat() if f.received_to else '' }}"></label>
-    </div>
-  </details>
-  <div class="filter-actions">
-    <button class="btn btn-primary" type="submit">Apply filters</button>
-  </div>
-</form>
-</details>
+{% include "_queue_filters.html" %}
 
 {% if filtered %}
 <ul class="active-filters" aria-label="Applied filters">

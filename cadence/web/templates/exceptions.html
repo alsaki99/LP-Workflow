@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import icon, jid, pager %}
+{% from "_macros.html" import icon, jid, pager, report_tools %}
 {% block title %}Exceptions{% endblock %}
 {% block content %}
 <div class="page-head">
@@ -8,20 +8,15 @@
 </div>
 <div class="split">
   <nav class="rail" aria-label="Exception codes">
-    <a class="rail-link {% if not code %}is-on{% endif %}" href="/exceptions"><span class="rail-code">All exceptions</span><span class="rail-n">{{ counts|sum(attribute=1) }}</span></a>
+    <a class="rail-link {% if not code %}is-on{% endif %}" href="?{{ urlencode(report_params | dict_merge({'code': ''}) | dict_clean) }}"><span class="rail-code">All exceptions</span><span class="rail-n">{{ counts|sum(attribute=1) }}</span></a>
     {% for cd, n in counts %}
-    <a class="rail-link {% if code == cd %}is-on{% endif %} {% if not n %}is-zero{% endif %}" href="?{{ urlencode({'code': cd, 'market': market or ''}) }}"{% if code == cd %} aria-current="page"{% endif %}>
+    <a class="rail-link {% if code == cd %}is-on{% endif %} {% if not n %}is-zero{% endif %}" href="?{{ urlencode(report_params | dict_merge({'code': cd})) }}"{% if code == cd %} aria-current="page"{% endif %}>
       <span class="rail-code">{{ cd }}</span><span class="rail-n">{{ n }}</span><span class="rail-help">{{ EXCEPTION_HELP[cd] }}</span>
     </a>
     {% endfor %}
   </nav>
   <div>
-    <form class="filters" method="get" action="/exceptions" data-autosubmit>
-      {% if code %}<input type="hidden" name="code" value="{{ code }}">{% endif %}
-      <label for="x-market">Market
-        <select id="x-market" name="market"><option value="">All markets</option>{% for m in markets %}<option {% if market == m %}selected{% endif %}>{{ m }}</option>{% endfor %}</select></label>
-      <div class="filter-actions"><button class="btn btn-primary" type="submit">Apply filters</button>{% if code or market %}<a class="btn btn-ghost" href="/exceptions">Clear filters</a>{% endif %}</div>
-    </form>
+    {{ report_tools(report_fields, report_params) }}
     {% if rows %}
     <div class="table-wrap" tabindex="0" role="region" aria-label="Exceptions"><table class="grid dense">
       <thead><tr><th scope="col">Code</th><th scope="col">Job ID</th><th scope="col">Market</th><th scope="col">Field</th><th scope="col">What happened</th></tr></thead>
@@ -32,7 +27,7 @@
       </tr>{% endfor %}</tbody>
     </table></div>
     <p class="muted small">{{ total }} exception{{ 's' if total != 1 }}.</p>
-    {{ pager(page, pages, {'code': code or '', 'market': market or ''}) }}
+    {{ pager(page, pages, report_params) }}
     {% else %}
     <div class="empty"><h2>No exceptions</h2><p>Nothing to look at for this filter.</p></div>
     {% endif %}

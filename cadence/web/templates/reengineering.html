@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import icon, jid, court %}
+{% from "_macros.html" import icon, jid, court, report_tools %}
 {% block title %}Re-engineering{% endblock %}
 {% block content %}
 <div class="page-head">
@@ -9,9 +9,10 @@
   </div>
 </div>
 <nav class="tabs" aria-label="Which escalations">
-  <a href="/reengineering?show=open" {% if show == 'open' %}aria-current="page"{% endif %}>Open</a>
-  <a href="/reengineering?show=all" {% if show == 'all' %}aria-current="page"{% endif %}>All, including closed</a>
+  <a href="?{{ urlencode(report_params | dict_merge({'show': 'open'})) }}" {% if show == 'open' %}aria-current="page"{% endif %}>Open</a>
+  <a href="?{{ urlencode(report_params | dict_merge({'show': 'all'})) }}" {% if show == 'all' %}aria-current="page"{% endif %}>All, including closed</a>
 </nav>
+{{ report_tools(report_fields, report_params, {'show': show}) }}
 {% if rows %}
 <div class="table-wrap" tabindex="0" role="region" aria-label="Re-engineering escalations">
 <table class="grid stack">

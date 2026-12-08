@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import icon %}
+{% from "_macros.html" import icon, report_tools %}
 {% block title %}Team{% endblock %}
 {% block content %}
 {% set on_route = s.pipeline|sum(attribute='count') %}
@@ -11,20 +11,22 @@
       {% if stale_total %}{{ stale_total }} {{ 'has' if stale_total == 1 else 'have' }} waited too long.{% else %}None have waited too long.{% endif %}
       {% if s.unassigned %}{{ s.unassigned }} {{ 'has' if s.unassigned == 1 else 'have' }} no engineer.{% endif %}</p>
   </div>
-  <div class="page-actions">{% if workflow_owned %}<a class="btn" href="/admin/lp-updates.csv">{{ icon('download') }}Download Light Plan updates</a>{% endif %}<a class="btn btn-ghost" href="/api/manager/summary">{{ icon('file-json') }}Open as JSON</a></div>
+  <div class="page-actions">{% if workflow_owned %}<a class="btn" href="/admin/lp-updates.csv{% if report_params %}?{{ urlencode(report_params) }}{% endif %}">{{ icon('download') }}Download Light Plan updates</a>{% endif %}<a class="btn btn-ghost" href="/api/manager/summary">{{ icon('file-json') }}{{ 'Full team JSON' if report_params else 'Open as JSON' }}</a></div>
 </div>
+
+{{ report_tools(report_fields, report_params) }}
 
 {% set a = s.attention %}
 <section aria-labelledby="attn-h" class="attention-panel">
   <h2 id="attn-h">Needs attention</h2>
   <div class="attention">
-  <a class="attn attn-primary{% if a.todo %} is-hot{% endif %}" href="/todo"><span class="attn-l">On your to-do</span><span class="attn-n">{{ a.todo }}</span>{{ icon('list-checks') }}</a>
-  <a class="attn{% if a.late_engineer %} is-hot{% endif %}" href="/?court=engineer&amp;stale=only"><span class="attn-l">Late with engineering</span><span class="attn-n">{{ a.late_engineer }}</span>{{ icon('pencil-ruler') }}</a>
-  <a class="attn{% if a.late_vendor %} is-hot{% endif %}" href="/?court=vendor&amp;stale=only"><span class="attn-l">Late with vendors</span><span class="attn-n">{{ a.late_vendor }}</span>{{ icon('hammer') }}</a>
-  {% if not workflow_owned %}<a class="attn" href="/?court=any&amp;decision=pending"><span class="attn-n">{{ a.waiting_light_plan }}</span><span class="attn-l">waiting for Light Plan</span></a>
-  <a class="attn{% if a.light_plan_disagrees %} is-hot{% endif %}" href="/exceptions?code=DECISION_NOT_IN_EXPORT"><span class="attn-n">{{ a.light_plan_disagrees }}</span><span class="attn-l">Light Plan disagrees</span></a>
+  <a class="attn attn-primary{% if a.todo %} is-hot{% endif %}" href="/todo{{ '?' ~ urlencode(report_params) if report_params else '' }}"><span class="attn-l">On your to-do</span><span class="attn-n">{{ a.todo }}</span>{{ icon('list-checks') }}</a>
+  <a class="attn{% if a.late_engineer %} is-hot{% endif %}" href="/?{{ urlencode(report_params | dict_merge({'court': 'engineer', 'stale': 'only'})) }}"><span class="attn-l">Late with engineering</span><span class="attn-n">{{ a.late_engineer }}</span>{{ icon('pencil-ruler') }}</a>
+  <a class="attn{% if a.late_vendor %} is-hot{% endif %}" href="/?{{ urlencode(report_params | dict_merge({'court': 'vendor', 'stale': 'only'})) }}"><span class="attn-l">Late with vendors</span><span class="attn-n">{{ a.late_vendor }}</span>{{ icon('hammer') }}</a>
+  {% if not workflow_owned %}<a class="attn" href="/?{{ urlencode(report_params | dict_merge({'court': 'any', 'decision': 'pending'})) }}"><span class="attn-n">{{ a.waiting_light_plan }}</span><span class="attn-l">waiting for Light Plan</span></a>
+  <a class="attn{% if a.light_plan_disagrees %} is-hot{% endif %}" href="/exceptions?{{ urlencode(report_params | dict_merge({'code': 'DECISION_NOT_IN_EXPORT'})) }}"><span class="attn-n">{{ a.light_plan_disagrees }}</span><span class="attn-l">Light Plan disagrees</span></a>
   {% endif %}
-  <a class="attn" href="/reengineering"><span class="attn-l">In re-engineering</span><span class="attn-n">{{ a.reengineering_open }}</span>{{ icon('rows-3') }}</a>
+  <a class="attn" href="/reengineering{{ '?' ~ urlencode(report_params) if report_params else '' }}"><span class="attn-l">In re-engineering</span><span class="attn-n">{{ a.reengineering_open }}</span>{{ icon('rows-3') }}</a>
   </div>
 </section>
 
@@ -36,19 +38,19 @@
       <span class="stop-node"></span>
       <span class="stop-name">{{ p.label }}</span>
       <span class="stop-owner">{{ p.owner }}</span>
-      <a class="stop-count" href="/?stage={{ p.id }}" aria-label="{{ p.count }} jobs at {{ p.label }}">{{ p.count }}</a>
+      <a class="stop-count" href="/?{{ urlencode(report_params | dict_merge({'stage': p.id})) }}" aria-label="{{ p.count }} jobs at {{ p.label }}">{{ p.count }}</a>
       {% if p.stale %}<span class="stop-sub is-stale">{{ p.stale }} late</span>{% endif %}
       {% if p.by_court|length > 1 %}
-        {% for b in p.by_court %}<a class="stop-sub" href="/?stage={{ p.id }}&amp;court={{ b.court }}">{{ b.count }} with {{ b.court|court|lower }}{% if b.late %}, {{ b.late }} late{% endif %}</a>{% endfor %}
+        {% for b in p.by_court %}<a class="stop-sub" href="/?{{ urlencode(report_params | dict_merge({'stage': p.id, 'court': b.court})) }}">{{ b.count }} with {{ b.court|court|lower }}{% if b.late %}, {{ b.late }} late{% endif %}</a>{% endfor %}
       {% elif p.flag_count %}<span class="stop-sub">{{ p.flag_count }} {{ p.flag_text|lower }}</span>{% endif %}
     </li>
     {% endfor %}
   </ol>
   <p class="also">
-    <a href="/?court=on_hold">{{ s.totals.on_hold }} on hold</a>
-    <a href="/?court=needs_look">{{ s.totals.needs_look }} need a look</a>
-    <a href="/exceptions?code=NO_ENGINEER_FOR_MARKET">{{ s.unassigned }} without an engineer</a>
-    <a href="/?court=done">{{ s.totals.done }} done</a>
+    <a href="/?{{ urlencode(report_params | dict_merge({'court': 'on_hold'})) }}">{{ s.totals.on_hold }} on hold</a>
+    <a href="/?{{ urlencode(report_params | dict_merge({'court': 'needs_look'})) }}">{{ s.totals.needs_look }} need a look</a>
+    <a href="/exceptions?{{ urlencode(report_params | dict_merge({'code': 'NO_ENGINEER_FOR_MARKET'})) }}">{{ s.unassigned }} without an engineer</a>
+    <a href="/?{{ urlencode(report_params | dict_merge({'court': 'done'})) }}">{{ s.totals.done }} done</a>
   </p>
 </section>
 
@@ -58,11 +60,11 @@
   <div class="table-wrap" tabindex="0" role="region" aria-label="Engineer workload"><table class="grid">
     <thead><tr><th scope="col">Engineer</th><th scope="col" class="num">Actions</th><th scope="col" class="num">Late</th><th scope="col" class="num">Oldest wait</th><th scope="col" class="num">Waiting on others</th></tr></thead>
     <tbody>{% for e in s.engineers %}<tr>
-      <td><a href="/?{{ urlencode({'engineer': e.user_id}) }}">{{ e.name }}</a></td>
-      <td class="num">{% if e.actions %}<a href="/?{{ urlencode({'engineer': e.user_id}) }}">{{ e.actions }}</a>{% else %}0{% endif %}</td>
-      <td class="num">{% if e.stale %}<a class="stale-pill" href="/?{{ urlencode({'engineer': e.user_id, 'stale': 'only'}) }}" aria-label="{{ e.stale }} late for {{ e.name }}">{{ e.stale }}</a>{% else %}0{% endif %}</td>
+      <td><a href="/?{{ urlencode(report_params | dict_merge({'engineer': e.user_id})) }}">{{ e.name }}</a></td>
+      <td class="num">{% if e.actions %}<a href="/?{{ urlencode(report_params | dict_merge({'engineer': e.user_id})) }}">{{ e.actions }}</a>{% else %}0{% endif %}</td>
+      <td class="num">{% if e.stale %}<a class="stale-pill" href="/?{{ urlencode(report_params | dict_merge({'engineer': e.user_id, 'stale': 'only'})) }}" aria-label="{{ e.stale }} late for {{ e.name }}">{{ e.stale }}</a>{% else %}0{% endif %}</td>
       <td class="num">{{ e.oldest_days|age(e.oldest_at_least, e.oldest_business) }}</td>
-      <td class="num">{% if e.waiting %}<a href="/?{{ urlencode({'engineer': e.user_id, 'tab': 'waiting'}) }}">{{ e.waiting }}</a>{% else %}0{% endif %}</td>
+      <td class="num">{% if e.waiting %}<a href="/?{{ urlencode(report_params | dict_merge({'engineer': e.user_id, 'tab': 'waiting'})) }}">{{ e.waiting }}</a>{% else %}0{% endif %}</td>
     </tr>{% endfor %}</tbody>
   </table></div>
 </section>
@@ -74,9 +76,9 @@
   <div class="table-wrap" tabindex="0" role="region" aria-label="Vendor workload"><table class="grid dense">
     <thead><tr><th scope="col">Vendor</th><th scope="col" class="num">Jobs with the vendor</th><th scope="col" class="num">Late</th><th scope="col" class="num">Longest wait</th></tr></thead>
     <tbody>{% for v in s.vendors %}<tr>
-      <td>{% if v.vendor != 'No vendor' %}<a href="/?{{ urlencode({'court': 'any', 'vendor': v.vendor}) }}">{{ v.vendor }}</a>{% else %}{{ v.vendor }}{% endif %}</td>
-      <td class="num"><a href="/?{{ urlencode({'court': 'vendor', 'vendor': v.vendor_filter}) }}">{{ v.count }}</a></td>
-      <td class="num">{% if v.stale %}<a class="stale-pill" href="/?{{ urlencode({'court': 'vendor', 'vendor': v.vendor_filter, 'stale': 'only'}) }}" aria-label="{{ v.stale }} late for {{ v.vendor }}">{{ v.stale }}</a>{% else %}0{% endif %}</td>
+      <td>{% if v.vendor != 'No vendor' %}<a href="/?{{ urlencode(report_params | dict_merge({'court': 'any', 'vendor': v.vendor})) }}">{{ v.vendor }}</a>{% else %}{{ v.vendor }}{% endif %}</td>
+      <td class="num"><a href="/?{{ urlencode(report_params | dict_merge({'court': 'vendor', 'vendor': v.vendor_filter})) }}">{{ v.count }}</a></td>
+      <td class="num">{% if v.stale %}<a class="stale-pill" href="/?{{ urlencode(report_params | dict_merge({'court': 'vendor', 'vendor': v.vendor_filter, 'stale': 'only'})) }}" aria-label="{{ v.stale }} late for {{ v.vendor }}">{{ v.stale }}</a>{% else %}0{% endif %}</td>
       <td class="num">{{ v.oldest_days|age(v.oldest_at_least, v.oldest_business) }}</td>
     </tr>{% endfor %}</tbody>
   </table></div>
@@ -91,7 +93,7 @@
   <div class="table-wrap" tabindex="0" role="region" aria-label="Jobs by market and court"><table class="grid dense">
     <thead><tr><th scope="col">Market</th>{% for c in grid_courts %}<th scope="col" class="num">{{ c|court }}</th>{% endfor %}</tr></thead>
     <tbody>{% for m in s.markets %}<tr><th scope="row">{{ m }}</th>
-      {% for c in grid_courts %}{% set n = s.court_by_market[m][c] %}<td class="heat {{ n|heat(biggest.v) }}">{% if n %}<a href="/?{{ urlencode({'court': c, 'market': m}) }}">{{ n }}</a>{% else %}0{% endif %}</td>{% endfor %}
+      {% for c in grid_courts %}{% set n = s.court_by_market[m][c] %}<td class="heat {{ n|heat(biggest.v) }}">{% if n %}<a href="/?{{ urlencode(report_params | dict_merge({'court': c, 'market': m})) }}">{{ n }}</a>{% else %}0{% endif %}</td>{% endfor %}
     </tr>{% endfor %}</tbody>
   </table></div>
 </section>
@@ -100,7 +102,7 @@
   <h2 id="ex-h">Exceptions</h2>
   {% if s.exceptions_by_code %}
   <p class="muted">Rows LP-Workflow could not place cleanly. Open a code to see the rows.</p>
-  <ul class="plain also">{% for code, n in s.exceptions_by_code.items() %}<li><a href="/exceptions?code={{ code }}">{{ code }}</a> {{ n }}</li>{% endfor %}</ul>
+  <ul class="plain also">{% for code, n in s.exceptions_by_code.items() %}<li><a href="/exceptions?{{ urlencode(report_params | dict_merge({'code': code})) }}">{{ code }}</a> {{ n }}</li>{% endfor %}</ul>
   {% else %}<p class="muted">No exceptions in the latest import.</p>{% endif %}
 </section>
 {% endblock %}

@@ -32,6 +32,7 @@ from cadence.web.deps import (
     LoginRequired,
     RoleRequired,
 )
+from cadence.web.reporting import choices, csv_response, matches, report_params, wants_csv
 
 HERE = Path(__file__).resolve().parent
 log = logging.getLogger("cadence.web")
@@ -230,30 +231,83 @@ def create_app(settings: Settings | None = None, clock: Clock | None = None) -> 
 
         @app.get("/demo-scenarios", include_in_schema=False)
         def demo_scenarios(request: Request):
-            return render(request, "demo_scenarios.html", {"scenario_groups": SCENARIOS})
+            params = report_params(request, "q", "group", "persona")
+            groups = {
+                group: [
+                    case
+                    for case in cases
+                    if params.get("persona", case.persona) == case.persona
+                    and matches(params.get("q"), case.title, case.job_id, case.task, case.persona)
+                ]
+                for group, cases in SCENARIOS.items()
+                if params.get("group", group) == group
+            }
+            if wants_csv(request):
+                return csv_response(
+                    "lp-workflow-test-scenarios.csv",
+                    ("Category", "Project", "Job ID", "Start as", "What to try"),
+                    (
+                        (group, case.title, case.job_id, case.persona, case.task)
+                        for group, cases in groups.items()
+                        for case in cases
+                    ),
+                )
+            return render(
+                request,
+                "demo_scenarios.html",
+                {
+                    "scenario_groups": {group: cases for group, cases in groups.items() if cases},
+                    "report_params": params,
+                    "report_fields": (
+                        ("q", "Search test scenarios", None),
+                        ("group", "Category", choices(SCENARIOS)),
+                        (
+                            "persona",
+                            "Start as",
+                            choices(case.persona for cases in SCENARIOS.values() for case in cases),
+                        ),
+                    ),
+                },
+            )
 
     @app.get("/ai-analysis", include_in_schema=False)
     def ai_analysis(request: Request):
+        projects = (
+            ("Cedar Ridge", "MKTA1", "Permit review", "ROW response is the next milestone"),
+            ("Pine Creek", "MKTB1", "Engineering review", "A vendor redline is in progress"),
+            ("Harbor Point", "MKTC1", "Vendor design", "Design package is being prepared"),
+            (
+                "Juniper Heights",
+                "MKTA1",
+                "GDBs and as-builts",
+                "Closeout documents are outstanding",
+            ),
+        )
+        params = report_params(request, "q", "market", "stage")
+        selected = [
+            r
+            for r in projects
+            if params.get("market", r[1]) == r[1]
+            and params.get("stage", r[2]) == r[2]
+            and matches(params.get("q"), *r)
+        ]
+        if wants_csv(request):
+            return csv_response(
+                "lp-workflow-analysis-samples.csv",
+                ("Project", "Market", "Stage", "Finding"),
+                selected,
+            )
         return render(
             request,
             "analysis.html",
             {
                 "analysis_url": settings.ai_analysis_url,
-                "projects": (
-                    ("Cedar Ridge", "MKTA1", "Permit review", "ROW response is the next milestone"),
-                    (
-                        "Pine Creek",
-                        "MKTB1",
-                        "Engineering review",
-                        "A vendor redline is in progress",
-                    ),
-                    ("Harbor Point", "MKTC1", "Vendor design", "Design package is being prepared"),
-                    (
-                        "Juniper Heights",
-                        "MKTA1",
-                        "GDBs and as-builts",
-                        "Closeout documents are outstanding",
-                    ),
+                "projects": selected,
+                "report_params": params,
+                "report_fields": (
+                    ("q", "Search sample projects", None),
+                    ("market", "Market", choices(r[1] for r in projects)),
+                    ("stage", "Stage", choices(r[2] for r in projects)),
                 ),
             },
         )

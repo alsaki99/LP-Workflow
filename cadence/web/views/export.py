@@ -2,16 +2,15 @@
 
 from __future__ import annotations
 
-import csv
-import io
-
-from fastapi import APIRouter, Depends, Request, Response
+from fastapi import APIRouter, Depends, Request
 
 from cadence.core.models import User, WorkItem
 from cadence.core.vocab import COURT_LABELS
 from cadence.rules.stages import STAGES
 from cadence.web.deps import AppContext, ctx, current_user
 from cadence.web.queries import QueueFilters, user_queue
+from cadence.web.reporting import csv_response
+from cadence.web.reporting import safe_cell as safe_cell
 
 router = APIRouter(include_in_schema=False)
 COLUMNS = (
@@ -19,15 +18,9 @@ COLUMNS = (
     "Engineering status", "Permit status", "Permit number", "With", "Waiting on", "What is needed",
     "Stop on the route", "Days waiting", "Days counted as", "Waiting is a minimum", "Late",
     "Late after (days)", "Assigned to", "Rule",
-    "Redline return due", "Vendor promised date",
+    "Redline return due", "Vendor promised date", "Project name",
 )  # fmt: skip
 _STAGE = {s.id: s.label for s in STAGES}
-
-
-def safe_cell(value) -> str:
-    """Stop a spreadsheet from running a cell as a formula (CSV injection)."""
-    text = "" if value is None else str(value)
-    return "'" + text if text[:1] in ("=", "+", "-", "@", "\t", "\r") else text
 
 
 def row_for(w: WorkItem, names: dict[str, str]) -> list:
@@ -41,7 +34,7 @@ def row_for(w: WorkItem, names: dict[str, str]) -> list:
         "Yes" if w.age_is_at_least else "No",
         "Yes" if w.is_stale else "No", "" if w.stale_days is None else w.stale_days,
         "; ".join(names.get(p, p) for p in people), w.rule_id or "",
-        w.redline_due, w.vendor_forecast,
+        w.redline_due, w.vendor_forecast, w.project_title,
     ]  # fmt: skip
 
 
@@ -54,15 +47,6 @@ def export_queue(
     f = QueueFilters.from_query(request.query_params)
     items = user_queue(user, c.view(), c.cfg, f).items
     names = {u.id: u.name for u in c.cfg.users.users.values()}
-    buf = io.StringIO()
-    w = csv.writer(buf)
-    w.writerow(COLUMNS)
-    for it in items:
-        w.writerow([safe_cell(v) for v in row_for(it, names)])
     label = f.court or f.stage or f.tab
     filename = f"cadence-{label}-{c.clock.today().isoformat()}.csv"
-    return Response(
-        content="\ufeff" + buf.getvalue(),  # the BOM makes Excel read UTF-8 correctly
-        media_type="text/csv; charset=utf-8",
-        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
-    )
+    return csv_response(filename, COLUMNS, (row_for(item, names) for item in items))

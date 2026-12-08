@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 from cadence.core.models import DQIssue, User, WorkItem
 from cadence.core.vocab import COURTS, ENG_STATUSES, NO_ENGINEER_FOR_MARKET, PERMIT_STATUSES
 from cadence.rules.config import AppConfig
-from cadence.rules.stages import FLAG_TEXT, STAGE_IDS, STAGES, StageInfo, route_for
+from cadence.rules.stages import COMPLETE, FLAG_TEXT, STAGE_IDS, STAGES, StageInfo, route_for
 from cadence.rules.workitems import (
     can_view_item,
     oldest,
@@ -129,7 +129,7 @@ class QueueFilters:
             stale=stale if stale in ("only", "hide", "all") else "all",
             q=blank(q),
             court=court if court in COURTS or court == "any" else None,
-            stage=stage if stage in STAGE_IDS else None,
+            stage=stage if stage in (*STAGE_IDS, COMPLETE) else None,
             engineer=blank(engineer),
             project=part(project),
             segment=part(segment, 3),
@@ -211,19 +211,25 @@ class QueueResult:
     engineers: list[str] = field(default_factory=list)
 
 
-def user_queue(user: User, view: DataView, cfg: AppConfig, f: QueueFilters) -> QueueResult:
-    allowed = visible_markets(user, markets_of(view, cfg))
+def user_queue(
+    user: User, view: DataView, cfg: AppConfig, f: QueueFilters, *, all_jobs: bool = False
+) -> QueueResult:
+    mine = markets_of(view, cfg)
+    allowed = visible_markets(user, mine)
     tabs = {t: queue_for(user, view.work_items, t) for t in ("actions", "waiting")}
-    if (
-        allowed is not None
-    ):  # engineers and permitting members: their markets, or jobs given to them
-        mine = markets_of(view, cfg)
+    if allowed is not None:
         tabs = {
             t: [w for w in items if w.market in allowed or can_view_item(user, w, mine)]
             for t, items in tabs.items()
         }
     base = tabs[f.tab]
-    if (f.court or f.stage) and user.sees_everything:
+    if all_jobs:
+        base = sort_queue([w for w in view.work_items if can_view_item(user, w, mine)])
+        if f.court and f.court != "any":
+            base = [w for w in base if w.court == f.court]
+        if f.stage:
+            base = [w for w in base if w.stage == f.stage]
+    elif (f.court or f.stage) and user.sees_everything:
         # managers can open any court or stage, including hold and done
         pool = [w for w in view.work_items if w.court not in ("excluded",) or f.court == "excluded"]
         if f.court == "any":  # all active work: everything except finished and excluded jobs
@@ -288,7 +294,13 @@ def user_queue(user: User, view: DataView, cfg: AppConfig, f: QueueFilters) -> Q
     elif f.stale == "hide":
         out = [w for w in out if not w.is_stale]
     if f.q:
-        out = [w for w in out if matches_text(w, f.q)]
+        text = clean_job_query(f.q) if all_jobs else f.q
+        exact = (
+            [w for w in out if text.lower() in (w.job_id.lower(), w.job_key.lower())]
+            if all_jobs
+            else []
+        )
+        out = exact or [w for w in out if matches_text(w, text)]
     return QueueResult(
         items=out,
         tab_items=base,
@@ -943,18 +955,6 @@ def clean_job_query(q: str) -> str:
     if _ID_WITH_SEPARATORS.fullmatch(s):
         s = re.sub(r"[\s_/\-]+", ".", s)
     return s
-
-
-def find_jobs(user: User, view: DataView, cfg: AppConfig, q: str) -> list[WorkItem]:
-    """Every job the person may see, in any court (done and on hold included), best match first.
-    An exact job ID wins; otherwise anything containing the text (ID, town, vendor, permit number)."""
-    s = clean_job_query(q)
-    if not s:
-        return []
-    markets = markets_of(view, cfg)
-    mine = [w for w in view.work_items if can_view_item(user, w, markets)]
-    exact = [w for w in mine if w.job_id.lower() == s.lower() or w.job_key.lower() == s.lower()]
-    return sort_queue(exact or [w for w in mine if matches_text(w, s)])
 
 
 def neighbours(

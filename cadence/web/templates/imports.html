@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import icon %}
+{% from "_macros.html" import icon, pager, report_tools %}
 {% block title %}Imports{% endblock %}
 {% block content %}
 <div class="page-head"><div><h1>Imports</h1><p class="lead">{% if demo_mode %}Practice loading the first Light Plan export with sample data.{% elif workflow_owned %}Load the initial Light Plan engineering export. Record later changes in LP-Workflow.{% else %}Load a Light Plan engineering export. LP-Workflow reads the file only; nothing is written back to Light Plan.{% endif %}</p></div></div>
@@ -41,6 +41,7 @@
 
 <section class="section" aria-labelledby="hist-h">
   <h2 id="hist-h">History</h2>
+  {{ report_tools(report_fields, report_params, label='Download import history CSV') }}
   {% if history %}
   <div class="table-wrap" tabindex="0" role="region" aria-label="Import history"><table class="grid dense">
     <thead><tr><th scope="col">File</th><th scope="col">Export taken</th><th scope="col">Imported</th><th scope="col" class="num">Records</th><th scope="col" class="num">Issues</th><th scope="col" class="num">Changes</th><th scope="col">Result</th></tr></thead>
@@ -50,6 +51,7 @@
       <td>{% if h.status == 'ok' %}<span class="status-ok">{{ icon('circle-check') }}OK</span>{% else %}<span class="status-failed">{{ icon('triangle-alert') }}Failed</span><div class="sub">{{ (h.error or '')[:120] }}</div>{% endif %}</td>
     </tr>{% endfor %}</tbody>
   </table></div>
-  {% else %}<p class="muted">Nothing has been imported yet.</p>{% endif %}
+  {{ pager(page, pages, report_params) }}
+  {% else %}<p class="muted">{% if report_params %}No imports match these filters.{% else %}Nothing has been imported yet.{% endif %}</p>{% endif %}
 </section>
 {% endblock %}

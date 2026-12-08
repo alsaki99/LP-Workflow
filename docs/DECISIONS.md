@@ -68,6 +68,7 @@ One line of reasoning each. Dates are 25 Nov 2026 unless noted. "Deviation" mean
 
 ## Interface decisions (see docs/UI.md)
 
+* **8 Dec 2026 · Filtered downloads.** Data pages apply filters before pagination or CSV output. Downloads use the same role checks as their pages. Composite reports label each row with its section, and job exports include the job overview for context.
 * **8 Dec 2026 · Queue and job usability.** Keep list search and filters independent so choosing several filters
   takes one submission. Show removable filters on the results page and keep the manager's broad work scope when
   clearing them. Put the active handoff and the update shortcut above the job's technical details.

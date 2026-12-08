@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import icon %}
+{% from "_macros.html" import icon, report_tools %}
 {% block title %}AI Analysis{% endblock %}
 {% block content %}
 <p class="crumb"><a href="/">{{ icon('chevron-left') }}Back to workspaces</a></p>
@@ -12,6 +12,7 @@
     {% if analysis_url %}<a class="btn btn-primary" href="{{ analysis_url }}" target="_blank" rel="noopener noreferrer">{{ icon('chevron-right') }}Open analysis workspace</a>{% endif %}
   </div>
   <p class="analysis-notice"><strong>Illustrative sample.</strong> These project names and findings are fictional examples, not live AI results. Configure <code>CADENCE_AI_ANALYSIS_URL</code> in Vercel to connect the separate analysis app.</p>
+  {{ report_tools(report_fields, report_params) }}
   <div class="analysis-grid">
     {% for name, market, stage, finding in projects %}
     <article class="analysis-project">
@@ -20,8 +21,7 @@
       <p class="analysis-stage">{{ stage }}</p>
       <p>{{ finding }}</p>
     </article>
-    {% endfor %}
+    {% else %}<p class="muted">No sample projects match these filters.</p>{% endfor %}
   </div>
-  <p class="analysis-footnote">Sample project names: Cedar Ridge, Pine Creek, Harbor Point and Juniper Heights.</p>
 </section>
 {% endblock %}

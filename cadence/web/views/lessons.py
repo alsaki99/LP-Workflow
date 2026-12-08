@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from datetime import date
-
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import RedirectResponse
 from sqlalchemy import or_, select
@@ -14,6 +12,7 @@ from cadence.store.tables import LessonCandidate
 from cadence.web.deps import AppContext, check_csrf, ctx, current_user, require_role
 from cadence.web.queries import markets_of, page_number, paginate
 from cadence.web.rendering import render
+from cadence.web.reporting import csv_response, report_date, wants_csv
 
 router = APIRouter(include_in_schema=False)
 
@@ -21,13 +20,6 @@ router = APIRouter(include_in_schema=False)
 def _enabled(c: AppContext) -> None:
     if not c.settings.feature_lessons:
         raise HTTPException(404)
-
-
-def _date(v: str | None) -> date | None:
-    try:
-        return date.fromisoformat(v) if v else None
-    except ValueError:
-        return None
 
 
 @router.get("/lessons")
@@ -50,6 +42,7 @@ def lessons_page(
     allowed = visible_markets(user, markets_of(c.view(), c.cfg))
     if allowed is not None:
         stmt = stmt.where(LessonCandidate.market.in_(allowed))
+    scoped = stmt
     if market:
         stmt = stmt.where(LessonCandidate.market == market)
     if vendor:
@@ -58,9 +51,9 @@ def lessons_page(
         stmt = stmt.where(LessonCandidate.reason_tag.is_(None))
     elif tag:
         stmt = stmt.where(LessonCandidate.reason_tag == tag)
-    if d := _date(start):
+    if d := report_date(start):
         stmt = stmt.where(LessonCandidate.captured_on >= d)
-    if d := _date(end):
+    if d := report_date(end):
         stmt = stmt.where(LessonCandidate.captured_on <= d)
     if q and q.strip():
         escaped = q.strip().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
@@ -74,7 +67,32 @@ def lessons_page(
         )
     with c.sessions() as s:
         rows = list(s.scalars(stmt))
-        all_rows = list(s.scalars(select(LessonCandidate)))
+        if wants_csv(request):
+            return csv_response(
+                "lp-workflow-lessons.csv",
+                (
+                    "Job ID",
+                    "Captured on",
+                    "Market",
+                    "Vendor",
+                    "Reason tag",
+                    "Engineering notes",
+                    "Redline summary",
+                ),
+                (
+                    (
+                        r.job_id,
+                        r.captured_on,
+                        r.market,
+                        r.vendor,
+                        r.reason_tag,
+                        r.notes_text,
+                        r.redline_text,
+                    )
+                    for r in rows
+                ),
+            )
+        all_rows = list(s.scalars(scoped))
     shown, page, pages = paginate(rows, page_number(page))
     tag_counts: dict[str, int] = {}
     for r in all_rows:

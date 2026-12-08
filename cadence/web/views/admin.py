@@ -12,13 +12,16 @@ from fastapi.responses import RedirectResponse
 from sqlalchemy import select
 from starlette.concurrency import run_in_threadpool
 
+from cadence.core.clock import BUSINESS_TZ
 from cadence.core.models import User
 from cadence.ingest import SUPPORTED_SUFFIXES
 from cadence.store.importer import ImportOutcome, import_file
 from cadence.store.tables import ImportRow
 from cadence.web import demo_import
 from cadence.web.deps import AppContext, check_csrf, ctx, require_role
+from cadence.web.queries import page_number, paginate
 from cadence.web.rendering import render
+from cadence.web.reporting import csv_response, matches, report_date, report_params, wants_csv
 
 router = APIRouter(include_in_schema=False)
 _SAFE = re.compile(r"[^A-Za-z0-9._-]+")
@@ -26,7 +29,9 @@ _SAFE = re.compile(r"[^A-Za-z0-9._-]+")
 
 def _history(c: AppContext) -> list[ImportRow]:
     with c.sessions() as s:
-        return list(s.scalars(select(ImportRow).order_by(ImportRow.imported_at.desc()).limit(50)))
+        return list(
+            s.scalars(select(ImportRow).order_by(ImportRow.imported_at.desc(), ImportRow.id.desc()))
+        )
 
 
 def _practice_receipt(request: Request, c: AppContext):
@@ -38,11 +43,64 @@ def _practice_receipt(request: Request, c: AppContext):
 
 
 def _imports(request: Request, c: AppContext, outcome: ImportOutcome | None = None, status=200):
+    params = report_params(request, "q", "result", "start", "end")
+    after, before = report_date(params.get("start")), report_date(params.get("end"))
+    rows = []
+    for record in _history(c):
+        imported = record.imported_at.astimezone(BUSINESS_TZ).date()
+        if (
+            (not after or imported >= after)
+            and (not before or imported <= before)
+            and (not params.get("result") or record.status == params["result"])
+            and matches(params.get("q"), record.source_name, record.imported_by)
+        ):
+            rows.append(record)
+    if request.method == "GET" and wants_csv(request):
+        return csv_response(
+            "lp-workflow-import-history.csv",
+            (
+                "File",
+                "Export taken",
+                "Imported",
+                "Imported by",
+                "Records",
+                "Issues",
+                "Changes",
+                "First import",
+                "Result",
+                "Error",
+            ),
+            (
+                (
+                    r.source_name,
+                    r.taken_at,
+                    r.imported_at,
+                    r.imported_by,
+                    r.record_count,
+                    r.issue_count,
+                    r.event_count,
+                    "Yes" if r.is_baseline else "No",
+                    r.status,
+                    (r.error or "")[:120],
+                )
+                for r in rows
+            ),
+        )
+    history, page, pages = paginate(rows, page_number(request.query_params.get("page")))
     return render(
         request,
         "imports.html",
         {
-            "history": _history(c),
+            "history": history,
+            "page": page,
+            "pages": pages,
+            "report_params": params,
+            "report_fields": (
+                ("q", "File or importer", None),
+                ("result", "Result", [("ok", "OK"), ("failed", "Failed")]),
+                ("start", "Imported from", "date"),
+                ("end", "Imported through", "date"),
+            ),
             "outcome": outcome,
             "max_mb": c.settings.max_upload_mb,
             "practice_receipt": _practice_receipt(request, c),

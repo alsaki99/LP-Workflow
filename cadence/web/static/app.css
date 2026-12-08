@@ -224,6 +224,10 @@ a.stop-sub { display: block; min-height: 24px; line-height: 24px; }
 .filters select { min-width: 8rem; }
 .js form[data-autosubmit] .filter-actions .btn-primary { display: none; }
 .filter-actions { display: flex; gap: 0.5rem; align-items: center; }
+.report-tools { margin: .75rem 0 1rem; background: var(--sheet); border: 1px solid var(--rule); border-radius: var(--r-data); }
+.report-tools .filter-actions { flex-wrap: wrap; }
+.report-tools label { min-width: 0; max-width: 100%; }
+.report-count { margin: .7rem 0; }
 .active-filters { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; list-style: none; margin: .65rem 0 0; padding: 0; }
 .active-filters li { min-width: 0; max-width: 100%; }
 .active-filters .chip-link { align-items: center; min-height: 1.75rem; max-width: 100%; overflow-wrap: anywhere; background: var(--select-bg); color: var(--select-ink); }
@@ -525,7 +529,7 @@ a.stale-pill:hover { outline: 2px solid var(--redline); }
   .age, .age-n { white-space: nowrap; }
   .meter { display: none; }
   .app-frame { display: block; }
-  .topbar, .workspace-sidebar, .freshness, .filter-fold, .queue-tools, .active-filters, .tabs, .page-actions, .foot, .skip, .chips, .pager { display: none; }
+  .topbar, .workspace-sidebar, .freshness, .filter-fold, .queue-tools, .active-filters, .tabs, .page-actions, .foot, .skip, .chips, .pager, .report-tools { display: none; }
   body { background: #fff; color: #000; }
   .table-wrap { border-color: #000; overflow: visible; }
   .grid thead th { position: static; }
