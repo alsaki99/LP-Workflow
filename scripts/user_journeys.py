@@ -42,8 +42,17 @@ async def sign_in(browser, base, uid, **ctx):
     return context, page
 
 
+async def click_navigation(page, target) -> None:
+    # WebKit can return from a click before the next document starts loading.
+    async with page.expect_navigation(wait_until="domcontentloaded"):
+        await target.click()
+
+
 async def save_csv_response(page, path: Path) -> None:
     """Check the linked CSV response; browser download handling varies by engine."""
+    options = page.locator("details.list-options")
+    if await options.count() and await options.get_attribute("open") is None:
+        await options.locator("summary").click()
     href = await page.get_by_role("link", name="Download CSV").get_attribute("href")
     if not href or not href.startswith("/export/queue.csv"):
         raise AssertionError(f"Unexpected CSV link: {href!r}")
@@ -61,9 +70,10 @@ async def engineer_journeys(browser, base, out: Path):
     context, page = await sign_in(browser, base, ENGINEER, viewport={"width": 1280, "height": 900})
 
     # 1. narrow the list, open a job, step to the next one, come back to the same place
-    await page.click("text=Waiting on others")
+    await click_navigation(page, page.get_by_role("link", name="Waiting on others"))
+    await page.locator("details.filter-fold > summary").click()
     await page.select_option("#f-stale", "only")
-    await page.wait_for_load_state("networkidle")
+    await click_navigation(page, page.get_by_role("button", name="Apply filters"))
     list_url = page.url
     check(
         "filters live in the address bar",
@@ -72,8 +82,7 @@ async def engineer_journeys(browser, base, out: Path):
     )
     rows = await page.locator("table.grid tbody tr").count()
     check("the filtered list has something to walk through", rows >= 2, f"{rows} rows")
-    await page.locator("a.jid").first.click()
-    await page.wait_for_load_state("networkidle")
+    await click_navigation(page, page.locator("a.jid").first)
     check(
         "the job page says where you are in the list",
         f"Job 1 of {rows}" in await page.inner_text("body"),
@@ -85,8 +94,7 @@ async def engineer_journeys(browser, base, out: Path):
         "tab=waiting" in back and "stale=only" in back,
         back,
     )
-    await page.click("a[rel=next]")
-    await page.wait_for_load_state("networkidle")
+    await click_navigation(page, page.locator("a[rel=next]"))
     check(
         "Next opens the second job in that list",
         f"Job 2 of {rows}" in await page.inner_text("body"),
@@ -102,8 +110,7 @@ async def engineer_journeys(browser, base, out: Path):
         f"Job 1 of {rows}" in job_body and page.url == previous_url,
         f"url={page.url}; expected={previous_url}",
     )
-    await page.click(".crumb a")
-    await page.wait_for_load_state("networkidle")
+    await click_navigation(page, page.locator(".crumb a"))
     check(
         "Back lands on the same filtered list",
         "stale=only" in page.url and "tab=waiting" in page.url,
@@ -255,10 +262,11 @@ async def workflow_journeys(browser, base, out: Path):
     job = await page.locator("a.jid").first.get_attribute("href")
     await page.locator("a.jid").first.click()
     await page.wait_for_load_state("networkidle")
+    await page.get_by_role("link", name="Update job").click()
+    check("Update job goes to the decision forms", page.url.endswith("#act-h"))
     check("the job page offers Approve and Send back", await page.locator("form.act-card").count() >= 2)
     await page.select_option("#r-send_back", index=1)
-    await page.click("form.act-card:has(#r-send_back) button[type=submit]")
-    await page.wait_for_load_state("networkidle")
+    await click_navigation(page, page.locator("form.act-card:has(#r-send_back) button[type=submit]"))
     body = await page.inner_text("body")
     check("a send-back shows as decided and waiting for Light Plan", "Sent back in LP-Workflow" in body)
     check("the redline due date is on the job page", "Redline due back" in body)
@@ -279,31 +287,30 @@ async def workflow_journeys(browser, base, out: Path):
     check("the manager's to-do lists jobs nobody holds", before > 0, f"{before} rows")
     if before:
         await page.locator("form.assign-inline select").first.select_option(index=1)
-        await page.locator("form.assign-inline button").first.click()
-        await page.wait_for_load_state("networkidle")
+        await click_navigation(page, page.locator("form.assign-inline button").first)
         after = await page.locator("#unassigned ~ div table tbody tr").count()
         check("assigning from the to-do takes the job off it", after == before - 1, f"{before} -> {after}")
     await page.goto(f"{base}/performance")
     body = await page.inner_text("body")
     check("Team performance shows engineers, vendors and trends", all(t in body for t in ("Engineers", "Vendors", "Trends")))
     await page.goto(f"{base}/?court=any")
+    await page.locator("details.filter-fold > summary").click()
     await page.click("details.more-filters > summary")
     await page.select_option("#f-status", "Engineering Received")
-    await page.wait_for_load_state("networkidle")
+    await click_navigation(page, page.get_by_role("button", name="Apply filters"))
     check("More filters narrow the list", "status=Engineering+Received" in page.url, page.url)
     await page.fill("#sv-name", "Submissions")
-    await page.click("form.save-view button")
-    await page.wait_for_load_state("networkidle")
+    await click_navigation(page, page.locator("form.save-view button"))
     check("a saved view appears on the list", await page.locator(".saved-view a", has_text="Submissions").count() == 1)
+    await click_navigation(page, page.get_by_role("link", name="Remove filter Engineering status"))
+    check("removing one filter keeps the all-work scope", "court=any" in page.url and "status=" not in page.url, page.url)
     await page.goto(f"{base}/markets")
     await page.select_option("#cv-market", "MKTA1")
     await page.select_option("#cv-engineer", ENGINEER)
-    await page.click("button:has-text(\"Add cover\")")
-    await page.wait_for_load_state("networkidle")
+    await click_navigation(page, page.get_by_role("button", name="Add cover"))
     ends = page.locator("form[action$='/end'] button")
     check("a manager adds cover to a market", await ends.count() >= 1)
-    await ends.first.click()
-    await page.wait_for_load_state("networkidle")
+    await click_navigation(page, ends.first)
     check("and ends it again", await page.locator("form[action$='/end'] button").count() == 0)
     await context.close()
 
@@ -320,6 +327,7 @@ async def phone_journeys(browser, base, out: Path):
     )
     await page.goto(f"{base}/")
     check("the Find box is on screen", await page.locator("#find-q").is_visible())
+    check("the active role is visible on a phone", await page.locator(".mobile-role", has_text="Engineer").is_visible())
     open_attr = await page.evaluate("document.querySelector('details.filter-fold').open")
     check("the filters start folded away", open_attr is False)
     await page.click("details.filter-fold > summary")

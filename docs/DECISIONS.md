@@ -68,6 +68,9 @@ One line of reasoning each. Dates are 25 Nov 2026 unless noted. "Deviation" mean
 
 ## Interface decisions (see docs/UI.md)
 
+* **8 Dec 2026 · Queue and job usability.** Keep list search and filters independent so choosing several filters
+  takes one submission. Show removable filters on the results page and keep the manager's broad work scope when
+  clearing them. Put the active handoff and the update shortcut above the job's technical details.
 * **7 Dec 2026 · Workflow redesign.** A role-aware navigation rail and concise page headings keep queues,
   handoffs and oversight easy to find. IBM Plex Sans sets the interface, with Atkinson retained for job IDs.
   The demo entry uses an original corridor photograph. Amber marks the current stage, and reduced-motion

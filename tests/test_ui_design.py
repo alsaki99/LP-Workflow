@@ -216,9 +216,7 @@ def test_page_is_usable_without_scripts(client):
     assert (
         '<button class="btn btn-primary" type="submit">Apply filters</button>' in html
     )  # no JS needed
-    assert re.search(
-        r'<details class="filter-fold" open', html
-    )  # open by default; JS folds it on phones
+    assert re.search(r'<details class="filter-fold">\s*<summary>[^\n]*Filters', html)
     assert html.count("<h1") == 1
 
 
@@ -261,14 +259,10 @@ def test_wording_filters():
     assert [_heat(n, 100) for n in (0, 10, 30, 60, 90)] == ["zero", "h1", "h2", "h3", "h4"]
 
 
-def test_phone_rules_are_not_overridden_by_later_desktop_rules():
-    """A later rule beats an earlier one of equal weight. These two bugs shipped once: the Filters
-    button was hidden on phones, and the Find box was not full width."""
+def test_phone_rules_keep_find_and_filters_available():
     css = (STATIC / "app.css").read_text()
-    assert "@media (min-width: 721px) { details.filter-fold > summary { display: none; } }" in css
-    assert (
-        css.count("details.filter-fold > summary { display: none; }") == 1
-    )  # only inside the min-width query
+    assert ".filter-fold > summary { display: flex;" in css
+    assert not re.search(r"\.filter-fold\s*>\s*summary\s*\{[^}]*display:\s*none", css)
     assert ".findbox input { width: 100%; min-width: 0;" in css
     assert ".findbox { flex: 1; width: auto; }" in css
 

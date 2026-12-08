@@ -1,12 +1,14 @@
 {% extends "base.html" %}
 {% from "_macros.html" import icon, jid, age, court, pager %}
 {% block title %}{{ 'My list' if not (user.sees_everything and (f.court or f.stage)) else 'Items' }}{% endblock %}
+{% block page_class %}queue-page{% endblock %}
 {% block content %}
-{% set params = f.as_query() %}
 {% set manager_view = user.sees_everything and (f.court or f.stage) %}
 {% set stage_names = dict(stages) %}
 {% set own = user.has_role('engineer') %}
 {% set who = 'you' if (not user.sees_everything or (own and not f.engineer)) else (engineer_name or 'the engineers') %}
+{% set more_active = f.more or f.project or f.segment or f.section or f.letter or f.action or (f.engineer and user.sees_everything) %}
+{% set can_save_view = filtered or f.court == 'any' %}
 <div class="page-head">
   <div>
     <h1>{% if f.engineer and engineer_name %}{{ engineer_name }}{% elif manager_view %}{% if f.stage %}{{ stage_names[f.stage] }}{% else %}{{ f.court|court }}{% endif %}{% elif user.sees_everything and not own %}All engineering work{% else %}My list{% endif %}</h1>
@@ -22,19 +24,15 @@
       {% endif %}
     </p>
   </div>
-  <div class="page-actions">
-    <button class="btn" type="button" id="density" aria-pressed="false">{{ icon('rows-3') }}<span data-label>Compact rows</span></button>
-    <a class="btn btn-primary" href="/export/queue.csv?{{ urlencode(params) }}">{{ icon('download') }}Download CSV</a>
-    <a class="btn btn-ghost" href="/api/queue?{{ urlencode(params) }}">{{ icon('file-json') }}Open as JSON</a>
+  {% if summary.n %}
+  <div class="queue-metrics" role="group" aria-label="Queue summary">
+    {% if summary.stale and f.stale != 'only' %}
+    <a class="queue-late" href="?{{ urlencode(params | dict_merge({'stale': 'only'})) }}" aria-label="Show {{ summary.stale }} late {{ 'job' if summary.stale == 1 else 'jobs' }}">{{ icon('flag') }}<strong>{{ summary.stale }}</strong> late</a>
+    {% else %}<span class="{% if summary.stale %}queue-late is-static{% endif %}"><strong>{{ summary.stale }}</strong> late</span>{% endif %}
+    {% if summary.oldest_days is not none %}<span>Oldest wait <strong>{{ summary.oldest_days|age(summary.oldest_at_least, summary.oldest_business) }}</strong></span>{% endif %}
   </div>
+  {% endif %}
 </div>
-
-{% if summary.n %}
-<dl class="queue-metrics" aria-label="Queue summary">
-  <div class="{% if summary.stale %}metric-late{% endif %}"><dt>Late</dt><dd>{{ summary.stale }}</dd></div>
-  {% if summary.oldest_days is not none %}<div><dt>Oldest wait</dt><dd>{{ summary.oldest_days|age(summary.oldest_at_least, summary.oldest_business) }}</dd></div>{% endif %}
-</dl>
-{% endif %}
 
 {% if no_markets %}
 <div class="alert alert-warn" role="alert">{{ icon('info') }}<div><strong>You are not assigned to a market yet.</strong> Your list stays empty until an admin adds you to a market in the settings.</div></div>
@@ -49,14 +47,30 @@
 </nav>
 {% endif %}
 
-<details class="filter-fold" open data-filtered="{{ 1 if filtered else 0 }}">
-<summary>{{ icon('funnel') }}Filters{% if filtered %} (applied){% endif %}</summary>
-<form class="filters" method="get" action="/" role="search" data-autosubmit>
+<div class="queue-tools">
+  <form class="queue-search" method="get" action="{{ request.url.path }}" role="search" aria-label="Work list">
+    {% for key, value in filter_search_params.items() %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endfor %}
+    <label class="sr-only" for="q">Search this list</label>
+    <input id="q" type="search" name="q" value="{{ f.q or '' }}" placeholder="Search this list" autocomplete="off">
+    <button class="btn btn-ghost" type="submit" aria-label="Search this list">{{ icon('search') }}</button>
+  </form>
+  <details class="list-options">
+    <summary class="btn">List options {{ icon('chevron-right') }}</summary>
+    <div class="list-options-panel">
+      <a class="btn btn-ghost" href="/export/queue.csv?{{ urlencode(params) }}">{{ icon('download') }}Download CSV</a>
+      <a class="btn btn-ghost" href="/api/queue?{{ urlencode(params) }}">{{ icon('file-json') }}Open as JSON</a>
+      <button class="btn btn-ghost" type="button" id="density" aria-pressed="false">{{ icon('rows-3') }}<span data-label>Compact rows</span></button>
+    </div>
+  </details>
+</div>
+
+<details class="filter-fold">
+<summary>{{ icon('funnel') }}Filters{% if filtered %}<span class="filter-count">{{ active_filters|length }} applied</span>{% endif %}{{ icon('chevron-right') }}</summary>
+<form class="filters" method="get" action="{{ request.url.path }}" aria-label="Filter work list">
   <input type="hidden" name="tab" value="{{ f.tab }}">
+  {% if f.q %}<input type="hidden" name="q" value="{{ f.q }}">{% endif %}
   {% if f.court %}<input type="hidden" name="court" value="{{ f.court }}">{% endif %}
   {% if f.engineer and not user.sees_everything %}<input type="hidden" name="engineer" value="{{ f.engineer }}">{% endif %}
-  <label for="q">Search this list
-    <input id="q" type="search" name="q" value="{{ f.q or '' }}" placeholder="Job, town, vendor or permit" autocomplete="off"></label>
   <label for="f-market">Market
     <select id="f-market" name="market"><option value="">All markets</option>
       {% for m in r.markets %}<option {% if f.market == m %}selected{% endif %}>{{ m }}</option>{% endfor %}
@@ -75,8 +89,8 @@
       <option value="only" {% if f.stale == 'only' %}selected{% endif %}>Late only</option>
       <option value="hide" {% if f.stale == 'hide' %}selected{% endif %}>Hide late</option>
     </select></label>
-  <details class="more-filters"{% if f.more or f.project or f.segment or f.section or f.letter or f.action or (f.engineer and user.sees_everything) %} open{% endif %}>
-    <summary>More filters{% if f.more %} (in use){% endif %}</summary>
+  <details class="more-filters"{% if more_active %} open{% endif %}>
+    <summary>More filters{% if more_active %} (in use){% endif %}</summary>
     <div class="more-grid">
     <label for="f-project">Project
       <select id="f-project" name="project"><option value="">All projects</option>
@@ -149,11 +163,20 @@
   </details>
   <div class="filter-actions">
     <button class="btn btn-primary" type="submit">Apply filters</button>
-    {% if filtered %}<a class="btn btn-ghost" href="/?tab={{ f.tab }}{% if f.court %}&amp;court={{ f.court }}{% endif %}">Clear filters</a>{% endif %}
   </div>
 </form>
 </details>
 
+{% if filtered %}
+<ul class="active-filters" aria-label="Applied filters">
+  {% for label, value, remaining in active_filters %}
+  <li><a class="chip-link" href="?{{ urlencode(remaining) }}"><span><span class="sr-only">Remove filter </span><strong>{{ label }}</strong> {{ value }}</span>{{ icon('x') }}</a></li>
+  {% endfor %}
+  <li><a class="clear-filters" href="?{{ urlencode(clear_params) }}">Clear filters</a></li>
+</ul>
+{% endif %}
+
+{% if saved_views or can_save_view %}
 <div class="saved-views">
   {% if saved_views %}
   <span class="muted small">Saved views:</span>
@@ -162,7 +185,7 @@
     <form method="post" action="/views/{{ v.id }}/delete" class="inline"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="btn btn-ghost btn-sm" type="submit" aria-label="Delete saved view {{ v.name }}">{{ icon('x') }}</button></form></span>
   {% endfor %}
   {% endif %}
-  {% if filtered %}
+  {% if can_save_view %}
   <form method="post" action="/views/save" class="save-view">
     <input type="hidden" name="csrf" value="{{ csrf }}">
     <input type="hidden" name="query" value="{{ urlencode(params) }}">
@@ -172,8 +195,9 @@
   </form>
   {% endif %}
 </div>
+{% endif %}
 
-{% if r.counts_by_action %}
+{% if r.counts_by_action and not f.action %}
 <div class="chips" aria-label="Filter by what is needed">
   {% for a, n in r.counts_by_action.items() %}
   <a class="chip-link {% if f.action == a %}is-on{% endif %}" href="?{{ urlencode(params | dict_merge({'action': a, 'page': 1})) }}">{{ a }} <b>{{ n }}</b></a>
@@ -186,7 +210,7 @@
 <table class="grid stack" data-rows role="table">
   <caption class="sr-only">{{ total }} items, oldest first</caption>
   <thead><tr role="row">
-    <th scope="col">Job ID</th><th scope="col">What is needed</th><th scope="col">Vendor</th>
+    <th scope="col">Project / job ID</th><th scope="col">What is needed</th><th scope="col">Vendor</th>
     {% if f.tab == 'waiting' or user.sees_everything %}<th scope="col">With</th>{% endif %}
     {% if user.sees_everything %}<th scope="col">Engineer</th>{% endif %}
     <th scope="col" class="num">Waiting</th>
@@ -194,7 +218,7 @@
   <tbody>
   {% for w in rows %}
   <tr role="row" class="{% if w.is_stale %}row-stale{% endif %}">
-    <td data-label="Job ID">{{ jid(w.job_key, true) }}{% if w.project_title %}<div class="sub">{{ w.project_title }}</div>{% elif w.municipality %}<div class="sub">{{ w.municipality }}</div>{% endif %}</td>
+    <td class="queue-job" data-label="Job ID">{{ jid(w.job_key, true, w.project_title or w.municipality) }}</td>
     <td data-label="Needed"><span><strong>{{ w.action }}</strong>{% if w.decision_sync == 'pending' %}<span class="sub waiting-on">Decided in LP-Workflow, waiting for Light Plan</span>{% endif %}{% if w.vendor_forecast %}<span class="sub waiting-on">Vendor's date {{ w.vendor_forecast|date }}</span>{% endif %}{% if w.redline_due %}<span class="sub waiting-on">Due back {{ w.redline_due|date }}</span>{% endif %}{% if w.note %}<span class="sub waiting-on">Note: {{ w.note }}</span>{% endif %}{% if user.id in w.covered_by %}<span class="sub waiting-on">You are covering this market</span>{% endif %}</span><div class="sub">{{ w.status|sentence }}, {{ w.permit_status|permit }}</div></td>
     <td class="nowrap" data-label="Vendor">{{ w.vendor or 'No vendor' }}</td>
     {% if f.tab == 'waiting' or user.sees_everything %}<td data-label="With"><span>{{ court(w.court) }}{% if w.waiting_on and w.waiting_on != w.vendor %}<span class="sub waiting-on">{{ w.waiting_on }}</span>{% endif %}</span></td>{% endif %}
@@ -212,7 +236,6 @@
   {% if not has_data %}<h2>Nothing imported yet</h2><p>{% if user.has_role('admin') %}Import a Light Plan export to fill this list.{% else %}Ask an admin to import a Light Plan export.{% endif %}</p>
     {% if user.has_role('admin') %}<a class="btn btn-primary" href="/admin/imports">Go to Imports</a>{% endif %}
   {% elif filtered %}<h2>No items match these filters</h2><p>Loosen a filter or clear them all to see the full list.</p>
-    <a class="btn" href="/?tab={{ f.tab }}">Clear filters</a>
   {% else %}<h2>All clear</h2><p>Nothing is in this list right now. It fills when the next export is imported.</p>{% endif %}
 </div>
 {% endif %}

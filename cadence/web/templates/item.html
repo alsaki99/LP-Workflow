@@ -4,6 +4,7 @@
 {% block content %}
 {% set w = work_item %}
 {% set shown_record = effective if workflow_owned else item %}
+{% set can_update = actions or can_forecast or can_act %}
 <div class="crumb-row">
   <p class="crumb"><a href="{{ back.url }}">{{ icon('chevron-left') }}Back to {{ back.label }}</a></p>
   {% if steps %}
@@ -21,11 +22,20 @@
          {% else %}<h1>{{ jid(w.job_key) }}</h1>{% endif %}</div>
     <button class="btn btn-sm" type="button" data-copy="{{ w.job_id }}">{{ icon('copy') }}<span data-label>Copy ID</span></button>
   </header>
+  <section class="why" aria-labelledby="handoff-h">
+    <div>
+      <div class="handoff-owner">{{ court(w.court) }}{% if w.waiting_on %}<span>{{ w.waiting_on }}</span>{% endif %}</div>
+      <h2 id="handoff-h" class="why-action">{{ w.action }}</h2>
+      <p>{{ why }}</p>
+      <p class="muted small">{{ age_basis_text }}{% if w.age_from %}, from {{ w.age_from|date }}{% endif %}.</p>
+    </div>
+    {% if can_update %}<a class="btn btn-primary" href="#act-h">Update job {{ icon('chevron-right') }}</a>{% endif %}
+  </section>
   <dl class="titleblock">
   <div class="tb-cell"><dt class="tb-label">Market</dt><dd class="tb-value">{{ w.market }}</dd></div>
   <div class="tb-cell"><dt class="tb-label">Vendor</dt><dd class="tb-value">{{ w.vendor or 'No vendor' }}</dd></div>
   <div class="tb-cell"><dt class="tb-label">Municipality</dt><dd class="tb-value">{{ item.municipality or 'Not recorded' }}</dd></div>
-  <div class="tb-cell"><dt class="tb-label">With</dt><dd class="tb-value">{{ court(w.court) }}{% if w.waiting_on %}<div class="sub">{{ w.waiting_on }}</div>{% endif %}</dd></div>
+  <div class="tb-cell"><dt class="tb-label">Permit status</dt><dd class="tb-value">{{ shown_record.permit_status|permit }}</dd></div>
   <div class="tb-cell"><dt class="tb-label">Rule</dt><dd class="tb-value">{{ w.rule_id or 'None matched' }}</dd></div>
   <div class="tb-cell"><dt class="tb-label">Waiting</dt><dd class="tb-value">{{ age(w) }}</dd></div>
   {% if w.vendor_forecast %}
@@ -38,12 +48,6 @@
   <div class="tb-cell"><dt class="tb-label">{{ 'Assigned to' if w.court == 'engineer' else 'Engineers watching' }}</dt>
     <dd class="tb-value">{% set people = assignees if w.court == 'engineer' else watchers %}{% for uid, name in people %}{{ name }}{% if loop.first and w.court == 'engineer' and people|length > 1 %} (primary){% endif %}{% if not loop.last %}, {% endif %}{% else %}{{ 'Unassigned' if w.court == 'engineer' else 'None' }}{% endfor %}</dd></div>
 </dl></section>
-
-<section class="why" aria-label="Why this job is here">
-  <div class="why-action">{{ w.action }}</div>
-  <p>{{ why }}</p>
-  <p class="muted small">Measured: {{ age_basis_text|lower }}{% if w.age_from %}, from {{ w.age_from|date }}{% endif %}.</p>
-</section>
 
 {% if w.decision_sync == 'pending' %}
 <div class="alert alert-info decision-state" role="status">{{ icon('clock') }}<div><strong>{{ action_past[w.decision_action] }} in LP-Workflow by {{ names.get(w.decision_by, w.decision_by) }} on {{ w.decision_on|date }}.</strong> Light Plan does not show it yet, so this page shows the job as decided. It clears when an export catches up.</div></div>
@@ -70,9 +74,9 @@
   {% endif %}
 </section>
 
-{% if actions or can_forecast or can_act %}
+{% if can_update %}
 <section class="section" aria-labelledby="act-h">
-  <h2 id="act-h">Record a decision or update</h2>
+  <h2 id="act-h" tabindex="-1">Record a decision or update</h2>
   <p class="muted">{% if workflow_owned %}Updates move the job to its next step and are saved in its history.{% else %}Decisions made here are the official engineering record. They cannot be edited or deleted; a new decision replaces an earlier one.{% endif %}</p>
   <div class="act-grid">
   {% for a, label, reason_required in actions %}

@@ -5,9 +5,9 @@ LP Workflow serves the engineering, permitting, vendor, manager and administrati
 ## Layout
 
 - The demo starts with one shared sign-in. The workspace page offers AI analysis and LP Workflow, and the Workflow role picker explains what each persona can do.
-- Signed-in pages group links under Work, Oversight and Resources as appropriate to the role. Search and Switch role stay together in the header. On smaller screens the sidebar becomes a menu, and navigation stays available without JavaScript.
-- My list puts everyday filters first. More filters holds specialist fields and opens automatically when one of those filters is applied. Desktop uses a dense table with a compact option. Phones use stacked cards with the same job information.
-- Job details start with the project name, a legible job ID and the current handoff. The six-stop engineering route shows progress and ownership. Manager views put exceptions and overdue queues first, then show the route and workload.
+- Signed-in pages group links under Work, Oversight and Resources as appropriate to the role. Search and Switch role stay together in the header. On smaller screens the menu sits beside the active role name. Navigation stays available without JavaScript.
+- The work list starts with list search and the late count, which opens overdue jobs in the current list. Apply changes from the Filters panel together. Each filter chip can be removed individually. List options holds CSV, JSON and row density. Project names lead the desktop table and stacked phone cards.
+- Job details start with the project name and the current handoff, including an Update job link when the signed-in role can make updates. The six-stop engineering route shows progress and ownership. Manager views put exceptions and overdue queues first, then show the route and workload.
 - Admin One opens Imports directly, where practice controls sit alongside import history. The active and completed practice states have distinct instructions.
 
 ## Visual system

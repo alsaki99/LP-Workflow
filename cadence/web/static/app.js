@@ -66,10 +66,17 @@
     }
   });
 
-  // On phones the filters start folded away unless some are already applied.
-  var fold = document.querySelector("details.filter-fold");
-  if (fold && window.matchMedia("(max-width: 720px)").matches && fold.getAttribute("data-filtered") !== "1") {
-    fold.removeAttribute("open");
+  var listOptions = document.querySelector("details.list-options");
+  if (listOptions) {
+    document.addEventListener("click", function (e) {
+      if (listOptions.open && !listOptions.contains(e.target)) { listOptions.open = false; }
+    });
+    listOptions.addEventListener("keydown", function (e) {
+      if (e.key === "Escape" && listOptions.open) {
+        listOptions.open = false;
+        listOptions.querySelector("summary").focus();
+      }
+    });
   }
 
   // Filters apply as soon as a menu changes (the Apply button still works without scripts).

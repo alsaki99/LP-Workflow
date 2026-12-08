@@ -28,7 +28,10 @@
 {% if user %}
 <div class="app-frame">
   <aside class="workspace-sidebar" aria-label="Workspace">
-    {{ brand() }}
+    <div class="workspace-wordmark">
+      {{ brand() }}
+      <span class="mobile-role">{{ user.roles|first|capitalize }}</span>
+    </div>
     <details class="nav-disclosure" open>
       <summary>{{ icon('rows-3') }} Menu</summary>
       <nav class="mainnav" aria-label="Main">

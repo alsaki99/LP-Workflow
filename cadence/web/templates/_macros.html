@@ -3,9 +3,10 @@
 {%- endmacro %}
 
 {# A job ID with its structure visible: the market leads, the rest recedes. #}
-{% macro jid(key, link=false) -%}
+{% macro jid(key, link=false, title=none) -%}
 {% set p = key|jid -%}
 {% if link %}<a class="jid" href="/items/{{ key|urlq }}">{% else %}<span class="jid">{% endif -%}
+{% if title %}<span class="job-name">{{ title }}</span>{% endif -%}
 <span class="jid-m">{{ p.market }}</span><span class="jid-r">{% for part in p.parts %}.<wbr>{{ part }}{% endfor %}</span>
 {%- if p.dup %} <span class="jid-dup">duplicate row {{ p.dup }}</span>{% endif -%}
 {% if link %}</a>{% else %}</span>{% endif %}
