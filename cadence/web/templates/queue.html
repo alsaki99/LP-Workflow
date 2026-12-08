@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import icon, jid, age, court, pager %}
+{% from "_macros.html" import icon, jid, age, court, pager, work_tabs %}
 {% block title %}{{ 'My list' if not (user.sees_everything and (f.court or f.stage)) else 'Items' }}{% endblock %}
 {% block page_class %}queue-page{% endblock %}
 {% block content %}
@@ -38,12 +38,7 @@
 {% endif %}
 
 {% if not manager_view %}
-<nav class="tabs" aria-label="Lists">
-  <a href="?{{ urlencode(params | dict_merge({'tab': 'actions', 'page': 1})) }}" {% if f.tab == 'actions' %}aria-current="page"{% endif %}>
-    {% if user.has_role('permitting') and not user.has_role('engineer') %}Permitting actions{% else %}My actions{% endif %} <span class="count">{{ r.tab_counts.actions }}</span></a>
-  <a href="?{{ urlencode(params | dict_merge({'tab': 'waiting', 'page': 1})) }}" {% if f.tab == 'waiting' %}aria-current="page"{% endif %}>
-    Waiting on others <span class="count">{{ r.tab_counts.waiting }}</span></a>
-</nav>
+{{ work_tabs(f.tab, params, r.tab_counts, user) }}
 {% endif %}
 
 <div class="queue-tools">

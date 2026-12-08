@@ -14,6 +14,8 @@ LP Workflow serves the engineering, permitting, vendor, manager and administrati
 
 Find a job lists every record available to the signed-in role, including completed and on-hold work. It shares advanced filters with the work list. The work list keeps **Download CSV** in **List options**. Find a job and the other data pages show a download beside their report or search controls.
 
+Engineers can open **My list → My Completed Work** to see their recorded approvals and send-backs. The date range uses the decision date in Eastern time. Totals include all filtered reviews and show the distinct number of jobs separately. The CSV contains the same filtered reviews across pages.
+
 CSV files contain every matching result across pages. Team, Performance, Markets, To-do, and job detail use a **Section** column for related tables. On a job, **History and CSV** filters revisions, activity and related rows by date, section or text. The file also includes the job overview. Light Plan update files retain their existing column layout and take the current Team market when opened from a filtered dashboard.
 
 ## Visual system

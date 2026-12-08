@@ -3,9 +3,9 @@
 {%- endmacro %}
 
 {# A job ID with its structure visible: the market leads, the rest recedes. #}
-{% macro jid(key, link=false, title=none) -%}
+{% macro jid(key, link=false, title=none, href=none) -%}
 {% set p = key|jid -%}
-{% if link %}<a class="jid" href="/items/{{ key|urlq }}">{% else %}<span class="jid">{% endif -%}
+{% if link %}<a class="jid" href="{{ href or ('/items/' ~ (key|urlq)) }}">{% else %}<span class="jid">{% endif -%}
 {% if title %}<span class="job-name">{{ title }}</span>{% endif -%}
 <span class="jid-m">{{ p.market }}</span><span class="jid-r">{% for part in p.parts %}.<wbr>{{ part }}{% endfor %}</span>
 {%- if p.dup %} <span class="jid-dup">duplicate row {{ p.dup }}</span>{% endif -%}
@@ -39,7 +39,7 @@
 <a class="btn" href="?{{ urlencode(params | dict_merge({'format': 'csv'})) }}">{{ icon('download') }}{{ label }}</a>
 {%- endmacro %}
 
-{% macro report_tools(fields, params, keep={}, label='Download CSV') -%}
+{% macro report_tools(fields, params, keep={}, label='Download CSV', show_csv=true) -%}
 <form class="report-tools filters" method="get" aria-label="Filter this report">
   {% for name, value in keep.items() %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
   {% for name, title, options in fields %}
@@ -52,9 +52,19 @@
   <div class="filter-actions">
     <button type="submit" class="btn btn-primary">Apply filters</button>
     {% if params %}<a class="btn btn-ghost" href="?{{ urlencode(keep) }}">Clear filters</a>{% endif %}
-    {{ download_csv(keep | dict_merge(params), label) }}
+    {% if show_csv %}{{ download_csv(keep | dict_merge(params), label) }}{% endif %}
   </div>
 </form>
+{%- endmacro %}
+
+{% macro work_tabs(tab, params, counts, user) -%}
+<nav class="tabs" aria-label="Lists">
+  <a href="?{{ urlencode(params | dict_merge({'tab': 'actions', 'page': 1})) }}"{% if tab == 'actions' %} aria-current="page"{% endif %}>
+    {{ 'Permitting actions' if user.has_role('permitting') and not user.has_role('engineer') else 'My actions' }} <span class="count">{{ counts.actions }}</span></a>
+  <a href="?{{ urlencode(params | dict_merge({'tab': 'waiting', 'page': 1})) }}"{% if tab == 'waiting' %} aria-current="page"{% endif %}>
+    Waiting on others <span class="count">{{ counts.waiting }}</span></a>
+  {% if user.has_role('engineer') %}<a href="?tab=completed"{% if tab == 'completed' %} aria-current="page"{% endif %}>My Completed Work</a>{% endif %}
+</nav>
 {%- endmacro %}
 
 {# The engineering route: six stops, with the job's position marked. #}

@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icon, jid, pager, report_tools, work_tabs %}
+{% block title %}My Completed Work{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>My Completed Work</h1>
+    <p class="lead">Your approvals and send-backs in LP-Workflow. A job can appear more than once if you reviewed it again.</p>
+  </div>
+</div>
+
+{{ work_tabs('completed', {}, tab_counts, user) }}
+{{ report_tools(report_fields, report_params, report_keep, show_csv=not error) }}
+{% if error %}
+<p class="alert alert-error" role="alert">{{ error }}</p>
+{% else %}
+<dl class="completed-totals" aria-label="Review totals for the selected dates">
+  <div><dt>Reviews recorded</dt><dd data-total="reviews">{{ total_reviews }}</dd></div>
+  <div><dt>Approved</dt><dd data-total="approved">{{ approved }}</dd></div>
+  <div><dt>Sent back</dt><dd data-total="sent-back">{{ sent_back }}</dd></div>
+  <div><dt>Jobs reviewed</dt><dd data-total="jobs">{{ total_jobs }}</dd></div>
+</dl>
+
+{% set results_params = report_keep | dict_merge(report_params) %}
+{% set results_url = request.url.path ~ '?' ~ urlencode(results_params | dict_merge({'page': page} if page > 1 else {})) %}
+{% if rows %}
+<div class="table-wrap" tabindex="0" role="region" aria-label="Completed engineering reviews">
+  <table class="grid stack" role="table">
+    <caption class="sr-only">Recorded engineering decisions, newest first</caption>
+    <thead><tr role="row"><th scope="col">Project / job ID</th><th scope="col">Market</th><th scope="col">Decision</th><th scope="col">Decided (Eastern)</th><th scope="col">Reason</th></tr></thead>
+    <tbody>
+      {% for d, decided, job in rows %}
+      <tr role="row">
+        <td class="queue-job" data-label="Job ID">{% if job %}{{ jid(d.job_key, true, job.project_title, '/items/' ~ (job.job_key|urlq) ~ '?from=' ~ (results_url|urlq)) }}{% else %}{{ jid(d.job_key) }}{% endif %}</td>
+        <td data-label="Market">{{ d.market }}</td>
+        <td data-label="Decision"><strong{% if d.action == 'approve' %} class="status-ok"{% endif %}>{{ action_labels[d.action] }}</strong></td>
+        <td data-label="Decided (Eastern)"><time datetime="{{ decided.isoformat() }}">{{ decided|datetime }}</time></td>
+        <td data-label="Reason">{{ d.reason_text or d.reason_code or '—' }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{{ pager(page, pages, results_params) }}
+{% else %}
+<div class="empty">
+  {% if report_params %}
+  <h2>No reviews in this date range</h2>
+  <p>Try a different date range or clear the filters.</p>
+  {% else %}
+  <h2>No completed reviews yet</h2>
+  <p>Approvals and send-backs you record on a job will appear here.</p>
+  {% endif %}
+</div>
+{% endif %}
+{% endif %}
+{% endblock %}

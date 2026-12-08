@@ -66,7 +66,10 @@ def back_link(request: Request, list_path: str = "/") -> dict:
     if u.path == "/" and not query:
         return default
     url = u.path + (f"?{urlencode(query)}" if query else "")
-    return {"url": url, "label": BACK_LABELS[u.path], "path": u.path, "query": query}
+    label = BACK_LABELS[u.path]
+    if u.path in ("/", "/queue") and query.get("tab") == "completed":
+        label = "my completed work"
+    return {"url": url, "label": label, "path": u.path, "query": query}
 
 
 KEY_DATES = (
@@ -265,7 +268,7 @@ def item_page(
         return _job_export(d, c.settings.import_mode == "initial")
     steps = (
         neighbours(user, view, c.cfg, job_key, back["query"])
-        if back["path"] in ("/", "/queue")
+        if back["path"] in ("/", "/queue") and back["query"].get("tab") != "completed"
         else None
     )
     today = c.clock.today()

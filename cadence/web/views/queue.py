@@ -19,6 +19,7 @@ from cadence.web.queries import (
 )
 from cadence.web.rendering import render
 from cadence.web.reporting import wants_csv
+from cadence.web.views.completed import completed_work
 from cadence.web.views.export import export_queue
 
 router = APIRouter(include_in_schema=False)
@@ -96,6 +97,8 @@ def my_list(
     if c.settings.auth_mode == "demo" and request.url.path == "/" and not request.query_params:
         return render(request, "portal.html", {"analysis_url": c.settings.ai_analysis_url})
     user = current_user(user)
+    if request.query_params.get("tab") == "completed":
+        return completed_work(request, user, c)
     if wants_csv(request):
         return export_queue(request, user, c)
     if user.sees_everything and not request.query_params and not user.has_role("engineer"):
