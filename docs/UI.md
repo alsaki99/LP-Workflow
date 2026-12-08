@@ -16,6 +16,8 @@ Find a job lists every record available to the signed-in role, including complet
 
 Engineers can open **My list → My Completed Work** to see their recorded approvals and send-backs. The date range uses the decision date in Eastern time. Totals include all filtered reviews and show the distinct number of jobs separately. The CSV contains the same filtered reviews across pages.
 
+Managers and admins can open **Team → Completed Work** to see reviews from the engineer directory. Filter by engineer and decision date, then download the review rows or open **Totals by engineer** to download the summary. The engineer summary includes people with zero matching reviews.
+
 CSV files contain every matching result across pages. Team, Performance, Markets, To-do, and job detail use a **Section** column for related tables. On a job, **History and CSV** filters revisions, activity and related rows by date, section or text. The file also includes the job overview. Light Plan update files retain their existing column layout and take the current Team market when opened from a filtered dashboard.
 
 ## Visual system

@@ -39,6 +39,7 @@ BACK_LABELS = {
     "/": "the list",
     "/queue": "the list",
     "/manager": "the team page",
+    "/manager/completed": "completed work",
     "/exceptions": "exceptions",
     "/lessons": "lessons",
     "/find": "search results",

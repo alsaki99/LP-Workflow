@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import icon, report_tools %}
+{% from "_macros.html" import icon, report_tools, team_tabs %}
 {% block title %}Team{% endblock %}
 {% block content %}
 {% set on_route = s.pipeline|sum(attribute='count') %}
@@ -14,6 +14,7 @@
   <div class="page-actions">{% if workflow_owned %}<a class="btn" href="/admin/lp-updates.csv{% if report_params %}?{{ urlencode(report_params) }}{% endif %}">{{ icon('download') }}Download Light Plan updates</a>{% endif %}<a class="btn btn-ghost" href="/api/manager/summary">{{ icon('file-json') }}{{ 'Full team JSON' if report_params else 'Open as JSON' }}</a></div>
 </div>
 
+{{ team_tabs('overview') }}
 {{ report_tools(report_fields, report_params) }}
 
 {% set a = s.attention %}

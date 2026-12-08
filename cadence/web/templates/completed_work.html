@@ -1,15 +1,15 @@
 {% extends "base.html" %}
-{% from "_macros.html" import icon, jid, pager, report_tools, work_tabs %}
-{% block title %}My Completed Work{% endblock %}
+{% from "_macros.html" import download_csv, jid, pager, report_tools, team_tabs, work_tabs %}
+{% block title %}{{ 'Completed Work' if team_view else 'My Completed Work' }}{% endblock %}
 {% block content %}
 <div class="page-head">
   <div>
-    <h1>My Completed Work</h1>
-    <p class="lead">Your approvals and send-backs in LP-Workflow. A job can appear more than once if you reviewed it again.</p>
+    <h1>{{ 'Completed Work' if team_view else 'My Completed Work' }}</h1>
+    <p class="lead">{% if team_view %}Approvals and send-backs recorded by engineers. Filter by engineer and decision date to see their review history.{% else %}Your approvals and send-backs in LP-Workflow. A job can appear more than once if you reviewed it again.{% endif %}</p>
   </div>
 </div>
 
-{{ work_tabs('completed', {}, tab_counts, user) }}
+{% if team_view %}{{ team_tabs('completed') }}{% else %}{{ work_tabs('completed', {}, tab_counts, user) }}{% endif %}
 {{ report_tools(report_fields, report_params, report_keep, show_csv=not error) }}
 {% if error %}
 <p class="alert alert-error" role="alert">{{ error }}</p>
@@ -23,15 +23,41 @@
 
 {% set results_params = report_keep | dict_merge(report_params) %}
 {% set results_url = request.url.path ~ '?' ~ urlencode(results_params | dict_merge({'page': page} if page > 1 else {})) %}
+{% if team_view %}
+<details class="fold completed-breakdown">
+  <summary>Totals by engineer</summary>
+  <div class="page-actions">{{ download_csv(results_params | dict_merge({'report': 'totals'}), 'Download totals CSV') }}</div>
+  {% if engineer_totals %}
+  <div class="table-wrap" tabindex="0" role="region" aria-label="Review totals by engineer">
+    <table class="grid stack" role="table">
+      <caption class="sr-only">Engineer totals for the selected dates</caption>
+      <thead><tr role="row"><th scope="col">Engineer</th><th scope="col">Reviews recorded</th><th scope="col">Approved</th><th scope="col">Sent back</th><th scope="col">Jobs reviewed</th></tr></thead>
+      <tbody>
+        {% for r in engineer_totals %}
+        <tr role="row">
+          <td data-label="Engineer">{% if report_params.get('engineer') %}{{ r.name }}{% else %}<a href="?{{ urlencode(results_params | dict_merge({'engineer': r.id})) }}">{{ r.name }}</a>{% endif %}</td>
+          <td data-label="Reviews recorded">{{ r.total_reviews }}</td>
+          <td data-label="Approved">{{ r.approved }}</td>
+          <td data-label="Sent back">{{ r.sent_back }}</td>
+          <td data-label="Jobs reviewed">{{ r.total_jobs }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}<p class="muted">No engineers are configured.</p>{% endif %}
+</details>
+{% endif %}
 {% if rows %}
 <div class="table-wrap" tabindex="0" role="region" aria-label="Completed engineering reviews">
   <table class="grid stack" role="table">
     <caption class="sr-only">Recorded engineering decisions, newest first</caption>
-    <thead><tr role="row"><th scope="col">Project / job ID</th><th scope="col">Market</th><th scope="col">Decision</th><th scope="col">Decided (Eastern)</th><th scope="col">Reason</th></tr></thead>
+    <thead><tr role="row"><th scope="col">Project / job ID</th>{% if team_view %}<th scope="col">Engineer</th>{% endif %}<th scope="col">Market</th><th scope="col">Decision</th><th scope="col">Decided (Eastern)</th><th scope="col">Reason</th></tr></thead>
     <tbody>
       {% for d, decided, job in rows %}
       <tr role="row">
         <td class="queue-job" data-label="Job ID">{% if job %}{{ jid(d.job_key, true, job.project_title, '/items/' ~ (job.job_key|urlq) ~ '?from=' ~ (results_url|urlq)) }}{% else %}{{ jid(d.job_key) }}{% endif %}</td>
+        {% if team_view %}<td data-label="Engineer">{{ reviewers[d.decided_by] }}</td>{% endif %}
         <td data-label="Market">{{ d.market }}</td>
         <td data-label="Decision"><strong{% if d.action == 'approve' %} class="status-ok"{% endif %}>{{ action_labels[d.action] }}</strong></td>
         <td data-label="Decided (Eastern)"><time datetime="{{ decided.isoformat() }}">{{ decided|datetime }}</time></td>
@@ -45,11 +71,11 @@
 {% else %}
 <div class="empty">
   {% if report_params %}
-  <h2>No reviews in this date range</h2>
-  <p>Try a different date range or clear the filters.</p>
+  <h2>{{ 'No reviews match these filters' if team_view else 'No reviews in this date range' }}</h2>
+  <p>{{ 'Choose another engineer or date range, or clear the filters.' if team_view else 'Try a different date range or clear the filters.' }}</p>
   {% else %}
   <h2>No completed reviews yet</h2>
-  <p>Approvals and send-backs you record on a job will appear here.</p>
+  <p>{{ 'Approvals and send-backs recorded by engineers will appear here.' if team_view else 'Approvals and send-backs you record on a job will appear here.' }}</p>
   {% endif %}
 </div>
 {% endif %}

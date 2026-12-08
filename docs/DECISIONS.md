@@ -69,6 +69,7 @@ One line of reasoning each. Dates are 25 Nov 2026 unless noted. "Deviation" mean
 ## Interface decisions (see docs/UI.md)
 
 * **8 Dec 2026 · Engineer review history.** My Completed Work uses approvals and send-backs recorded by the signed-in engineer. Date filters include both endpoints in Eastern time. Repeated reviews count separately, and the distinct-job total groups by source object ID. A link to the current job still requires current job access.
+* **8 Dec 2026 · Manager review history.** Team Completed Work attributes reviews to their recorded author using the current engineer directory. The team and personal reports share date, counting, and job-link behavior. Managers and admins can export both the review log and the per-engineer totals.
 * **8 Dec 2026 · Filtered downloads.** Data pages apply filters before pagination or CSV output. Downloads use the same role checks as their pages. Composite reports label each row with its section, and job exports include the job overview for context.
 * **8 Dec 2026 · Queue and job usability.** Keep list search and filters independent so choosing several filters
   takes one submission. Show removable filters on the results page and keep the manager's broad work scope when

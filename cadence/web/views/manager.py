@@ -13,9 +13,19 @@ from cadence.web.deps import AppContext, ctx, require_role
 from cadence.web.queries import list_exceptions, manager_summary
 from cadence.web.rendering import render
 from cadence.web.reporting import choices, csv_sections, report_params, wants_csv
+from cadence.web.views.completed import team_completed_work
 
 router = APIRouter(include_in_schema=False)
 GRID_COURTS = ("engineer", "vendor", "permitting", "authority", "on_hold", "needs_look", "done")
+
+
+@router.get("/manager/completed")
+def manager_completed_page(
+    request: Request,
+    user: User = Depends(require_role("manager", "admin")),
+    c: AppContext = Depends(ctx),
+):
+    return team_completed_work(request, user, c)
 
 
 @router.get("/manager")

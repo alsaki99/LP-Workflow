@@ -67,6 +67,13 @@
 </nav>
 {%- endmacro %}
 
+{% macro team_tabs(tab) -%}
+<nav class="tabs" aria-label="Team views">
+  <a href="/manager"{% if tab == 'overview' %} aria-current="page"{% endif %}>Overview</a>
+  <a href="/manager/completed"{% if tab == 'completed' %} aria-current="page"{% endif %}>Completed Work</a>
+</nav>
+{%- endmacro %}
+
 {# The engineering route: six stops, with the job's position marked. #}
 {% macro route(stops) -%}
 <ol class="route" aria-label="Where this job is on the engineering route">
