@@ -2,9 +2,7 @@
 
 from __future__ import annotations
 
-import secrets
 import tempfile
-from datetime import timedelta
 from pathlib import Path
 
 from sqlalchemy import select
@@ -25,35 +23,18 @@ def seed_demo_state(sessions, settings: Settings, clock: Clock) -> None:
         if session.scalar(select(ImportRow.id).limit(1)) is not None:
             return
 
-    today = clock.today()
-    yesterday = today - timedelta(days=1)
-    seed = secrets.randbelow(10_000_000)
     config = load_config(settings.config_dir)
 
     with tempfile.TemporaryDirectory(prefix="lp-workflow-demo-") as folder:
-        first_path = Path(folder) / f"engineering_editor-{yesterday:%m-%d-%Y}_06_00_00.json"
-        second_path = Path(folder) / f"engineering_editor-{today:%m-%d-%Y}_06_00_00.json"
-        first = fixtures_gen.make(200, seed, yesterday)
-        second = fixtures_gen.evolve(first, 1, seed + 1, today)
-        second.extend(scenario_rows(today))
-        if settings.import_mode == "initial":
-            second_path = Path(folder) / clock.now().strftime(
-                "engineering_editor-%m-%d-%Y_%H_%M_%S.json"
-            )
-            paths = (second_path,)
-        else:
-            fixtures_gen.write(first, first_path)
-            paths = (first_path, second_path)
-        fixtures_gen.write(second, second_path)
-
-        for path in paths:
-            outcome = import_file(
-                path,
-                sessions,
-                clock,
-                emit_removed=config.rules.emit_removed_events,
-                capture_lessons=settings.feature_lessons,
-                imported_by="synthetic-demo",
-            )
-            if outcome.status != "ok":
-                raise RuntimeError("Could not prepare the synthetic director demo.")
+        path = Path(folder) / clock.now().strftime("engineering_editor-%m-%d-%Y_%H_%M_%S.json")
+        fixtures_gen.write(scenario_rows(clock.today()), path)
+        outcome = import_file(
+            path,
+            sessions,
+            clock,
+            emit_removed=config.rules.emit_removed_events,
+            capture_lessons=settings.feature_lessons,
+            imported_by="synthetic-demo",
+        )
+        if outcome.status != "ok":
+            raise RuntimeError("Could not prepare the synthetic director demo.")

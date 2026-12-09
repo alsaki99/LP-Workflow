@@ -98,7 +98,7 @@ cadence import "path/to/engineering_editor-MM-DD-YYYY_HH_MM_SS.json"
 * Initial intake closes after the first successful import. Failed imports are recorded and may be corrected and retried.
 * `.csv` and `.xlsx` files with the same column names work too.
 * Or sign in as an admin and use the **Imports** page (up to 20 MB).
-* After opening the queue, record job progress in LP-Workflow. Managers can use **Download Light Plan updates** on the Team page to copy the current state of changed jobs into Light Plan.
+* After opening the queue, record job progress in LP-Workflow. Managers can use **Download Light Plan JSON** on the Team page to export current records in the engineering-editor format. The download follows the selected market. The admin **Light Plan update file** lists changed jobs for manual entry.
 
 Historical exports can still be replayed against a separate test database with `CADENCE_IMPORT_MODE=recurring`. In that mode, load exports oldest first or use `cadence import-latest`.
 

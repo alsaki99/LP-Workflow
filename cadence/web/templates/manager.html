@@ -11,7 +11,7 @@
       {% if stale_total %}{{ stale_total }} {{ 'has' if stale_total == 1 else 'have' }} waited too long.{% else %}None have waited too long.{% endif %}
       {% if s.unassigned %}{{ s.unassigned }} {{ 'has' if s.unassigned == 1 else 'have' }} no engineer.{% endif %}</p>
   </div>
-  <div class="page-actions">{% if workflow_owned %}<a class="btn" href="/admin/lp-updates.csv{% if report_params %}?{{ urlencode(report_params) }}{% endif %}">{{ icon('download') }}Download Light Plan updates</a>{% endif %}<a class="btn btn-ghost" href="/api/manager/summary">{{ icon('file-json') }}{{ 'Full team JSON' if report_params else 'Open as JSON' }}</a></div>
+  <div class="page-actions"><a class="btn" href="/manager/light-plan.json{% if report_params %}?{{ urlencode(report_params) }}{% endif %}">{{ icon('download') }}Download Light Plan JSON</a><a class="btn btn-ghost" href="/api/manager/summary">{{ icon('file-json') }}{{ 'Full team summary (JSON)' if report_params else 'Team summary (JSON)' }}</a></div>
 </div>
 
 {{ team_tabs('overview') }}

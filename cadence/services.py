@@ -115,12 +115,14 @@ class Reader:
         stale_data_hours: int = 30,
         *,
         workflow_owned: bool = False,
+        project_titles: dict[str, str] | None = None,
     ):
         self.sessions = sessions
         self.config = config
         self.clock = clock
         self.stale_hours = stale_data_hours
         self.workflow_owned = workflow_owned
+        self.project_titles = project_titles or {}
         self._key: tuple | None = None
         self._view: DataView | None = None
         self._lock = threading.Lock()
@@ -186,6 +188,9 @@ class Reader:
             ov.items, records.assignments, latest.id, workflow_owned=self.workflow_owned
         )
         built = build_work_items(vo.items, cfg.rules, markets, self.clock)
+        for work_item in built.items:
+            if work_item.job_id in self.project_titles:
+                work_item.project_title = self.project_titles[work_item.job_id]
         effective = {i.job_key: i for i in vo.items}
         work_items = wf.finish(
             built.items,

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 import re
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime
@@ -10,7 +11,7 @@ from zoneinfo import ZoneInfo
 from cadence.core.clock import Clock
 from cadence.core.models import DATE_FIELDS, DQIssue, Record
 from cadence.core.vocab import BAD_DATE, DUPLICATE_OBJECTID, MISSING_REQUIRED_FIELD
-from cadence.ingest.base import RawBatch
+from cadence.ingest.base import SOURCE_COLUMNS, RawBatch
 
 _NY = ZoneInfo("America/New_York")
 
@@ -100,6 +101,23 @@ def _to_float(v: object) -> float | None:
         return float(str(v).replace(",", "").strip())
     except ValueError:
         return None
+
+
+def to_light_plan_row(record: Record) -> dict:
+    """Serialize the normalized fields in the engineering editor's JSON format."""
+    colors = dict(zip(ROUTE_COLOR_COLUMNS, record.route_colors, strict=False))
+    row = {}
+    for source in SOURCE_COLUMNS:
+        if source in ROUTE_COLOR_COLUMNS:
+            row[source] = colors.get(source)
+            continue
+        value = getattr(record, FIELD_MAP.get(source, source))
+        if isinstance(value, date):
+            value = value.strftime("%m/%d/%Y")
+        elif isinstance(value, float) and not math.isfinite(value):
+            value = None
+        row[source] = value
+    return row
 
 
 def normalize(batch: RawBatch, clock: Clock) -> NormalizeResult:

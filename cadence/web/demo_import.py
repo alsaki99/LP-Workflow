@@ -23,9 +23,7 @@ def _samples() -> dict[str, tuple[str, bytes]]:
     return {
         kind: (
             f"light-plan-sample-{kind}-{day:%m-%d-%Y}_09_00_00.json",
-            (
-                json.dumps({"features": [{"attributes": row} for row in rows]}, indent=2) + "\n"
-            ).encode("utf-8"),
+            (json.dumps(rows, indent=2) + "\n").encode("utf-8"),
         )
         for kind, rows in (("valid", valid), ("invalid", invalid))
     }

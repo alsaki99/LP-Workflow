@@ -2,13 +2,16 @@
 
 from __future__ import annotations
 
+import json
 from dataclasses import replace
 from urllib.parse import urlencode
 
 from fastapi import APIRouter, Depends, Request
+from fastapi.responses import Response
 
 from cadence.core.models import User
 from cadence.core.vocab import COURT_LABELS, COURTS
+from cadence.normalize.normalizer import to_light_plan_row
 from cadence.web.deps import AppContext, ctx, require_role
 from cadence.web.queries import list_exceptions, manager_summary
 from cadence.web.rendering import render
@@ -17,6 +20,26 @@ from cadence.web.views.completed import team_completed_work
 
 router = APIRouter(include_in_schema=False)
 GRID_COURTS = ("engineer", "vendor", "permitting", "authority", "on_hold", "needs_look", "done")
+
+
+@router.get("/manager/light-plan.json")
+def manager_light_plan_export(
+    request: Request,
+    user: User = Depends(require_role("manager", "admin")),
+    c: AppContext = Depends(ctx),
+):
+    market = report_params(request, "market").get("market")
+    items = sorted(c.view().effective.values(), key=lambda item: item.objectid)
+    rows = [to_light_plan_row(item) for item in items if not market or item.market == market]
+    name = c.clock.now().strftime("engineering_editor-%m-%d-%Y_%H_%M_%S.json")
+    return Response(
+        content=json.dumps(rows, indent=2, allow_nan=False) + "\n",
+        media_type="application/json",
+        headers={
+            "Content-Disposition": f'attachment; filename="{name}"',
+            "Cache-Control": "no-store",
+        },
+    )
 
 
 @router.get("/manager/completed")

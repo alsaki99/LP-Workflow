@@ -31,9 +31,12 @@ app. When it is empty, the tile opens a local sample page that clearly labels it
 * Sign in with the shared username and password, then choose Admin, Engineer, Manager, Permitting, or Vendor.
   Use **Switch role** to return to the role picker. Demo access lasts 12 hours by default.
 * **Admin One → Imports** has a one-time practice upload. Download a sample export from the page and upload it as-is. An invalid sample leaves the exercise open. A successful sample is validated in a separate database and locks the exercise in that browser. The shared demo queue uses its own synthetic import.
-* **Test scenarios** lists 18 named fictional projects. Each project gives the starting role and a task
-  to try. Names and job IDs stay the same across deployments. The rest of the sample queue is generated
-  at startup, and the demo seeds one opening snapshot into in-memory SQLite.
+* **Test scenarios** lists 21 fictional jobs across related fiber routes. Each gives the starting role and
+  a task to try. The demo seeds one opening snapshot into in-memory SQLite. Its 22 source rows include
+  one duplicate for testing, and use the documented Light Plan fields and date format.
+* **Team → Overview → Download Light Plan JSON** exports current job records as a Light Plan
+  engineering-editor file. It follows the selected market, if any. **Download CSV** exports the dashboard
+  report.
 * Workflow actions work against that in-memory data and disappear when the Vercel instance restarts.
   The demo never sends updates to Light Plan and has email disabled.
 

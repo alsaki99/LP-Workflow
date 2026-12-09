@@ -5,6 +5,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from cadence.demo_scenarios import SCENARIOS
+from cadence.ingest.base import SOURCE_COLUMNS
 from cadence.settings import Settings
 from cadence.web.app import StartupError, check_startup, create_app
 from cadence.web.demo_access import ACCESS_COOKIE, ACCESS_PATH
@@ -115,7 +116,9 @@ def test_named_demo_scenarios_are_seeded_and_searchable(clock):
         assert all(
             job.project_title == case.title and job.court == case.court for job in found
         ), case.title
-    assert len(view.work_items) >= 200
+    assert len({job.job_id for job in view.work_items}) == len(named) == 21
+    assert len(view.work_items) == 22  # the duplicate has two source rows
+    assert not any(issue.code == "BAD_JOB_ID" for issue in view.all_issues)
 
     with TestClient(app, base_url="https://demo.example.com") as client:
         response = client.get("/demo-scenarios", follow_redirects=False)
@@ -135,7 +138,8 @@ def test_named_demo_scenarios_are_seeded_and_searchable(clock):
             data={"user_id": "manager.one@example.com", "csrf": csrf_token(client.get("/login"))},
         )
         response = client.get("/find", params={"q": "Copperline Crossing"}, follow_redirects=False)
-        assert response.headers["location"] == "/items/MKTB1.D02.001.0001.A"
+        copperline = next(case for case in named if case.title == "Copperline Crossing")
+        assert response.headers["location"] == f"/items/{copperline.job_id}"
         report = client.get("/find", params={"q": "Moss Landing Duplicate"})
         assert "2 jobs match" in report.text
 
@@ -171,6 +175,8 @@ def test_demo_practice_import_locks_after_success_across_role_and_instance_chang
         invalid = client.get(f"{path}/sample/invalid")
         assert valid.status_code == invalid.status_code == 200
         assert valid.headers["Content-Disposition"].startswith("attachment;")
+        assert len(valid.json()) == 22
+        assert tuple(valid.json()[0]) == SOURCE_COLUMNS
 
         def upload_sample(contents):
             return client.post(

@@ -8,6 +8,9 @@ from concurrent.futures import ThreadPoolExecutor
 import pytest
 from fastapi.testclient import TestClient
 
+from cadence.ingest.base import SOURCE_COLUMNS
+from cadence.ingest.json_adapter import JsonAdapter
+from cadence.normalize.normalizer import normalize
 from cadence.settings import Settings
 from cadence.store.importer import import_file
 from cadence.web.app import create_app
@@ -105,6 +108,52 @@ def test_two_different_opening_imports_cannot_both_succeed(sessions, clock, tmp_
             pool.submit(import_file, path, sessions, clock, initial_only=True) for path in paths
         )
         assert {first.result().status, second.result().status} == {"ok", "refused"}
+
+
+def test_manager_light_plan_export_downloads_current_rows_in_source_format(
+    opening, clock, tmp_path
+):
+    original = row(
+        JOB,
+        1,
+        permitnumber="SAMPLE-ROW-20",
+        first_route_color="Orange",
+        engineering_notes="Verify restoration limits.",
+        section="0001",
+    )
+    other_market = row("MKTB1.B03.014.0106.A", 2, market="MKTB1")
+    assert upload(opening, "opening-11-23-2026_09_00_00.json", [original, other_market]).is_success
+    assert record(opening, ENGINEER, "approve").status_code == 303
+    path = "/manager/light-plan.json"
+    assert as_user(opening, ENGINEER).get(path).status_code == 403
+    manager = as_user(opening, MANAGER)
+    assert f'href="{path}?market=MKTA1"' in manager.get("/manager?market=MKTA1").text
+    assert len(manager.get(path).json()) == 2
+    assert manager.get(path, params={"market": "MKTC1"}).json() == []
+
+    download = manager.get(path, params={"market": "MKTA1"})
+    assert download.headers["content-type"] == "application/json"
+    assert download.headers["cache-control"] == "no-store"
+    (row_data,) = download.json()
+    assert tuple(row_data) == SOURCE_COLUMNS
+    assert row_data["permitname"] == JOB
+    assert row_data["status"] == "Engineering Approved"
+    assert row_data["permitstatus"] == "Not Started"
+    assert row_data["engineering_approved"] == "11/24/2026"
+    assert row_data["as_builts_recieved"] is None
+    assert row_data["permitnumber"] == original["permitnumber"]
+    assert row_data["engineering_notes"] == original["engineering_notes"]
+    assert row_data["section"] == "0001"
+
+    filename = download.headers["content-disposition"].split('"')[1]
+    assert filename.startswith("engineering_editor-11-24-2026_")
+    exported = tmp_path / filename
+    exported.write_bytes(download.content)
+    decoded = normalize(JsonAdapter().read(exported), clock)
+    assert not decoded.issues
+    (record_data,) = decoded.records
+    assert record_data.route_colors == ["Orange"]
+    assert record_data.engineering_approved == clock.today()
 
 
 def test_job_scoped_assignment_and_all_local_handoffs(opening):

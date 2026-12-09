@@ -133,17 +133,21 @@ def create_app(settings: Settings | None = None, clock: Clock | None = None) -> 
     sessions = make_session_factory(engine)
     config = ConfigProvider(settings.config_dir)
     config.get()  # fail fast on bad config
+    project_titles = None
     if settings.auth_mode == "demo":
         from cadence.demo import seed_demo_state
+        from cadence.demo_scenarios import scenario_titles
 
         create_all(engine)
         seed_demo_state(sessions, settings, clock)
+        project_titles = scenario_titles()
     reader = Reader(
         sessions,
         config,
         clock,
         settings.stale_data_hours,
         workflow_owned=settings.import_mode == "initial",
+        project_titles=project_titles,
     )
     users_fn = lambda: config.get().users  # noqa: E731
     if settings.auth_mode == "none":

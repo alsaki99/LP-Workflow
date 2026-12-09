@@ -260,3 +260,8 @@ One line of reasoning each. Dates are 25 Nov 2026 unless noted. "Deviation" mean
 - The local decision log now drives supported status transitions. Vendor drawings return a job to engineering. Permitting records submission, the authority's decision, and issuance. After engineering reapproves a rejected permit, it is ready for a new submission. A manager can download the current state of changed jobs for manual entry into Light Plan.
 - Managers can assign a specific review across markets. The active assignee can act on that job through the existing engineering permissions. The assignment does not add that person to the market roster. Offboarded overrides fall back to current roster eligibility.
 - `CADENCE_IMPORT_MODE=recurring` is retained for historical replay and tests of the former import and reconciliation model. It is not the default for operating a new workflow.
+
+## 9 December 2026 · Demo data and manager export
+
+- The shared demo uses 21 named synthetic jobs. Its opening snapshot and practice download follow the Light Plan engineering export contract. Friendly labels stay in the demo UI while the source `project` field holds the project code.
+- The Team page downloads the current effective job records in the documented 46-field engineering-editor JSON format, scoped to the selected market. The Team report CSV and the admin change list remain available for their existing uses.
