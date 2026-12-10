@@ -6,7 +6,7 @@
   <h1>Workflow test scenarios</h1>
   <p class="lead">Pick a fictional project and try the handoff. Use Switch role to check what the next person sees. Find a project again by name or job ID.</p>
 </div></div>
-{{ report_tools(report_fields, report_params) }}
+{{ report_tools(report_fields, report_params, workbook_label='Download scenario guide (Excel)') }}
 {% for group, scenarios in scenario_groups.items() %}
 <section class="section" aria-labelledby="cases-{{ loop.index }}">
   <h2 id="cases-{{ loop.index }}">{{ group }}</h2>

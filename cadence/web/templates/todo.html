@@ -20,7 +20,7 @@
   </div>
 </div>
 
-{{ report_tools(report_fields, report_params) }}
+{{ report_tools(report_fields, report_params, workbook_label='Download to-do report (Excel)') }}
 
 {% if selected_section in (none, 'unassigned_engineer') %}<section class="section" aria-labelledby="unassigned">
   <h2 id="unassigned">Engineer jobs nobody holds <span class="count">{{ unassigned_engineer|length }}</span></h2>

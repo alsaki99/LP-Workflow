@@ -67,9 +67,9 @@ def test_job_id_filters_reach_the_page_and_the_csv(client):
         assert f'name="{name}"' in html
     assert 'value="001"' in html  # the cleaned value is shown back
     rows = read_csv(as_user(client, MANAGER).get("/export/queue.csv?court=any&segment=1"))
-    seg = rows[0].index("Segment")
+    seg = rows[0].index("segment")
     assert all(r[seg] == "001" for r in rows[1:])
-    assert "Waiting on" in rows[0] and "Days counted as" in rows[0]
+    assert "engineering_notes" in rows[0] and "redline_summary" in rows[0]
 
 
 def test_engineer_items_show_business_days(client):

@@ -21,7 +21,14 @@ from cadence.web import demo_import
 from cadence.web.deps import AppContext, check_csrf, ctx, require_role
 from cadence.web.queries import page_number, paginate
 from cadence.web.rendering import render
-from cadence.web.reporting import csv_response, matches, report_date, report_params, wants_csv
+from cadence.web.reporting import (
+    matches,
+    report_date,
+    report_params,
+    wants_csv,
+    wants_xlsx,
+    xlsx_response,
+)
 
 router = APIRouter(include_in_schema=False)
 _SAFE = re.compile(r"[^A-Za-z0-9._-]+")
@@ -55,9 +62,9 @@ def _imports(request: Request, c: AppContext, outcome: ImportOutcome | None = No
             and matches(params.get("q"), record.source_name, record.imported_by)
         ):
             rows.append(record)
-    if request.method == "GET" and wants_csv(request):
-        return csv_response(
-            "lp-workflow-import-history.csv",
+    if request.method == "GET" and (wants_csv(request) or wants_xlsx(request)):
+        return xlsx_response(
+            "lp-workflow-import-history.xlsx",
             (
                 "File",
                 "Export taken",

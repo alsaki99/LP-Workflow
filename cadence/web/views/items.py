@@ -8,9 +8,12 @@ from urllib.parse import parse_qsl, urlencode, urlparse
 
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import RedirectResponse
+from sqlalchemy import select
 
 from cadence.core.models import User
 from cadence.core.vocab import EXCEPTION_CODES
+from cadence.store.convert import row_to_record
+from cadence.store.tables import SnapshotRecord
 from cadence.web.deps import AccessDenied, AppContext, ctx, current_user, require_role
 from cadence.web.queries import (
     Forbidden,
@@ -25,12 +28,14 @@ from cadence.web.queries import (
 from cadence.web.rendering import render
 from cadence.web.reporting import (
     choices,
-    csv_response,
-    csv_sections,
+    light_plan_csv,
     matches,
     report_date,
     report_params,
     wants_csv,
+    wants_xlsx,
+    xlsx_response,
+    xlsx_sections,
 )
 
 router = APIRouter(include_in_schema=False)
@@ -179,8 +184,8 @@ def _job_export(data: dict, workflow_owned: bool):
             names.get(escalation.owner, escalation.owner) if escalation else None,
         ),
     )
-    return csv_sections(
-        "lp-workflow-job.csv",
+    return xlsx_sections(
+        "lp-workflow-job-history.xlsx",
         ("Job overview", ("Field", "Value"), info),
         (
             "Key dates",
@@ -266,6 +271,8 @@ def item_page(
     params = report_params(request, "q", "section", "start", "end")
     d.update(_history_data(d, params))
     if wants_csv(request):
+        return light_plan_csv((d["effective"],), c.clock.now())
+    if wants_xlsx(request):
         return _job_export(d, c.settings.import_mode == "initial")
     steps = (
         neighbours(user, view, c.cfg, job_key, back["query"])
@@ -317,8 +324,22 @@ def exceptions_page(
         )
     ]
     if wants_csv(request):
-        return csv_response(
-            "lp-workflow-exceptions.csv",
+        objectids = {r["objectid"] for r in rows}
+        records = [item for item in view.effective.values() if item.objectid in objectids]
+        unmatched = objectids - {item.objectid for item in records} - {None}
+        if unmatched and view.import_id is not None:
+            with c.sessions() as s:
+                snapshots = s.scalars(
+                    select(SnapshotRecord).where(
+                        SnapshotRecord.import_id == view.import_id,
+                        SnapshotRecord.objectid.in_(unmatched),
+                    )
+                )
+                records.extend(row_to_record(row) for row in snapshots)
+        return light_plan_csv(records, c.clock.now())
+    if wants_xlsx(request):
+        return xlsx_response(
+            "lp-workflow-exceptions.xlsx",
             ("Code", "Job ID", "Object ID", "Market", "Field", "What happened"),
             (
                 (

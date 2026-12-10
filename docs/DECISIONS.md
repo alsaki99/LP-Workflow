@@ -269,3 +269,4 @@ One line of reasoning each. Dates are 25 Nov 2026 unless noted. "Deviation" mean
 ## 10 December 2026 · Engineer Light Plan export
 
 - The engineer download uses the same format as the Team export. It combines the signed-in engineer's current My actions and Waiting on others tabs across markets, independent of the visible tab and its filters.
+- Every web CSV uses the engineering-editor columns in source order and includes the retained Light Plan notes and redline summary. Job-backed reports export the selected source rows. Totals, decision histories, and other workflow details remain available as Excel workbooks.

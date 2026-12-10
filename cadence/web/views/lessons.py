@@ -8,11 +8,12 @@ from sqlalchemy import or_, select
 
 from cadence.core.models import User
 from cadence.rules.workitems import visible_markets
-from cadence.store.tables import LessonCandidate
+from cadence.store.convert import row_to_record
+from cadence.store.tables import LessonCandidate, SnapshotRecord
 from cadence.web.deps import AppContext, check_csrf, ctx, current_user, require_role
 from cadence.web.queries import markets_of, page_number, paginate
 from cadence.web.rendering import render
-from cadence.web.reporting import csv_response, report_date, wants_csv
+from cadence.web.reporting import light_plan_csv, report_date, wants_csv, wants_xlsx, xlsx_response
 
 router = APIRouter(include_in_schema=False)
 
@@ -66,10 +67,20 @@ def lessons_page(
             )
         )
     with c.sessions() as s:
-        rows = list(s.scalars(stmt))
         if wants_csv(request):
-            return csv_response(
-                "lp-workflow-lessons.csv",
+            selected = stmt.order_by(None).subquery()
+            snapshots = s.scalars(
+                select(SnapshotRecord).join(
+                    selected,
+                    (SnapshotRecord.import_id == selected.c.import_id)
+                    & (SnapshotRecord.objectid == selected.c.objectid),
+                )
+            ).unique()
+            return light_plan_csv((row_to_record(row) for row in snapshots), c.clock.now())
+        rows = list(s.scalars(stmt))
+        if wants_xlsx(request):
+            return xlsx_response(
+                "lp-workflow-lessons.xlsx",
                 (
                     "Job ID",
                     "Captured on",

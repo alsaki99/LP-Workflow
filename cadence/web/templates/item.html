@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import icon, jid, age, court, report_tools %}
+{% from "_macros.html" import icon, jid, age, court, download_csv, report_tools %}
 {% block title %}{{ work_item.job_key }}{% endblock %}
 {% block content %}
 {% set w = work_item %}
@@ -249,7 +249,8 @@
 
 <section class="section" aria-labelledby="job-data">
   <h2 id="job-data" tabindex="-1">History and CSV</h2>
-  {{ report_tools(report_fields, report_params, report_keep, 'Download job CSV') }}
+  <div class="page-actions">{{ download_csv(report_keep) }}</div>
+  {{ report_tools(report_fields, report_params, report_keep, show_csv=false, workbook_label='Download filtered history (Excel)') }}
   {% if report_params and not (timeline or events or superseded) %}<p class="muted">No history matches these filters.</p>{% endif %}
 </section>
 

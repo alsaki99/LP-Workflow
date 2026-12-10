@@ -17,7 +17,7 @@
   {% for u in unlinked %}<a href="/markets?add={{ u.code|urlq }}#add-h">{{ u.code }}</a> ({{ u.jobs }} open job{{ 's' if u.jobs != 1 }}){% if not loop.last %}, {% endif %}{% endfor %}. Their jobs show as unassigned until you add them.</div></div>
 {% endif %}
 
-{{ report_tools(report_fields, report_params) }}
+{{ report_tools(report_fields, report_params, show_csv=false, workbook_label='Download market roster (Excel)') }}
 <section class="section" aria-labelledby="mk-h">
   <h2 id="mk-h">Markets</h2>
   {% for r in rows %}

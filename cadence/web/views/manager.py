@@ -14,10 +14,12 @@ from cadence.web.queries import list_exceptions, manager_summary
 from cadence.web.rendering import render
 from cadence.web.reporting import (
     choices,
-    csv_sections,
+    light_plan_csv,
     light_plan_response,
     report_params,
     wants_csv,
+    wants_xlsx,
+    xlsx_sections,
 )
 from cadence.web.views.completed import team_completed_work
 
@@ -54,6 +56,9 @@ def manager_page(
     view = c.view()
     params = report_params(request, "market")
     market = params.get("market")
+    if wants_csv(request):
+        items = (item for item in view.effective.values() if not market or item.market == market)
+        return light_plan_csv(items, c.clock.now())
     options = choices(w.market for w in view.work_items)
     if market:
         with c.sessions() as session:
@@ -65,9 +70,9 @@ def manager_page(
             computed_issues=[i for i in view.computed_issues if i.objectid in objectids],
         )
     s = manager_summary(view, c.cfg)
-    if wants_csv(request):
-        return csv_sections(
-            "lp-workflow-team.csv",
+    if wants_xlsx(request):
+        return xlsx_sections(
+            "lp-workflow-team.xlsx",
             (
                 "Needs attention",
                 ("Market", "Metric", "Count"),

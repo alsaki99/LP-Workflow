@@ -10,6 +10,7 @@ from fastapi.testclient import TestClient
 
 from cadence.ingest.base import SOURCE_COLUMNS
 from cadence.ingest.json_adapter import JsonAdapter
+from cadence.ingest.tabular_adapter import TabularAdapter
 from cadence.normalize.normalizer import normalize
 from cadence.settings import Settings
 from cadence.store.importer import import_file
@@ -118,7 +119,8 @@ def test_manager_light_plan_export_downloads_current_rows_in_source_format(
         1,
         permitnumber="SAMPLE-ROW-20",
         first_route_color="Orange",
-        engineering_notes="Verify restoration limits.",
+        engineering_notes='Verify curb cuts, restoration limits, and the "no bore" zone.\nConfirm with the inspector.',
+        redline_summary="C-04: move HH-06 away from the driveway.",
         section="0001",
     )
     other_market = row("MKTB1.B03.014.0106.A", 2, market="MKTB1")
@@ -143,6 +145,18 @@ def test_manager_light_plan_export_downloads_current_rows_in_source_format(
     assert row_data["as_builts_recieved"] is None
     assert row_data["permitnumber"] == original["permitnumber"]
     assert row_data["engineering_notes"] == original["engineering_notes"]
+    csv_download = manager.get("/manager", params={"market": "MKTA1", "format": "csv"})
+    (csv_row,) = csv.DictReader(io.StringIO(csv_download.text.lstrip("\ufeff"), newline=""))
+    assert tuple(csv_row) == SOURCE_COLUMNS
+    assert csv_row["engineering_approved"] == "11/24/2026"
+    assert csv_row["engineering_notes"] == original["engineering_notes"]
+    assert csv_row["redline_summary"] == original["redline_summary"]
+    csv_filename = csv_download.headers["content-disposition"].split('"')[1]
+    exported_csv = tmp_path / csv_filename
+    exported_csv.write_bytes(csv_download.content)
+    decoded_csv = normalize(TabularAdapter().read(exported_csv), clock)
+    assert not decoded_csv.issues
+    assert decoded_csv.records[0].engineering_notes == original["engineering_notes"]
     assert row_data["section"] == "0001"
 
     filename = download.headers["content-disposition"].split('"')[1]
@@ -231,7 +245,7 @@ def test_job_scoped_assignment_and_all_local_handoffs(opening):
     assert review["work_item"]["court"] == "engineer"
     assert review["record"]["engineering_received"] == "2026-11-24"
     copied = as_user(opening, MANAGER).get("/admin/lp-updates.csv").text.lstrip("\ufeff")
-    assert next(csv.DictReader(io.StringIO(copied)))["set_status"] == "Engineering Received"
+    assert next(csv.DictReader(io.StringIO(copied)))["status"] == "Engineering Received"
     assert record(opening, ENGINEER2, "approve", seen=0).status_code == 409
     assert record(opening, ENGINEER2, "approve").status_code == 303
 
@@ -258,10 +272,10 @@ def test_job_scoped_assignment_and_all_local_handoffs(opening):
     assert (state["stage"], state["decision_sync"]) == ("complete", "recorded")
     ready = opening.get("/admin/lp-updates.csv").text.lstrip("\ufeff")
     (mirror,) = csv.DictReader(io.StringIO(ready))
-    assert mirror["job_id"] == JOB
-    assert mirror["set_status"] == "Engineering Approved"
-    assert mirror["set_permit_status"] == "Permit Issued"
-    assert mirror["set_as_builts_received"] == "2026-11-24"
+    assert mirror["permitname"] == JOB
+    assert mirror["status"] == "Engineering Approved"
+    assert mirror["permitstatus"] == "Permit Issued"
+    assert mirror["as_builts_recieved"] == "11/24/2026"
 
 
 def test_forecast_stays_with_its_vendor_and_redline_round(opening):

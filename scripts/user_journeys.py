@@ -53,7 +53,7 @@ async def save_csv_response(page, path: Path) -> None:
     options = page.locator("details.list-options")
     if await options.count() and await options.get_attribute("open") is None:
         await options.locator("summary").click()
-    href = await page.get_by_role("link", name="Download CSV").get_attribute("href")
+    href = await page.get_by_role("link", name="Download Light Plan CSV", exact=True).get_attribute("href")
     if not href or not href.startswith("/export/queue.csv"):
         raise AssertionError(f"Unexpected CSV link: {href!r}")
     response = await page.request.get(urljoin(page.url, href))
@@ -157,6 +157,7 @@ async def engineer_journeys(browser, base, out: Path):
     listed = await page.locator("table.grid tbody tr").count()
     await save_csv_response(page, path)
     rows_csv = list(csv.reader(io.StringIO(path.read_text(encoding="utf-8-sig"))))
+    market_col = rows_csv[0].index("market")
     check(
         "the CSV has one row per job in the list",
         len(rows_csv) - 1 == listed,
@@ -164,8 +165,8 @@ async def engineer_journeys(browser, base, out: Path):
     )
     check(
         "the CSV only contains this engineer's market",
-        {r[1] for r in rows_csv[1:]} == {"MKTB1"},
-        str({r[1] for r in rows_csv[1:]}),
+        {r[market_col] for r in rows_csv[1:]} == {"MKTB1"},
+        str({r[market_col] for r in rows_csv[1:]}),
     )
     await context.close()
 

@@ -52,7 +52,7 @@
     <summary class="btn">List options {{ icon('chevron-right') }}</summary>
     <div class="list-options-panel">
       {% if own %}<a class="btn btn-ghost" href="/export/assigned-light-plan.json">{{ icon('download') }}Light Plan JSON (all assigned)</a>{% endif %}
-      <a class="btn btn-ghost" href="/export/queue.csv?{{ urlencode(params) }}">{{ icon('download') }}Download CSV</a>
+      <a class="btn btn-ghost" href="/export/queue.csv?{{ urlencode(params) }}">{{ icon('download') }}Download Light Plan CSV</a>
       <a class="btn btn-ghost" href="/api/queue?{{ urlencode(params) }}">{{ icon('file-json') }}Open as JSON</a>
       <button class="btn btn-ghost" type="button" id="density" aria-pressed="false">{{ icon('rows-3') }}<span data-label>Compact rows</span></button>
     </div>

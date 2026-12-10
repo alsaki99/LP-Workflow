@@ -7,7 +7,7 @@ import pytest
 from cadence.core.clock import BUSINESS_TZ
 from cadence.store.workflow import NewDecision, record_decision
 from tests.conftest import ADMIN, ENGINEER, ENGINEER2, MANAGER, PERMITTING, as_user
-from tests.test_report_exports import download
+from tests.test_report_exports import download, download_workbook
 from tests.test_workflow import decide, items, received
 
 
@@ -47,7 +47,7 @@ def test_completed_work_filters_the_signed_in_engineers_decisions_by_business_da
     assert decide(client, ENGINEER2, other, "approve").status_code == 303
 
     c = as_user(client, ENGINEER)
-    rows = download(c, "/queue", tab="completed", engineer=ENGINEER2, page=2)
+    rows = download_workbook(c, "/queue", tab="completed", engineer=ENGINEER2, page=2)
     assert [(row["Job ID"], row["Decision"]) for row in rows] == [
         (approved, "Approved"),
         (sent_back, "Sent back"),
@@ -55,10 +55,14 @@ def test_completed_work_filters_the_signed_in_engineers_decisions_by_business_da
     assert rows[0]["Decision time (Eastern)"].startswith("2026-11-25T00:15")
     assert rows[1]["Decision time (Eastern)"].startswith("2026-11-24T23:45")
     assert rows[1]["Reason"] == "Missing or incomplete drawings"
-    assert download(c, "/export/queue.csv", tab="completed") == rows
+    expected = {sent_back.split("#")[0], approved.split("#")[0]}
+    source = download(c, "/queue", tab="completed", engineer=ENGINEER2, page=2)
+    assert {r["permitname"] for r in source} == expected
+    assert download(c, "/export/queue.csv", tab="completed") == source
 
     params = {"tab": "completed", "start": "2026-11-24", "end": "2026-11-24"}
-    assert download(c, "/queue", **params) == rows[1:]
+    assert download_workbook(c, "/queue", **params) == rows[1:]
+    assert [r["permitname"] for r in download(c, "/queue", **params)] == [sent_back.split("#")[0]]
     response = c.get("/queue", params=params)
     assert response.status_code == 200
     assert f'/items/{quote(sent_back, safe="")}' in response.text
@@ -100,7 +104,8 @@ def test_repeat_reviews_count_separately_when_current_job_access_has_ended(clien
     record_decision(c.sessions, replace(review, action="reopen"), second)
 
     engineer = as_user(client, ENGINEER)
-    rows = download(engineer, "/queue", tab="completed")
+    assert download(engineer, "/queue", tab="completed") == []
+    rows = download_workbook(engineer, "/queue", tab="completed")
     assert [(r["Job ID"], r["Decision"]) for r in rows] == [(key, "Approved"), (key, "Sent back")]
     page = engineer.get("/queue?tab=completed")
     assert '<dd data-total="reviews">2</dd>' in page.text
@@ -114,7 +119,8 @@ def test_completed_work_rejects_invalid_date_filters_for_html_and_csv(client, st
     params = {"tab": "completed", "start": start, "end": end}
     response = c.get("/queue", params=params)
     assert response.status_code == 400 and "My Completed Work" in response.text
-    assert "Download CSV" not in response.text
+    assert "Download Light Plan CSV" not in response.text
+    assert "Download review history" not in response.text
     assert c.get("/queue", params={**params, "format": "csv"}).status_code == 400
 
 
@@ -157,32 +163,33 @@ def test_manager_can_filter_engineering_decisions_and_export_the_details_and_tot
 
     c = as_user(client, MANAGER)
     path = "/manager/completed"
-    rows = download(c, path, page=2)
+    rows = download_workbook(c, path, page=2)
     assert [(r["Engineer"], r["Job ID"], r["Decision"]) for r in rows] == [
         ("Engineer One", second, "Sent back"),
         ("Engineer Two", other, "Sent back"),
         ("Engineer One", first, "Approved"),
     ]
-    totals = {r["Engineer"]: r for r in download(c, path, report="totals")}
+    totals = {r["Engineer"]: r for r in download_workbook(c, path, report="totals")}
     assert totals["Engineer One"] == {
         "Engineer": "Engineer One",
-        "Reviews recorded": "2",
-        "Approved": "1",
-        "Sent back": "1",
-        "Jobs reviewed": "2",
+        "Reviews recorded": 2,
+        "Approved": 1,
+        "Sent back": 1,
+        "Jobs reviewed": 2,
     }
-    assert totals["Engineer Two"]["Sent back"] == "1"
-    assert totals["Engineer Three"]["Reviews recorded"] == "0"
+    assert totals["Engineer Two"]["Sent back"] == 1
+    assert totals["Engineer Three"]["Reviews recorded"] == 0
 
     params = {"engineer": ENGINEER, "start": "2026-11-24", "end": "2026-11-24"}
-    assert download(c, path, **params) == rows[2:]
-    assert download(c, path, **params, report="totals") == [
+    assert download_workbook(c, path, **params) == rows[2:]
+    assert [r["permitname"] for r in download(c, path, **params)] == [first.split("#")[0]]
+    assert download_workbook(c, path, **params, report="totals") == [
         {
             "Engineer": "Engineer One",
-            "Reviews recorded": "1",
-            "Approved": "1",
-            "Sent back": "0",
-            "Jobs reviewed": "1",
+            "Reviews recorded": 1,
+            "Approved": 1,
+            "Sent back": 0,
+            "Jobs reviewed": 1,
         },
     ]
     page = c.get(path, params=params)
@@ -214,7 +221,7 @@ def test_invalid_team_filters_do_not_download_a_broader_report(client):
 
 def test_manager_can_distinguish_engineers_with_the_same_name(client, app):
     app.state.ctx.cfg.users.get(ENGINEER2).name = "Engineer One"
-    rows = download(as_user(client, MANAGER), "/manager/completed", report="totals")
+    rows = download_workbook(as_user(client, MANAGER), "/manager/completed", report="totals")
     assert {r["Engineer"] for r in rows} >= {
         f"Engineer One ({ENGINEER})",
         f"Engineer One ({ENGINEER2})",

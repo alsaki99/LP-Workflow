@@ -42,7 +42,7 @@
     <a class="btn btn-sm" href="/api/manager/performance?days={{ days }}">{{ icon('file-json') }}{{ 'Full period JSON' if report_params else 'Open as JSON' }}</a>
   </nav>
 </div>
-{{ report_tools(report_fields, report_params, {'days': days}) }}
+{{ report_tools(report_fields, report_params, {'days': days}, show_csv=false, workbook_label='Download performance report (Excel)') }}
 
 {% if performance_section in ('', 'engineers') %}
 <section class="section" aria-labelledby="eng-h">

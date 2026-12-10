@@ -1,4 +1,4 @@
-"""Shared filter and CSV helpers for authorized HTML views."""
+"""Shared filtering and download helpers for authorized HTML views."""
 
 from __future__ import annotations
 
@@ -11,6 +11,7 @@ from datetime import date, datetime
 from fastapi import Request, Response
 
 from cadence.core.models import Record
+from cadence.ingest.base import SOURCE_COLUMNS
 from cadence.normalize.normalizer import to_light_plan_row
 
 
@@ -41,12 +42,34 @@ def wants_csv(request: Request) -> bool:
     return request.query_params.get("format") == "csv"
 
 
+def wants_xlsx(request: Request) -> bool:
+    return request.query_params.get("format") == "xlsx"
+
+
 def light_plan_response(items: Iterable[Record], exported_at: datetime) -> Response:
     rows = [to_light_plan_row(item) for item in sorted(items, key=lambda item: item.objectid)]
     filename = exported_at.strftime("engineering_editor-%m-%d-%Y_%H_%M_%S.json")
     return Response(
         content=json.dumps(rows, indent=2, allow_nan=False) + "\n",
         media_type="application/json",
+        headers={
+            "Content-Disposition": f'attachment; filename="{filename}"',
+            "Cache-Control": "no-store",
+        },
+    )
+
+
+def light_plan_csv(items: Iterable[Record], exported_at: datetime) -> Response:
+    rows = (to_light_plan_row(item) for item in items)
+    filename = exported_at.strftime("engineering_editor-%m-%d-%Y_%H_%M_%S.csv")
+    output = io.StringIO(newline="")
+    output.write("\ufeff")
+    writer = csv.writer(output)
+    writer.writerow(SOURCE_COLUMNS)
+    writer.writerows((safe_cell(row[key]) for key in SOURCE_COLUMNS) for row in rows)
+    return Response(
+        output.getvalue(),
+        media_type="text/csv",
         headers={
             "Content-Disposition": f'attachment; filename="{filename}"',
             "Cache-Control": "no-store",
@@ -62,29 +85,50 @@ def safe_cell(value) -> str:
     return text
 
 
-def csv_response(filename: str, columns: Sequence[str], rows: Iterable[Iterable]) -> Response:
-    buf = io.StringIO(newline="")
-    buf.write("\ufeff")  # Excel reads the rest of the file as UTF-8.
-    writer = csv.writer(buf)
-    writer.writerow(columns)
-    for row in rows:
-        writer.writerow(safe_cell(value) for value in row)
-    return Response(
-        buf.getvalue(),
-        media_type="text/csv",
-        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
-    )
+def xlsx_response(filename: str, columns: Sequence[str], rows: Iterable[Iterable]) -> Response:
+    return xlsx_sections(filename, ("Report", columns, rows))
 
 
-def csv_sections(
+def xlsx_sections(
     filename: str, *sections: tuple[str, Sequence[str], Iterable[Iterable]]
 ) -> Response:
-    columns = list(dict.fromkeys(key for _, keys, _ in sections for key in keys))
+    from openpyxl import Workbook
+    from openpyxl.cell.cell import ILLEGAL_CHARACTERS_RE
+    from openpyxl.styles import Alignment, Font, PatternFill
+    from openpyxl.utils import get_column_letter
 
-    def records():
-        for section, keys, rows in sections:
-            for row in rows:
-                values = dict(zip(keys, row, strict=True))
-                yield [section, *(values.get(key) for key in columns)]
-
-    return csv_response(filename, ["Section", *columns], records())
+    book = Workbook()
+    book.remove(book.active)
+    for title, columns, rows in sections:
+        sheet = book.create_sheet(title)
+        sheet.append(columns)
+        widths = [len(column) for column in columns]
+        for number, values in enumerate(rows, start=2):
+            for column, value in enumerate(values, start=1):
+                if isinstance(value, date):
+                    value = value.isoformat()
+                if isinstance(value, str):
+                    value = ILLEGAL_CHARACTERS_RE.sub("", value)
+                cell = sheet.cell(number, column, value)
+                if isinstance(value, str):
+                    cell.data_type = "s"
+                    if len(value) > 58 or "\n" in value:
+                        cell.alignment = Alignment(wrap_text=True, vertical="top")
+                widths[column - 1] = max(widths[column - 1], len(str(value or "")))
+        for cell in sheet[1]:
+            cell.font = Font(bold=True, color="FFFFFF")
+            cell.fill = PatternFill("solid", fgColor="253A50")
+        for index, width in enumerate(widths, start=1):
+            sheet.column_dimensions[get_column_letter(index)].width = min(max(width + 2, 12), 58)
+        sheet.freeze_panes = "A2"
+        sheet.auto_filter.ref = sheet.dimensions
+    buffer = io.BytesIO()
+    book.save(buffer)
+    return Response(
+        buffer.getvalue(),
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={
+            "Content-Disposition": f'attachment; filename="{filename}"',
+            "Cache-Control": "no-store",
+        },
+    )

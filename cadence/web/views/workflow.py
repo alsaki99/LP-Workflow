@@ -12,7 +12,7 @@ from datetime import date, timedelta
 from urllib.parse import parse_qsl, quote, urlencode
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
-from fastapi.responses import RedirectResponse, Response
+from fastapi.responses import RedirectResponse
 
 from cadence.core.models import User
 from cadence.store import workflow as store
@@ -36,12 +36,14 @@ from cadence.web.queries import (
 from cadence.web.rendering import render
 from cadence.web.reporting import (
     choices,
-    csv_response,
-    csv_sections,
+    light_plan_csv,
     matches,
     report_params,
     safe_cell,
     wants_csv,
+    wants_xlsx,
+    xlsx_response,
+    xlsx_sections,
 )
 from cadence.workflow.logic import custom_reason_counts, latest_assignments
 from cadence.workflow.model import ACTION_PAST, OTHER, SEND_BACK, UPDATES_WITH_REASON
@@ -238,7 +240,8 @@ def reengineering_page(
     c: AppContext = Depends(ctx),
 ):
     show = show if show in ("open", "all") else "open"
-    all_rows = reengineering_rows(user, c.view(), c.cfg, show)
+    view = c.view()
+    all_rows = reengineering_rows(user, view, c.cfg, show)
     names = {u.id: u.name for u in c.cfg.users.users.values()}
     params = report_params(request, "q", "market", "stage", "owner")
     rows = []
@@ -264,8 +267,10 @@ def reengineering_page(
         ):
             rows.append(r)
     if wants_csv(request):
-        return csv_response(
-            "lp-workflow-reengineering.csv",
+        return light_plan_csv((view.effective[r["w"].job_key] for r in rows), c.clock.now())
+    if wants_xlsx(request):
+        return xlsx_response(
+            "lp-workflow-reengineering.xlsx",
             (
                 "Job ID",
                 "Project",
@@ -395,7 +400,9 @@ def coverage_page(request: Request, user: User = Depends(require_role("manager",
     """Cover moved to the Markets & people page."""
     params = report_params(request, "q", "region", "assignment", "format")
     path = "/markets" + (f"?{urlencode(params)}" if params else "")
-    return RedirectResponse(path if wants_csv(request) else path + "#cover", status_code=303)
+    return RedirectResponse(
+        path if wants_csv(request) or wants_xlsx(request) else path + "#cover", status_code=303
+    )
 
 
 @router.get("/markets")
@@ -434,9 +441,9 @@ def markets_page(
         if (not params.get("region") and assignment in (None, "unlinked"))
         else []
     )
-    if wants_csv(request):
-        return csv_sections(
-            "lp-workflow-markets.csv",
+    if wants_csv(request) or wants_xlsx(request):
+        return xlsx_sections(
+            "lp-workflow-markets.xlsx",
             (
                 "Markets",
                 (
@@ -745,7 +752,7 @@ def lp_updates(
     view = c.view()
     params = report_params(request, "market", "q")
     items = {w.objectid: w for w in view.work_items}
-    rows = []
+    objectids = set()
     for row in lp_update_rows(view):
         w = items.get(row["objectid"])
         if params.get("market") and (not w or w.market != params["market"]):
@@ -753,13 +760,9 @@ def lp_updates(
         if matches(
             params.get("q"), row["job_id"], w.project_title if w else None, w.vendor if w else None
         ):
-            rows.append(row)
-    body = lp_updates_csv(rows)
-    name = f"lp-workflow-lp-updates-{c.clock.today().isoformat()}.csv"
-    return Response(
-        content="﻿" + body,
-        media_type="text/csv; charset=utf-8",
-        headers={"Content-Disposition": f'attachment; filename="{name}"'},
+            objectids.add(row["objectid"])
+    return light_plan_csv(
+        (item for item in view.effective.values() if item.objectid in objectids), c.clock.now()
     )
 
 
@@ -900,8 +903,24 @@ def todo_page(
             groups[key].append(row)
             exported.append((TODO_SECTIONS[key], *columns))
     if wants_csv(request):
-        return csv_response(
-            "lp-workflow-todo.csv",
+        objectids = {
+            w.objectid
+            for key in (
+                "unassigned_engineer",
+                "unassigned_permitting",
+                "late_no_note",
+                "vendor_waiting",
+            )
+            for w in groups[key]
+        }
+        objectids.update(row["w"].objectid for row in groups["no_owner"])
+        objectids.update(row["objectid"] for row in groups["contradicted"])
+        return light_plan_csv(
+            (item for item in view.effective.values() if item.objectid in objectids), c.clock.now()
+        )
+    if wants_xlsx(request):
+        return xlsx_response(
+            "lp-workflow-todo.xlsx",
             (
                 "Section",
                 "Market",
@@ -1047,8 +1066,8 @@ def _performance_export(d: dict):
         "on_time_rate",
         "forecast_rate",
     )
-    return csv_sections(
-        "lp-workflow-performance.csv",
+    return xlsx_sections(
+        "lp-workflow-performance.xlsx",
         (
             "Engineers",
             (
@@ -1139,7 +1158,7 @@ def performance_page(
             if show_trends
             else []
         )
-    if wants_csv(request):
+    if wants_csv(request) or wants_xlsx(request):
         return _performance_export(d)
     return render(
         request,

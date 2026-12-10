@@ -13,8 +13,7 @@ from cadence.rules.stages import COMPLETE, STAGES
 from cadence.web.deps import AppContext, ctx, current_user
 from cadence.web.queries import QueueFilters, clean_job_query, page_number, paginate, user_queue
 from cadence.web.rendering import render
-from cadence.web.reporting import csv_response, wants_csv
-from cadence.web.views.export import COLUMNS, row_for
+from cadence.web.reporting import light_plan_csv, wants_csv
 from cadence.web.views.queue import applied_filters
 
 router = APIRouter(include_in_schema=False)
@@ -31,13 +30,14 @@ def find(
     f = QueueFilters.from_query(request.query_params)
     query = (q or "").strip()[:200]
     f.q = query or None
-    r = user_queue(user, c.view(), c.cfg, f, all_jobs=True)
+    view = c.view()
+    r = user_queue(user, view, c.cfg, f, all_jobs=True)
     names = {u.id: u.name for u in c.cfg.users.users.values()}
     params = f.as_query()
     stages = {s.id: s.label for s in STAGES} | {COMPLETE: "Complete"}
     active = applied_filters(params, names, stages, False)
     if wants_csv(request):
-        return csv_response("lp-workflow-jobs.csv", COLUMNS, (row_for(w, names) for w in r.items))
+        return light_plan_csv((view.effective[w.job_key] for w in r.items), c.clock.now())
     if query and len(active) == 1 and len(r.items) == 1:
         return RedirectResponse(f"/items/{quote(r.items[0].job_key, safe='')}", status_code=303)
     results, page, pages = paginate(r.items, page_number(request.query_params.get("page")), SHOWN)

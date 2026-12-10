@@ -233,7 +233,7 @@ def vendor_switch(client, key):
 
 def test_a_vendor_change_waits_for_light_plan(client, loaded, days):
     job = market_jobs(client, "MKTA1")[0]
-    key, old = job["job_key"], job["vendor"]
+    key = job["job_key"]
     new = vendor_switch(client, key)
     assert assign(client, key, "vendor", new).status_code == 400  # a vendor change needs a reason
     r = assign(client, key, "vendor", new, reason_code="Vendor changed for this job")
@@ -245,12 +245,8 @@ def test_a_vendor_change_waits_for_light_plan(client, loaded, days):
             io.StringIO(as_user(client, ADMIN).get("/admin/lp-updates.csv").text.lstrip("﻿"))
         )
     )
-    row = next(r for r in rows if r["action"] == "set_vendor")
-    assert (
-        row["set_vendor"] == new
-        and row["expect_vendor"] == (old or "")
-        and row["job_id"] == job["job_id"]
-    )
+    row = next(r for r in rows if r["permitname"] == job["job_id"])
+    assert row["engineering_vendor"] == new and row["objectid"] == str(job["objectid"])
     assert job["job_id"] in as_user(client, MANAGER).get("/todo").text
     import_day3(days, loaded, {job["objectid"]: {"engineering_vendor": new}})
     assert item(client, key)["vendor_change"] == "confirmed"

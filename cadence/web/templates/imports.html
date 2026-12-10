@@ -41,7 +41,7 @@
 
 <section class="section" aria-labelledby="hist-h">
   <h2 id="hist-h">History</h2>
-  {{ report_tools(report_fields, report_params, label='Download import history CSV') }}
+  {{ report_tools(report_fields, report_params, show_csv=false, workbook_label='Download import history (Excel)') }}
   {% if history %}
   <div class="table-wrap" tabindex="0" role="region" aria-label="Import history"><table class="grid dense">
     <thead><tr><th scope="col">File</th><th scope="col">Export taken</th><th scope="col">Imported</th><th scope="col" class="num">Records</th><th scope="col" class="num">Issues</th><th scope="col" class="num">Changes</th><th scope="col">Result</th></tr></thead>

@@ -12,7 +12,14 @@ from cadence.rules.workitems import can_view_item
 from cadence.web.deps import AppContext, RoleRequired
 from cadence.web.queries import QueueFilters, markets_of, page_number, paginate, user_queue
 from cadence.web.rendering import render
-from cadence.web.reporting import csv_response, report_date, report_params, wants_csv
+from cadence.web.reporting import (
+    light_plan_csv,
+    report_date,
+    report_params,
+    wants_csv,
+    wants_xlsx,
+    xlsx_response,
+)
 from cadence.workflow.model import ACTION_PAST, APPROVE, SEND_BACK, Decision
 
 
@@ -62,7 +69,8 @@ def _completed_report(
     elif start is not None and end is not None and start > end:
         error = "The through date must be on or after the from date."
     download = download or wants_csv(request)
-    if error and download:
+    workbook = wants_xlsx(request) or (download and request.query_params.get("report") == "totals")
+    if error and (download or workbook):
         raise HTTPException(status_code=400, detail=error)
 
     selected = {engineer: reviewers[engineer]} if engineer in reviewers else reviewers
@@ -89,9 +97,9 @@ def _completed_report(
         engineer_totals = [
             {"id": uid, "name": name, **_totals(by_engineer[uid])} for uid, name in selected.items()
         ]
-        if download and request.query_params.get("report") == "totals":
-            return csv_response(
-                "lp-workflow-completed-work-totals.csv",
+        if workbook and request.query_params.get("report") == "totals":
+            return xlsx_response(
+                "lp-workflow-completed-work-totals.xlsx",
                 ("Engineer", "Reviews recorded", "Approved", "Sent back", "Jobs reviewed"),
                 (
                     (r["name"], r["total_reviews"], r["approved"], r["sent_back"], r["total_jobs"])
@@ -99,7 +107,13 @@ def _completed_report(
                 ),
             )
 
-    if download:
+    if download and not workbook:
+        keys = {job.job_key for _, _, job in rows if job is not None}
+        return light_plan_csv(
+            (item for key, item in view.effective.items() if key in keys), c.clock.now()
+        )
+
+    if workbook:
         columns = (
             "Job ID",
             "Project name",
@@ -108,8 +122,8 @@ def _completed_report(
             "Decision time (Eastern)",
             "Reason",
         )
-        return csv_response(
-            "lp-workflow-completed-work.csv" if team else "lp-workflow-my-completed-work.csv",
+        return xlsx_response(
+            "lp-workflow-completed-work.xlsx" if team else "lp-workflow-my-completed-work.xlsx",
             ("Engineer", *columns) if team else columns,
             (
                 (

@@ -482,15 +482,27 @@ def test_csv_matches_the_list_row_for_row(client):
         "court=any&stage=authority",
     ):
         rows = read_csv(as_user(client, MANAGER).get(f"/export/queue.csv?{qs}"))
-        assert rows[0][:6] == ["Job ID", "Market", "Project", "Segment", "Section", "Permit letter"]
-        assert [r[0] for r in rows[1:]] == keys(client, MANAGER, qs), qs
+        assert rows[0][:5] == [
+            "objectid",
+            "permitname",
+            "status",
+            "permitstatus",
+            "engineering_vendor",
+        ]
+        assert [(int(r[0]), r[1]) for r in rows[1:]] == [
+            (w["objectid"], w["job_id"]) for w in api(client, MANAGER, f"/api/queue?{qs}")["items"]
+        ], qs
         assert all(len(r) == len(rows[0]) for r in rows)
 
 
 def test_csv_respects_markets_and_roles(client):
     rows = read_csv(as_user(client, ENGINEER).get("/export/queue.csv?tab=actions"))
-    assert rows[1:] and {r[1] for r in rows[1:]} == {"MKTA1"}
-    assert [r[0] for r in rows[1:]] == keys(client, ENGINEER, "tab=actions")
+    market = rows[0].index("market")
+    assert rows[1:] and {r[market] for r in rows[1:]} == {"MKTA1"}
+    assert [(int(r[0]), r[1]) for r in rows[1:]] == [
+        (w["objectid"], w["job_id"])
+        for w in api(client, ENGINEER, "/api/queue?tab=actions")["items"]
+    ]
     assert (
         as_user(client, ENGINEER).get("/export/queue.csv?market=MKTB1").content.decode().count("\n")
         <= 2
@@ -500,18 +512,17 @@ def test_csv_respects_markets_and_roles(client):
 def test_csv_needs_sign_in_and_names_the_file_by_date(client):
     assert client.get("/export/queue.csv", follow_redirects=False).status_code in (303, 401)
     r = as_user(client, MANAGER).get("/export/queue.csv?court=vendor")
-    assert (
-        r.headers["content-disposition"] == 'attachment; filename="cadence-vendor-2026-11-24.csv"'
+    assert r.headers["content-disposition"].startswith(
+        'attachment; filename="engineering_editor-11-24-2026_'
     )
 
 
-def test_csv_cells_cannot_run_as_formulas_and_never_include_notes():
-    from cadence.web.views.export import COLUMNS, safe_cell
+def test_csv_cells_cannot_run_as_formulas():
+    from cadence.web.reporting import safe_cell
 
     for bad in ("=1+1", "+cmd", "-2+3", "@SUM(A1)", "\tx", "\rx"):
         assert safe_cell(bad).startswith("'"), bad
     assert safe_cell("Vendor A") == "Vendor A" and safe_cell(None) == "" and safe_cell(7) == "7"
-    assert not any("note" in c.lower() or "redline summary" in c.lower() for c in COLUMNS)
 
 
 def test_a_hostile_vendor_name_is_neutralized_in_the_export(settings, clock, sessions, tmp_path):

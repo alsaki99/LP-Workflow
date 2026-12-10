@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import download_csv, jid, pager, report_tools, team_tabs, work_tabs %}
+{% from "_macros.html" import download_workbook, jid, pager, report_tools, team_tabs, work_tabs %}
 {% block title %}{{ 'Completed Work' if team_view else 'My Completed Work' }}{% endblock %}
 {% block content %}
 <div class="page-head">
@@ -10,7 +10,7 @@
 </div>
 
 {% if team_view %}{{ team_tabs('completed') }}{% else %}{{ work_tabs('completed', {}, tab_counts, user) }}{% endif %}
-{{ report_tools(report_fields, report_params, report_keep, show_csv=not error) }}
+{{ report_tools(report_fields, report_params, report_keep, show_csv=not error, workbook_label='Download review history (Excel)' if not error else none) }}
 {% if error %}
 <p class="alert alert-error" role="alert">{{ error }}</p>
 {% else %}
@@ -26,7 +26,7 @@
 {% if team_view %}
 <details class="fold completed-breakdown">
   <summary>Totals by engineer</summary>
-  <div class="page-actions">{{ download_csv(results_params | dict_merge({'report': 'totals'}), 'Download totals CSV') }}</div>
+  <div class="page-actions">{{ download_workbook(results_params | dict_merge({'report': 'totals'}), 'Download totals (Excel)') }}</div>
   {% if engineer_totals %}
   <div class="table-wrap" tabindex="0" role="region" aria-label="Review totals by engineer">
     <table class="grid stack" role="table">

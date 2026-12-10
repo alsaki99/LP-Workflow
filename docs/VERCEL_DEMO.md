@@ -34,9 +34,9 @@ app. When it is empty, the tile opens a local sample page that clearly labels it
 * **Test scenarios** lists 21 fictional jobs across related fiber routes. Each gives the starting role and
   a task to try. The demo seeds one opening snapshot into in-memory SQLite. Its 22 source rows include
   one duplicate for testing, and use the documented Light Plan fields and date format.
-* **Team → Overview → Download Light Plan JSON** exports current job records as a Light Plan
-  engineering-editor file. It follows the selected market, if any. **Download CSV** exports the dashboard
-  report.
+* **Download Light Plan CSV** exports the selected jobs with the same engineering-editor fields and date
+  format as the Light Plan JSON download, including engineering notes and redline summaries.
+  Job downloads follow the filters for that list. Reports and history can be downloaded as Excel workbooks.
 * Workflow actions work against that in-memory data and disappear when the Vercel instance restarts.
   The demo never sends updates to Light Plan and has email disabled.
 

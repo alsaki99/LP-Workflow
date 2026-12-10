@@ -35,6 +35,7 @@ class Scenario:
     duplicates: bool = False
     as_builts: bool = False
     method: str = "Bore"
+    redline: str | None = None
 
     @property
     def job_id(self) -> str:
@@ -53,7 +54,8 @@ SCENARIOS = {
             "engineer",
             "A04.006.0042.A",
             2860,
-            "Review the revised bore profile and handhole callouts along the industrial park frontage.",
+            "Review the revised bore profile and handhole callouts along the industrial park frontage.\n"
+            "Rev 2 package includes sheets C-03 through C-07 and the updated utility survey.",
         ),
         Scenario(
             2,
@@ -79,6 +81,7 @@ SCENARIOS = {
             "A04.006.0043.A",
             1720,
             "Move the proposed handhole clear of the driveway apron and revise the restoration limits.",
+            redline="C-04: Shift HH-06 8 ft east, outside the driveway flare. Update the paving detail.",
         ),
         Scenario(
             4,
@@ -92,6 +95,8 @@ SCENARIOS = {
             980,
             "Return a profile showing the storm sewer clearance and proposed pothole locations.",
             days_waiting=8,
+            redline="C-05: Add rim and invert elevations at the storm crossing.\n"
+            "Mark two test pits and confirm the proposed vertical clearance in the profile.",
         ),
         Scenario(
             5,
@@ -158,8 +163,11 @@ SCENARIOS = {
             "engineer",
             "A07.012.0104.A",
             2160,
-            "Reviewer returned the package for missing storm sewer crossing depths on sheet 4.",
+            "Reviewer returned the package for missing storm sewer crossing depths on sheet 4.\n"
+            "Resubmit the bore profile and utility clearance table together under the original application.",
             days_waiting=3,
+            redline="Authority comment 2: Show the depth to the proposed conduit and the existing storm pipe "
+            "at the North Mill Road crossing. Add the survey date and utility locating reference.",
         ),
         Scenario(
             10,
@@ -197,7 +205,8 @@ SCENARIOS = {
             "done",
             "A11.018.0165.A",
             1940,
-            "Final GDB and as-built sheet set received. Field footage and handholes reconciled.",
+            "Final GDB and as-built sheet set received. Field footage and handholes reconciled.\n"
+            "The installed route is 1,940 ft, including the extra slack at HH-12.",
             days_waiting=35,
             as_builts=True,
         ),
@@ -244,6 +253,7 @@ SCENARIOS = {
             1510,
             "Hold the revision while the township confirms its planned drainage replacement.",
             days_waiting=12,
+            redline="Hold the proposed route on C-02 pending township confirmation of the storm main limits.",
         ),
         Scenario(
             14,
@@ -374,7 +384,15 @@ def scenario_rows(today: date) -> list[dict]:
                     "related_section": case.job_id.rsplit(".", 1)[0],
                     "customer_ntp": "Yes" if started else "No",
                     "engineering_notes": case.notes,
-                    "redline_summary": case.notes if returned else None,
+                    "redline_summary": case.redline,
+                    "received_conduit_package": "Yes"
+                    if underground and started and not design
+                    else None,
+                    "received_conduit_package_details": (
+                        "Plan and profile, utility crossings, conduit quantities, and typical trench or bore details."
+                        if underground and started and not design
+                        else None
+                    ),
                     "engineering_in_progress": fmt(start) if started else None,
                     "for_engineering_received": fmt(received) if started and not design else None,
                     "engineering_received": fmt(received) if started and not design else None,

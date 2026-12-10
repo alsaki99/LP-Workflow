@@ -281,7 +281,7 @@ def test_an_export_that_shows_the_decision_confirms_it(client, loaded, days):
     csv_rows = list(
         csv.reader(io.StringIO(as_user(client, ADMIN).get("/admin/lp-updates.csv").text.lstrip("﻿")))
     )
-    assert str(job["objectid"]) not in [r[2] for r in csv_rows[1:]]
+    assert str(job["objectid"]) not in [r[0] for r in csv_rows[1:]]
 
 
 def test_an_export_that_disagrees_raises_an_exception(client, loaded, days):
@@ -304,11 +304,9 @@ def test_the_lp_update_file_lists_pending_decisions(client):
     r = as_user(client, ADMIN).get("/admin/lp-updates.csv")
     assert r.status_code == 200 and r.headers["content-type"].startswith("text/csv")
     rows = list(csv.DictReader(io.StringIO(r.text.lstrip("﻿"))))
-    row = next(x for x in rows if x["job_id"] == job["job_id"])
-    assert (
-        row["set_status"] == "Engineering Redline" and row["set_internal_redline"] == "2026-11-24"
-    )
-    assert row["expect_status"] == "Engineering Received" and len(row["row_hash"]) == 64
+    row = next(x for x in rows if x["permitname"] == job["job_id"])
+    assert row["status"] == "Engineering Redline" and row["internal_redline"] == "11/24/2026"
+    assert row["objectid"] == str(job["objectid"])
     assert as_user(client, ENGINEER).get("/admin/lp-updates.csv").status_code == 403
 
 
@@ -502,11 +500,8 @@ def test_reopening_starts_re_engineering(client):
             io.StringIO(as_user(client, ADMIN).get("/admin/lp-updates.csv").text.lstrip("﻿"))
         )
     )
-    row = next(x for x in rows if x["job_id"] == job["job_id"])
-    assert (
-        row["clear_engineering_approved"] == "yes"
-        and row["set_status"] == "Engineering in Progress"
-    )
+    row = next(x for x in rows if x["permitname"] == job["job_id"])
+    assert row["engineering_approved"] == "" and row["status"] == "Engineering in Progress"
 
 
 def test_managers_triage_and_close_re_engineering(client):

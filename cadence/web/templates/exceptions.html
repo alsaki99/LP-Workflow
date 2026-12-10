@@ -16,7 +16,7 @@
     {% endfor %}
   </nav>
   <div>
-    {{ report_tools(report_fields, report_params) }}
+    {{ report_tools(report_fields, report_params, workbook_label='Download exception details (Excel)') }}
     {% if rows %}
     <div class="table-wrap" tabindex="0" role="region" aria-label="Exceptions"><table class="grid dense">
       <thead><tr><th scope="col">Code</th><th scope="col">Job ID</th><th scope="col">Market</th><th scope="col">Field</th><th scope="col">What happened</th></tr></thead>

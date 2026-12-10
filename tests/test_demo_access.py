@@ -1,3 +1,5 @@
+import csv
+import io
 import re
 import secrets
 
@@ -133,6 +135,15 @@ def test_named_demo_scenarios_are_seeded_and_searchable(clock):
         )
         page = client.get("/demo-scenarios")
         assert page.status_code == 200 and all(case.title in page.text for case in named)
+        report = client.get(
+            "/demo-scenarios", params={"q": "North Mill Rejection", "format": "csv"}
+        )
+        rows = csv.DictReader(io.StringIO(report.content.decode("utf-8-sig"), newline=""))
+        assert tuple(rows.fieldnames) == SOURCE_COLUMNS
+        (north_mill,) = rows
+        assert "missing storm sewer crossing depths" in north_mill["engineering_notes"]
+        assert "\n" in north_mill["engineering_notes"]
+        assert "Authority comment 2" in north_mill["redline_summary"]
         client.post(
             "/login",
             data={"user_id": "manager.one@example.com", "csrf": csrf_token(client.get("/login"))},

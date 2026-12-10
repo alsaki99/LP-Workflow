@@ -32,7 +32,15 @@ from cadence.web.deps import (
     LoginRequired,
     RoleRequired,
 )
-from cadence.web.reporting import choices, csv_response, matches, report_params, wants_csv
+from cadence.web.reporting import (
+    choices,
+    light_plan_csv,
+    matches,
+    report_params,
+    wants_csv,
+    wants_xlsx,
+    xlsx_response,
+)
 
 HERE = Path(__file__).resolve().parent
 log = logging.getLogger("cadence.web")
@@ -247,8 +255,12 @@ def create_app(settings: Settings | None = None, clock: Clock | None = None) -> 
                 if params.get("group", group) == group
             }
             if wants_csv(request):
-                return csv_response(
-                    "lp-workflow-test-scenarios.csv",
+                codes = {case.job_id for cases in groups.values() for case in cases}
+                records = (item for item in reader.view().items.values() if item.job_id in codes)
+                return light_plan_csv(records, clock.now())
+            if wants_xlsx(request):
+                return xlsx_response(
+                    "lp-workflow-test-scenarios.xlsx",
                     ("Category", "Project", "Job ID", "Start as", "What to try"),
                     (
                         (group, case.title, case.job_id, case.persona, case.task)
@@ -295,9 +307,9 @@ def create_app(settings: Settings | None = None, clock: Clock | None = None) -> 
             and params.get("stage", r[2]) == r[2]
             and matches(params.get("q"), *r)
         ]
-        if wants_csv(request):
-            return csv_response(
-                "lp-workflow-analysis-samples.csv",
+        if wants_csv(request) or wants_xlsx(request):
+            return xlsx_response(
+                "lp-workflow-analysis-samples.xlsx",
                 ("Project", "Market", "Stage", "Finding"),
                 selected,
             )
