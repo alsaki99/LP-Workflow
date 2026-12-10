@@ -1,4 +1,4 @@
-"""GET /export/queue.csv: the list you are looking at, as a spreadsheet (all pages, same filters)."""
+"""Downloads for the current work list and an engineer's assigned jobs."""
 
 from __future__ import annotations
 
@@ -7,9 +7,10 @@ from fastapi import APIRouter, Depends, Request
 from cadence.core.models import User, WorkItem
 from cadence.core.vocab import COURT_LABELS
 from cadence.rules.stages import STAGES
-from cadence.web.deps import AppContext, ctx, current_user
+from cadence.rules.workitems import queue_for
+from cadence.web.deps import AppContext, ctx, current_user, require_role
 from cadence.web.queries import QueueFilters, user_queue
-from cadence.web.reporting import csv_response
+from cadence.web.reporting import csv_response, light_plan_response
 from cadence.web.reporting import safe_cell as safe_cell
 from cadence.web.views.completed import completed_work
 
@@ -22,6 +23,20 @@ COLUMNS = (
     "Redline return due", "Vendor promised date", "Project name",
 )  # fmt: skip
 _STAGE = {s.id: s.label for s in STAGES}
+
+
+@router.get("/export/assigned-light-plan.json")
+def export_assigned_light_plan(
+    user: User = Depends(require_role("engineer")),
+    c: AppContext = Depends(ctx),
+):
+    view = c.view()
+    keys = {
+        item.job_key
+        for tab in ("actions", "waiting")
+        for item in queue_for(user, view.work_items, tab)
+    }
+    return light_plan_response((view.effective[key] for key in keys), c.clock.now())
 
 
 def row_for(w: WorkItem, names: dict[str, str]) -> list:

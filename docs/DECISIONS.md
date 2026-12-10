@@ -265,3 +265,7 @@ One line of reasoning each. Dates are 25 Nov 2026 unless noted. "Deviation" mean
 
 - The shared demo uses 21 named synthetic jobs. Its opening snapshot and practice download follow the Light Plan engineering export contract. Friendly labels stay in the demo UI while the source `project` field holds the project code.
 - The Team page downloads the current effective job records in the documented 46-field engineering-editor JSON format, scoped to the selected market. The Team report CSV and the admin change list remain available for their existing uses.
+
+## 10 December 2026 · Engineer Light Plan export
+
+- The engineer download uses the same format as the Team export. It combines the signed-in engineer's current My actions and Waiting on others tabs across markets, independent of the visible tab and its filters.

@@ -211,12 +211,12 @@ a.stop-sub { display: block; min-height: 24px; line-height: 24px; }
 .queue-search { position: relative; flex: 1; min-width: 0; max-width: 25rem; }
 .queue-search input { width: 100%; min-height: 2.55rem; padding-right: 2.6rem; }
 .queue-search .btn { position: absolute; inset: .2rem .2rem .2rem auto; min-height: 0; width: 2rem; padding: 0; }
-.list-options { flex: none; text-align: right; }
+.list-options { position: relative; flex: none; text-align: right; }
 .list-options > summary, .filter-fold > summary { list-style: none; cursor: pointer; }
 .list-options > summary::-webkit-details-marker, .filter-fold > summary::-webkit-details-marker { display: none; }
 .list-options > summary .icon { rotate: 90deg; }
 .list-options[open] > summary .icon { rotate: -90deg; }
-.list-options-panel { display: grid; gap: .1rem; margin-top: .35rem; padding: .3rem; background: var(--sheet); border: 1px solid var(--rule-strong); border-radius: var(--r-data); text-align: left; }
+.list-options-panel { position: absolute; inset-inline-end: 0; z-index: 3; display: grid; gap: .1rem; min-width: max-content; margin-top: .35rem; padding: .3rem; background: var(--sheet); border: 1px solid var(--rule-strong); border-radius: var(--r-data); text-align: left; }
 .list-options-panel .btn { justify-content: flex-start; white-space: nowrap; }
 .filter-fold { margin-top: .65rem; border: 1px solid var(--rule); border-radius: var(--r-data); background: var(--sheet); }
 .filter-fold > summary { display: flex; align-items: center; gap: .5rem; padding: .5rem .78rem; font-size: var(--fs-sm); font-weight: 650; }

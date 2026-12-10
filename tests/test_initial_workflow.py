@@ -156,6 +156,51 @@ def test_manager_light_plan_export_downloads_current_rows_in_source_format(
     assert record_data.engineering_approved == clock.today()
 
 
+def test_engineer_light_plan_export_includes_current_assignments_across_both_tabs(opening):
+    cross_market = "MKTB1.B03.014.0106.A"
+    neighboring = "MKTB1.B03.014.0108.A"
+    jobs = [
+        row(JOB, 1),
+        row(OTHER, 2),
+        row(cross_market, 3, market="MKTB1"),
+        row(neighboring, 4, market="MKTB1"),
+    ]
+    assert upload(opening, "opening-11-23-2026_09_00_00.json", jobs).is_success
+
+    as_user(opening, MANAGER)
+    for key, engineer in ((OTHER, ENGINEER2), (cross_market, ENGINEER)):
+        csrf = csrf_of(opening.get(f"/items/{key}").text)
+        result = opening.post(
+            f"/items/{key}/assign",
+            follow_redirects=False,
+            data={
+                "role": "engineer",
+                "person": engineer,
+                "reason_text": "Synthetic cross-market review",
+                "csrf": csrf,
+            },
+        )
+        assert result.status_code == 303
+    assert record(opening, ENGINEER, "approve", key=cross_market).status_code == 303
+
+    path = "/export/assigned-light-plan.json"
+    for role in (MANAGER, PERMITTING, VENDOR):
+        assert as_user(opening, role).get(path).status_code == 403
+    engineer = as_user(opening, ENGINEER)
+    for tab in ("actions", "waiting"):
+        assert f'href="{path}"' in engineer.get("/queue", params={"tab": tab}).text
+    download = engineer.get(path, params={"tab": "waiting", "engineer": ENGINEER2, "page": 3})
+    assert download.headers["content-type"] == "application/json"
+    assert download.headers["content-disposition"].startswith(
+        'attachment; filename="engineering_editor-'
+    )
+    assert download.headers["cache-control"] == "no-store"
+    assert all(tuple(raw) == SOURCE_COLUMNS for raw in download.json())
+    assert [
+        (raw["permitname"], raw["status"], raw["engineering_approved"]) for raw in download.json()
+    ] == [(JOB, "Engineering Received", None), (cross_market, "Engineering Approved", "11/24/2026")]
+
+
 def test_job_scoped_assignment_and_all_local_handoffs(opening):
     assert upload(
         opening, "opening-11-23-2026_09_00_00.json", [row(JOB, 1), row(OTHER, 2)]

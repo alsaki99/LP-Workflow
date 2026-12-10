@@ -4,10 +4,14 @@ from __future__ import annotations
 
 import csv
 import io
+import json
 from collections.abc import Iterable, Sequence
-from datetime import date
+from datetime import date, datetime
 
 from fastapi import Request, Response
+
+from cadence.core.models import Record
+from cadence.normalize.normalizer import to_light_plan_row
 
 
 def report_params(request: Request, *names: str) -> dict[str, str]:
@@ -35,6 +39,19 @@ def choices(values: Iterable[str | None]) -> list[tuple[str, str]]:
 
 def wants_csv(request: Request) -> bool:
     return request.query_params.get("format") == "csv"
+
+
+def light_plan_response(items: Iterable[Record], exported_at: datetime) -> Response:
+    rows = [to_light_plan_row(item) for item in sorted(items, key=lambda item: item.objectid)]
+    filename = exported_at.strftime("engineering_editor-%m-%d-%Y_%H_%M_%S.json")
+    return Response(
+        content=json.dumps(rows, indent=2, allow_nan=False) + "\n",
+        media_type="application/json",
+        headers={
+            "Content-Disposition": f'attachment; filename="{filename}"',
+            "Cache-Control": "no-store",
+        },
+    )
 
 
 def safe_cell(value) -> str:
