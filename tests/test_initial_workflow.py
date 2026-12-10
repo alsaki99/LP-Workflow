@@ -278,6 +278,25 @@ def test_job_scoped_assignment_and_all_local_handoffs(opening):
     assert mirror["as_builts_recieved"] == "11/24/2026"
 
 
+@pytest.mark.parametrize(
+    "permitstatus,next_court,next_owner",
+    [
+        ("Not Started", "permitting", "Permitting One"),
+        ("Permit Submitted", "authority", "Permit authority"),
+    ],
+)
+def test_engineer_sees_the_actual_next_owner_before_approving(
+    opening, permitstatus, next_court, next_owner
+):
+    payload = row(JOB, 1, permitstatus=permitstatus)
+    assert upload(opening, "opening-11-23-2026_09_00_00.json", [payload]).is_success
+    html = as_user(opening, ENGINEER).get(f"/items/{JOB}").text
+    approve = html.split('data-stage-action="approve"', 1)[1].split("</details>", 1)[0]
+    assert f"court-{next_court}" in approve and next_owner in approve
+    sendback = html.split('data-stage-action="send_back"', 1)[1].split("</details>", 1)[0]
+    assert "court-vendor" in sendback and "Vendor A" in sendback and "Due back by" in sendback
+
+
 def test_forecast_stays_with_its_vendor_and_redline_round(opening):
     rows = [row(JOB, 1), row(OTHER, 2, engineering_vendor="Vendor B")]
     assert upload(opening, "opening-11-23-2026_09_00_00.json", rows).is_success

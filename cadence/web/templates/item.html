@@ -32,8 +32,16 @@
       <p>{{ why }}</p>
       <p class="muted small">{{ age_basis_text }}{% if w.age_from %}, from {{ w.age_from|date }}{% endif %}.</p>
     </div>
-    {% if can_update %}<a class="btn btn-primary" href="#act-h">Update job {{ icon('chevron-right') }}</a>{% endif %}
+    {% if can_update %}<a class="btn btn-primary" href="#{{ 'act-h' if actions else 'job-notes' }}">Update job {{ icon('chevron-right') }}</a>{% endif %}
   </section>
+  {% if w.decision_sync == 'pending' %}
+  <div class="alert alert-info decision-state" role="status">{{ icon('clock') }}<div><strong>{{ action_past[w.decision_action] }} in LP-Workflow by {{ names.get(w.decision_by, w.decision_by) }} on {{ w.decision_on|date }}.</strong> Waiting for the next Light Plan export to confirm it.</div></div>
+  {% elif w.decision_sync == 'recorded' %}
+  <div class="alert alert-ok decision-state" role="status">{{ icon('circle-check') }}<div><strong>{{ action_past[w.decision_action] }}</strong> by {{ names.get(w.decision_by, w.decision_by) }} on {{ w.decision_on|date }}.</div></div>
+  {% elif w.decision_sync == 'contradicted' %}
+  <div class="alert alert-error decision-state" role="alert">{{ icon('triangle-alert') }}<div><strong>Light Plan shows something other than the decision made here.</strong> {{ action_past[w.decision_action] }} by {{ names.get(w.decision_by, w.decision_by) }} on {{ w.decision_on|date }}. Check Light Plan before deciding again.</div></div>
+  {% endif %}
+  {% if actions %}{% include "_stage_actions.html" %}{% endif %}
   <dl class="titleblock">
   <div class="tb-cell"><dt class="tb-label">Market</dt><dd class="tb-value">{{ w.market }}</dd></div>
   <div class="tb-cell"><dt class="tb-label">Vendor</dt><dd class="tb-value">{{ w.vendor or 'No vendor' }}</dd></div>
@@ -52,14 +60,6 @@
     <dd class="tb-value">{% set people = assignees if w.court == 'engineer' else watchers %}{% for uid, name in people %}{{ name }}{% if loop.first and w.court == 'engineer' and people|length > 1 %} (primary){% endif %}{% if not loop.last %}, {% endif %}{% else %}{{ 'Unassigned' if w.court == 'engineer' else 'None' }}{% endfor %}</dd></div>
 </dl></section>
 
-{% if w.decision_sync == 'pending' %}
-<div class="alert alert-info decision-state" role="status">{{ icon('clock') }}<div><strong>{{ action_past[w.decision_action] }} in LP-Workflow by {{ names.get(w.decision_by, w.decision_by) }} on {{ w.decision_on|date }}.</strong> Light Plan does not show it yet, so this page shows the job as decided. It clears when an export catches up.</div></div>
-{% elif w.decision_sync == 'recorded' %}
-<div class="alert alert-info decision-state" role="status">{{ icon('circle-check') }}<div><strong>{{ action_past[w.decision_action] }}</strong> by {{ names.get(w.decision_by, w.decision_by) }} on {{ w.decision_on|date }}.</div></div>
-{% elif w.decision_sync == 'contradicted' %}
-<div class="alert alert-error decision-state" role="alert">{{ icon('triangle-alert') }}<div><strong>Light Plan shows something other than the decision made here.</strong> {{ action_past[w.decision_action] }} by {{ names.get(w.decision_by, w.decision_by) }} on {{ w.decision_on|date }}. Check Light Plan and decide again if needed.</div></div>
-{% endif %}
-
 {% if issues %}
 <section class="notice" aria-label="Data problems">
   <h2>{{ icon('triangle-alert') }}Problems with this row's data</h2>
@@ -77,34 +77,10 @@
   {% endif %}
 </section>
 
-{% if can_update %}
-<section class="section" aria-labelledby="act-h">
-  <h2 id="act-h" tabindex="-1">Record a decision or update</h2>
-  <p class="muted">{% if workflow_owned %}Updates move the job to its next step and are saved in its history.{% else %}Decisions made here are the official engineering record. They cannot be edited or deleted; a new decision replaces an earlier one.{% endif %}</p>
+{% if can_forecast or can_act %}
+<section class="section" aria-labelledby="job-notes">
+  <h2 id="job-notes" tabindex="-1">{{ 'Notes and forecasts' if can_forecast else 'Job notes' }}</h2>
   <div class="act-grid">
-  {% for a, label, reason_required in actions %}
-    <form class="act-card" method="post" action="/items/{{ w.job_key|urlq }}/decide">
-      <h3>{{ label }}</h3>
-      <input type="hidden" name="csrf" value="{{ csrf }}">
-      <input type="hidden" name="action" value="{{ a }}">
-      <input type="hidden" name="seen_decision" value="{{ seen_decision }}">
-      <input type="hidden" name="back" value="{{ back.url }}">
-      {% if a == 'send_back' %}<p class="muted small">Due back from the vendor by <strong>{{ redline_due_preview|date }}</strong>. After that it shows as late.</p>{% endif %}
-      {% if a == 'reopen' %}<p class="muted small">In Light Plan the engineering approved date is cleared and Engineering in Progress is populated. LP-Workflow tracks it under Re-engineering.</p>{% endif %}
-      {% if a == 'approve' %}<p class="muted small">The job moves to permitting.</p>{% endif %}
-      {% if reasons.get(a) %}
-      <label for="r-{{ a }}">Reason{% if not reason_required %} (optional){% endif %}
-        <select id="r-{{ a }}" name="reason_code"{% if reason_required %} required{% endif %}>
-          <option value="">Choose a reason</option>
-          {% for r in reasons.get(a, []) %}<option>{{ r }}</option>{% endfor %}
-          <option value="other">Other (write your own)</option>
-        </select></label>
-      {% endif %}
-      <label for="t-{{ a }}">{% if reasons.get(a) %}In your words{% if not reason_required %} (optional){% else %} (needed for Other){% endif %}{% elif reason_required %}Reason{% else %}Note (optional){% endif %}
-        <textarea id="t-{{ a }}" name="reason_text" rows="2" maxlength="1000"{% if reason_required and not reasons.get(a) %} required{% endif %}></textarea></label>
-      <button class="btn btn-primary" type="submit">{{ label }}</button>
-    </form>
-  {% endfor %}
   {% if can_forecast %}
     <form class="act-card" method="post" action="/items/{{ w.job_key|urlq }}/forecast">
       <h3>Vendor's forecast</h3>

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections import Counter
-from datetime import datetime
+from datetime import date, datetime
 from urllib.parse import parse_qsl, urlencode, urlparse
 
 from fastapi import APIRouter, Depends, Request
@@ -11,7 +11,9 @@ from fastapi.responses import RedirectResponse
 from sqlalchemy import select
 
 from cadence.core.models import User
-from cadence.core.vocab import EXCEPTION_CODES
+from cadence.core.vocab import COURT_LABELS, EXCEPTION_CODES
+from cadence.rules.config import AppConfig
+from cadence.rules.workitems import waiting_on
 from cadence.store.convert import row_to_record
 from cadence.store.tables import SnapshotRecord
 from cadence.web.deps import AccessDenied, AppContext, ctx, current_user, require_role
@@ -37,6 +39,7 @@ from cadence.web.reporting import (
     xlsx_response,
     xlsx_sections,
 )
+from cadence.workflow.logic import decision_result
 
 router = APIRouter(include_in_schema=False)
 
@@ -253,6 +256,34 @@ def _job_export(data: dict, workflow_owned: bool):
     )
 
 
+def _decision_previews(data: dict, cfg: AppConfig, today: date, workflow_owned: bool) -> dict:
+    item, work = data["effective"], data["work_item"]
+    previews = {}
+    people = {
+        "engineer": work.assignees or work.watchers,
+        "permitting": work.permitting_assignees,
+    }
+    for action, _, _ in data["actions"]:
+        result = decision_result(item, action, today, workflow_owned=workflow_owned)
+        next_work = cfg.rules.classify(result)
+        owners = people.get(next_work.court, ())
+        recipient = (
+            ", ".join(data["names"].get(person, person) for person in owners)
+            if owners
+            else waiting_on(next_work.court, result)
+        )
+        previews[action] = {
+            "court": next_work.court,
+            "owner": recipient if recipient != COURT_LABELS.get(next_work.court) else None,
+            "next_action": next_work.action,
+            "status": result.status if result.status != item.status else None,
+            "permit_status": result.permit_status
+            if result.permit_status != item.permit_status
+            else None,
+        }
+    return previews
+
+
 @router.get("/items/{job_key:path}")
 def item_page(
     request: Request, job_key: str, user: User = Depends(current_user), c: AppContext = Depends(ctx)
@@ -284,6 +315,7 @@ def item_page(
         "key_dates": KEY_DATES,
         "back": back,
         "steps": steps,
+        "decision_previews": _decision_previews(d, c.cfg, today, view.workflow_owned),
         "redline_due_preview": redline_due(c.cfg, d["effective"], today),
         "today": today,
         "report_fields": (

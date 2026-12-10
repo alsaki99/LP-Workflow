@@ -82,25 +82,31 @@ def allowed_actions(item: Record) -> list[str]:
 
 def apply_decision(item: ItemState, d: Decision, *, workflow_owned: bool = False) -> ItemState:
     """The job as Light Plan will show it once the decision is applied (docs/LP_BOT.md)."""
-    day = d.decided_at.date()
+    return decision_result(item, d.action, d.decided_at.date(), workflow_owned=workflow_owned)
+
+
+def decision_result(
+    item: ItemState, action: str, day: date, *, workflow_owned: bool = False
+) -> ItemState:
+    """The state produced by a decision, before it is shown or recorded."""
     update: dict = {
-        "status": TARGET_STATUS.get(d.action, item.status),
-        "permit_status": TARGET_PERMIT_STATUS.get(d.action, item.permit_status),
+        "status": TARGET_STATUS.get(action, item.status),
+        "permit_status": TARGET_PERMIT_STATUS.get(action, item.permit_status),
         "first_seen_in_state": day,
         "first_seen_is_baseline": False,
     }
-    if d.action == APPROVE:
+    if action == APPROVE:
         update["engineering_approved"] = day
         if workflow_owned and item.permit_status == "Permit Rejected":
             update["permit_status"] = "Not Started"  # the revised permit is ready to file again
-    elif d.action == SEND_BACK:
+    elif action == SEND_BACK:
         update["internal_redline"] = day
-    elif d.action == REOPEN:
+    elif action == REOPEN:
         update["engineering_approved"] = None
         update["engineering_in_progress"] = day
-    elif d.action == SUBMIT_DRAWINGS:
+    elif action == SUBMIT_DRAWINGS:
         update["engineering_received"] = day
-    elif d.action == RECEIVE_AS_BUILTS:
+    elif action == RECEIVE_AS_BUILTS:
         update["as_builts_received"] = day
     return item.model_copy(update=update)
 

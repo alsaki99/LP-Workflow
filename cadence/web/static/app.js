@@ -86,6 +86,22 @@
     });
   });
 
+  document.querySelectorAll(".stage-form").forEach(function (form) {
+    var reason = form.elements.reason_code;
+    if (!reason) { return; }
+    var note = form.elements.reason_text;
+    var label = form.querySelector("[data-stage-note-label]");
+    function syncReason() {
+      var custom = reason.value === "other";
+      note.required = custom;
+      note.setCustomValidity(custom && note.value && !note.value.trim() ? "Enter the reason for this update." : "");
+      label.textContent = custom ? "Details (required)" : "Details (optional)";
+    }
+    reason.addEventListener("change", syncReason);
+    note.addEventListener("input", syncReason);
+    syncReason();
+  });
+
   // Keyboard: j/k move through rows, Enter or o opens, / searches, ? shows help.
   var rows = Array.prototype.slice.call(document.querySelectorAll("table.grid[data-rows] tbody tr"));
   var current = -1;

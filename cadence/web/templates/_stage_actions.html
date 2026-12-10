@@ -1,0 +1,50 @@
+{% from "_macros.html" import icon, court %}
+{% set action_icons = {'approve': 'check', 'send_back': 'chevron-left', 'reopen': 'pencil-ruler'} %}
+{% set confirm_labels = {'approve': 'Confirm approval', 'send_back': 'Send redline', 'reopen': 'Reopen job'} %}
+<section class="stage-actions" aria-labelledby="act-h">
+  <h2 id="act-h" tabindex="-1">Move this job</h2>
+  <div class="stage-options">
+  {% for action, label, reason_required in actions %}
+    {% set next = decision_previews[action] %}
+    <details class="stage-option" name="job-stage-action" data-stage-action="{{ action }}">
+      <summary>
+        <span class="stage-option-icon">{{ icon(action_icons.get(action, 'list-checks')) }}</span>
+        <span class="stage-option-label">
+          <strong>{{ label }}</strong>
+          <span>{{ 'Next with ' ~ next.owner if next.owner else next.next_action }}</span>
+        </span>
+        <span class="stage-option-chevron">{{ icon('chevron-right') }}</span>
+      </summary>
+      <form class="act-card stage-form" method="post" action="/items/{{ w.job_key|urlq }}/decide">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <input type="hidden" name="action" value="{{ action }}">
+        <input type="hidden" name="seen_decision" value="{{ seen_decision }}">
+        <input type="hidden" name="back" value="{{ back.url }}">
+        <div class="stage-handoff">
+          <span class="stage-handoff-label">{{ 'After saving' if workflow_owned else 'After Light Plan catches up' }}</span>
+          <div class="stage-handoff-owner">{{ court(next.court) }}{% if next.owner %}<strong>{{ next.owner }}</strong>{% endif %}</div>
+          {% if next.owner %}<p>{{ next.next_action }}</p>{% endif %}
+          {% if next.status or next.permit_status %}
+          <p>{% if next.status %}{{ next.status }}{% endif %}{% if next.status and next.permit_status %}<br>{% endif %}{% if next.permit_status %}{{ next.permit_status|permit|sentence }}{% endif %}</p>
+          {% endif %}
+          {% if action == 'send_back' %}<p>Due back by <strong>{{ redline_due_preview|date }}</strong></p>{% endif %}
+        </div>
+        {% if reasons.get(action) %}
+        <label for="r-{{ action }}">Reason{% if not reason_required %} (optional){% endif %}
+          <select id="r-{{ action }}" name="reason_code"{% if reason_required %} required{% endif %}>
+            <option value="">Choose a reason</option>
+            {% for reason in reasons[action] %}<option>{{ reason }}</option>{% endfor %}
+            <option value="other">Other (write your own)</option>
+          </select>
+        </label>
+        {% endif %}
+        <label for="t-{{ action }}">
+          <span data-stage-note-label>{% if reasons.get(action) %}Details (required for Other){% elif reason_required %}Reason{% else %}Note (optional){% endif %}</span>
+          <textarea id="t-{{ action }}" name="reason_text" rows="2" maxlength="1000"{% if reason_required and not reasons.get(action) %} required{% endif %}></textarea>
+        </label>
+        <button class="btn btn-primary" type="submit">{{ confirm_labels.get(action, label) }} {{ icon('chevron-right') }}</button>
+      </form>
+    </details>
+  {% endfor %}
+  </div>
+</section>
