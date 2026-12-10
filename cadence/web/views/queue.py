@@ -139,7 +139,8 @@ def my_list(
             ),
             "no_markets": user.has_role("engineer")
             and not user.sees_everything
-            and not markets_of(view, c.cfg).markets_for(user.id),
+            and not markets_of(view, c.cfg).markets_for(user.id)
+            and not any(r.tab_counts.values()),
             "filtered": bool(filters),
             "eng_statuses": ENG_STATUSES,
             "permit_statuses": PERMIT_STATUSES,

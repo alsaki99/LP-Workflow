@@ -34,7 +34,7 @@
 </div>
 
 {% if no_markets %}
-<div class="alert alert-warn" role="alert">{{ icon('info') }}<div><strong>You are not assigned to a market yet.</strong> Your list stays empty until an admin adds you to a market in the settings.</div></div>
+<div class="alert alert-warn" role="alert">{{ icon('info') }}<div><strong>You are not assigned to a market yet.</strong> A manager can assign a job to you directly or add you to a market.</div></div>
 {% endif %}
 
 {% if not manager_view %}
@@ -130,7 +130,8 @@
   {% if not has_data %}<h2>Nothing imported yet</h2><p>{% if user.has_role('admin') %}Import a Light Plan export to fill this list.{% else %}Ask an admin to import a Light Plan export.{% endif %}</p>
     {% if user.has_role('admin') %}<a class="btn btn-primary" href="/admin/imports">Go to Imports</a>{% endif %}
   {% elif filtered %}<h2>No items match these filters</h2><p>Loosen a filter or clear them all to see the full list.</p>
-  {% else %}<h2>All clear</h2><p>Nothing is in this list right now. It fills when the next export is imported.</p>{% endif %}
+  {% elif f.tab == 'waiting' %}<h2>All clear</h2><p>None of your jobs are waiting on another team right now.</p>
+  {% else %}<h2>All clear</h2><p>{% if workflow_owned %}New work appears here when a job is assigned or handed to you.{% else %}Jobs appear here when a new export shows work for you.{% endif %}</p>{% endif %}
 </div>
 {% endif %}
 {% endblock %}

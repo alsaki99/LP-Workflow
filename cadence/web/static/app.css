@@ -360,6 +360,7 @@ a.stop-count:hover { text-decoration: underline; text-decoration-thickness: 2px;
 .stage-form { padding: .85rem; border: 0; border-top: 1px solid var(--rule); border-radius: 0 0 var(--r-data) var(--r-data); }
 .stage-form textarea { min-height: 4.35rem; }
 .stage-form .btn { width: 100%; margin-top: .15rem; }
+.job-form-error { margin-bottom: 0; scroll-margin-block-start: calc(var(--top-height) + 1rem); }
 .stage-handoff { display: grid; gap: .3rem; padding: .7rem .8rem; border-radius: var(--r-control); background: var(--sheet-2); }
 .stage-handoff-label, .stage-handoff p { color: var(--pencil); font-size: var(--fs-xs); }
 .stage-handoff-label { font-weight: 600; }

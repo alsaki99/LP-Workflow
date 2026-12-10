@@ -25,6 +25,7 @@ def export_assigned_light_plan(
         item.job_key
         for tab in ("actions", "waiting")
         for item in queue_for(user, view.work_items, tab)
+        if user.id in item.assignees or user.id in item.watchers
     }
     return light_plan_response((view.effective[key] for key in keys), c.clock.now())
 

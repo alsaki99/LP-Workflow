@@ -3,13 +3,15 @@
 from __future__ import annotations
 
 from collections import Counter
+from dataclasses import dataclass
 from datetime import date, datetime
-from urllib.parse import parse_qsl, urlencode, urlparse
+from urllib.parse import parse_qsl, quote, urlencode, urlparse
 
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import RedirectResponse
 from sqlalchemy import select
 
+from cadence.core.clock import BUSINESS_TZ
 from cadence.core.models import User
 from cadence.core.vocab import COURT_LABELS, EXCEPTION_CODES
 from cadence.rules.config import AppConfig
@@ -51,15 +53,16 @@ BACK_LABELS = {
     "/exceptions": "exceptions",
     "/lessons": "lessons",
     "/find": "search results",
+    "/todo": "the to-do list",
     "/reengineering": "re-engineering",
 }
 
 
-def back_link(request: Request, list_path: str = "/") -> dict:
+def back_link(request: Request, list_path: str = "/", *, return_to: str = "") -> dict:
     """Where the person came from, so Back returns to the same tab, filters and page.
     Only same-site pages from a fixed list are honoured; anything else falls back to the list."""
     default = {"url": list_path, "label": "the list", "path": list_path, "query": {}}
-    ref = request.query_params.get("from") or request.headers.get("referer", "")
+    ref = return_to or request.query_params.get("from") or request.headers.get("referer", "")
     try:
         u = urlparse(ref)
     except ValueError:
@@ -105,7 +108,7 @@ def _history_data(data: dict, params: dict) -> dict:
     start, end = report_date(params.get("start")), report_date(params.get("end"))
 
     def include(section, when, *values):
-        day = when.date() if isinstance(when, datetime) else when
+        day = when.astimezone(BUSINESS_TZ).date() if isinstance(when, datetime) else when
         return (
             params.get("section", section) == section
             and (not start or (day and day >= start))
@@ -288,6 +291,28 @@ def _decision_previews(data: dict, cfg: AppConfig, today: date, workflow_owned: 
 def item_page(
     request: Request, job_key: str, user: User = Depends(current_user), c: AppContext = Depends(ctx)
 ):
+    return render_job_page(request, job_key, user, c)
+
+
+@dataclass(frozen=True)
+class JobFormError:
+    panel: str
+    message: str
+    reason_code: str = ""
+    reason_text: str = ""
+    forecast_on: str = ""
+
+
+def render_job_page(
+    request: Request,
+    job_key: str,
+    user: User,
+    c: AppContext,
+    *,
+    return_to: str = "",
+    form_error: JobFormError | None = None,
+    status: int = 200,
+):
     view = c.view()
     with c.sessions() as s:
         try:
@@ -298,12 +323,22 @@ def item_page(
             raise AccessDenied(
                 "This job is in a market you are not assigned to. Ask a manager if you need access."
             ) from None
-    back = back_link(request, "/queue" if c.settings.auth_mode == "demo" else "/")
+    back = back_link(
+        request, "/queue" if c.settings.auth_mode == "demo" else "/", return_to=return_to
+    )
     params = report_params(request, "q", "section", "start", "end")
     d.update(_history_data(d, params))
-    if wants_csv(request):
+    if form_error and form_error.panel:
+        available = {action for action, _, _ in d["actions"]}
+        if d["can_forecast"]:
+            available.add("forecast")
+        if d["can_act"]:
+            available.add("note")
+        if form_error.panel not in available:
+            form_error = JobFormError("", form_error.message)
+    if form_error is None and wants_csv(request):
         return light_plan_csv((d["effective"],), c.clock.now())
-    if wants_xlsx(request):
+    if form_error is None and wants_xlsx(request):
         return _job_export(d, c.settings.import_mode == "initial")
     steps = (
         neighbours(user, view, c.cfg, job_key, back["query"])
@@ -318,6 +353,8 @@ def item_page(
         "decision_previews": _decision_previews(d, c.cfg, today, view.workflow_owned),
         "redline_due_preview": redline_due(c.cfg, d["effective"], today),
         "today": today,
+        "job_url": f"/items/{quote(job_key, safe='')}",
+        "form_error": form_error,
         "report_fields": (
             ("q", "Search job history", None),
             ("section", "History section", JOB_HISTORY_SECTIONS),
@@ -327,7 +364,7 @@ def item_page(
         "report_params": params,
         "report_keep": {"from": back["url"]},
     }
-    return render(request, "item.html", d | extra)
+    return render(request, "item.html", d | extra, status)
 
 
 @router.get("/exceptions")

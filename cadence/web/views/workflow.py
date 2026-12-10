@@ -45,6 +45,7 @@ from cadence.web.reporting import (
     xlsx_response,
     xlsx_sections,
 )
+from cadence.web.views.items import JobFormError, render_job_page
 from cadence.workflow.logic import custom_reason_counts, latest_assignments
 from cadence.workflow.model import ACTION_PAST, OTHER, SEND_BACK, UPDATES_WITH_REASON
 
@@ -117,13 +118,31 @@ def decide(
     check_csrf(request, csrf)
     view, w, eff = _job(c, user, job_key)
     if action not in job_actions(user, w, markets_of(view, c.cfg), eff, view.workflow_owned):
-        raise HTTPException(
-            409,
-            "That decision is not possible for this job in its current state. Reload the job to see it.",
+        return render_job_page(
+            request,
+            job_key,
+            user,
+            c,
+            return_to=back,
+            form_error=JobFormError(
+                "", "The job changed before this update could be saved. Review the current handoff."
+            ),
+            status=409,
         )
-    code, words = _reason(
-        c.cfg, action, reason_code, reason_text, required=action in UPDATES_WITH_REASON
-    )
+    try:
+        code, words = _reason(
+            c.cfg, action, reason_code, reason_text, required=action in UPDATES_WITH_REASON
+        )
+    except HTTPException as exc:
+        return render_job_page(
+            request,
+            job_key,
+            user,
+            c,
+            return_to=back,
+            form_error=JobFormError(action, str(exc.detail), reason_code, reason_text[:1000]),
+            status=exc.status_code,
+        )
     today = c.clock.today()
     try:
         seen = int(seen_decision) if seen_decision.strip() else None
@@ -148,10 +167,18 @@ def decide(
         assigned = max((a.id for a in view.records.assignments if a.job_key == job_key), default=0)
         store.record_decision(c.sessions, new, seen, assignment_id=assigned)
     except store.Conflict:
-        raise HTTPException(
-            409,
-            "This job's status or assignment just changed. Reload it before recording your update.",
-        ) from None
+        return render_job_page(
+            request,
+            job_key,
+            user,
+            c,
+            return_to=back,
+            form_error=JobFormError(
+                "",
+                "This job's status or assignment just changed. Review the current handoff before trying again.",
+            ),
+            status=409,
+        )
     return _back_to_job(job_key, back)
 
 
@@ -171,20 +198,38 @@ def forecast(
     check_csrf(request, csrf)
     view, w, eff = _job(c, user, job_key)
     if w.court != "vendor":
-        raise HTTPException(
-            409, "A vendor forecast can only be recorded while the vendor holds the job."
+        return render_job_page(
+            request,
+            job_key,
+            user,
+            c,
+            return_to=back,
+            form_error=JobFormError(
+                "", "A vendor forecast can only be recorded while the vendor holds the job."
+            ),
+            status=409,
         )
+    today = c.clock.today()
+    error = None
     try:
         day = date.fromisoformat(forecast_on.strip())
     except ValueError:
-        raise HTTPException(
-            400, "Enter the vendor's date as a date, for example 2026-12-15."
-        ) from None
-    today = c.clock.today()
-    if day < today:
-        raise HTTPException(400, "The vendor's forecast cannot be in the past.")
-    if day > today + timedelta(days=730):
-        raise HTTPException(400, "That date is more than two years away. Check the year.")
+        day = None
+        error = "Enter a date for the vendor's forecast."
+    if day is not None and day < today:
+        error = "The vendor's forecast cannot be in the past."
+    elif day is not None and day > today + timedelta(days=730):
+        error = "That date is more than two years away. Check the year."
+    if error:
+        return render_job_page(
+            request,
+            job_key,
+            user,
+            c,
+            return_to=back,
+            form_error=JobFormError("forecast", error, forecast_on=day.isoformat() if day else ""),
+            status=400,
+        )
     assignment = latest_assignments(view.records.assignments).get((w.job_key, "vendor"))
     store.add_forecast(
         c.sessions,
@@ -215,7 +260,18 @@ def note(
 ):
     check_csrf(request, csrf)
     _view, w, _eff = _job(c, user, job_key)
-    code, words = _reason(c.cfg, "on_list", reason_code, reason_text, required=True)
+    try:
+        code, words = _reason(c.cfg, "on_list", reason_code, reason_text, required=True)
+    except HTTPException as exc:
+        return render_job_page(
+            request,
+            job_key,
+            user,
+            c,
+            return_to=back,
+            form_error=JobFormError("note", str(exc.detail), reason_code, reason_text[:1000]),
+            status=exc.status_code,
+        )
     store.add_note(
         c.sessions,
         job_key=w.job_key,
@@ -661,8 +717,17 @@ def assign(
         assigned_by=user.id,
         assigned_at=c.clock.now(),
     )
-    if back in ("/todo#unassigned", "/todo#permitting"):  # assigned in place from the to-do
-        return RedirectResponse(back, status_code=303)
+    destination, _, anchor = back.rpartition("#")
+    if anchor in ("unassigned", "permitting") and (
+        destination == "/todo" or destination.startswith("/todo?")
+    ):
+        params = {
+            name: value
+            for name, value in parse_qsl(destination.partition("?")[2])
+            if name in ("q", "market", "section")
+        }
+        target = "/todo" + (f"?{urlencode(params)}" if params else "")
+        return RedirectResponse(f"{target}#{anchor}", status_code=303)
     return _back_to_job(job_key, back)
 
 

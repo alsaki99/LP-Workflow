@@ -4,10 +4,12 @@ import csv
 import io
 import json
 from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime
 
 import pytest
 from fastapi.testclient import TestClient
 
+from cadence.core.clock import BUSINESS_TZ
 from cadence.ingest.base import SOURCE_COLUMNS
 from cadence.ingest.json_adapter import JsonAdapter
 from cadence.ingest.tabular_adapter import TabularAdapter
@@ -72,6 +74,123 @@ def record(client, user, action, *, seen=None, reason="", key=JOB):
 
 def current(client, user=MANAGER):
     return as_user(client, user).get(f"/api/items/{JOB}").json()
+
+
+def test_waiting_lists_follow_vendor_submissions_and_rejected_permits(opening):
+    rejected = "MKTA1.A01.001.0003.A"
+    assert upload(
+        opening,
+        "opening-11-23-2026_09_00_00.json",
+        [
+            row(JOB, 1),
+            row(OTHER, 2, engineering_vendor="Vendor B"),
+            row(rejected, 3, status="Engineering Approved", permitstatus="Permit Rejected"),
+        ],
+    ).is_success
+
+    def waiting(user):
+        jobs = as_user(opening, user).get("/api/queue?tab=waiting").json()["items"]
+        return {job["job_id"] for job in jobs}
+
+    assert waiting(VENDOR) == {JOB, rejected}
+    assert waiting(PERMITTING) == {rejected}
+    assert (
+        record(opening, ENGINEER, "send_back", key=rejected, reason="Synthetic comment").status_code
+        == 303
+    )
+    assert waiting(VENDOR) == {JOB}
+    assert waiting(PERMITTING) == {rejected}
+    assert record(opening, VENDOR, "submit_drawings", key=rejected).status_code == 303
+    assert rejected in waiting(VENDOR) and rejected in waiting(PERMITTING)
+    assert record(opening, ENGINEER, "approve", key=rejected).status_code == 303
+    assert rejected not in waiting(PERMITTING)
+    assert rejected in {job["job_id"] for job in opening.get("/api/queue").json()["items"]}
+
+
+def test_invalid_job_forms_keep_the_draft_and_a_way_back(opening):
+    assert upload(opening, "opening-11-23-2026_09_00_00.json", [row(JOB, 1)]).is_success
+    as_user(opening, ENGINEER)
+    job = f"/items/{JOB}"
+    back = "/queue?market=MKTA1&tab=actions"
+    note = opening.post(
+        job + "/note",
+        data={
+            "reason_code": "unavailable",
+            "reason_text": "Synthetic draft & remaining work",
+            "csrf": csrf_of(opening.get(job).text),
+            "back": back,
+        },
+    )
+    assert note.status_code == 400
+    assert "Synthetic draft &amp; remaining work</textarea>" in note.text
+    assert "/queue?market=MKTA1&amp;tab=actions" in note.text
+    assert f'action="{job}" aria-label="Filter this report"' in note.text
+
+    decision = opening.post(
+        job + "/decide",
+        data={"action": "send_back", "reason_code": "other", "csrf": csrf_of(note.text)},
+    )
+    assert decision.status_code == 400
+    assert 'data-stage-action="send_back" open' in decision.text
+    assert "Write the reason in your own words" in decision.text
+    assert record(opening, ENGINEER, "send_back", reason="Synthetic redline").status_code == 303
+
+    as_user(opening, VENDOR)
+    forecast = opening.post(
+        job + "/forecast",
+        data={"forecast_on": "2026-11-20", "csrf": csrf_of(opening.get(job).text)},
+    )
+    assert forecast.status_code == 400
+    assert "The vendor's forecast cannot be in the past." in forecast.text.replace("&#39;", "'")
+    assert 'value="2026-11-20" required' in forecast.text
+
+
+def test_inline_assignment_returns_to_the_filtered_todo(opening):
+    key = "MKTZZ.A01.001.0001.A"
+    assert upload(
+        opening, "opening-11-23-2026_09_00_00.json", [row(key, 1, market="MKTZZ")]
+    ).is_success
+    as_user(opening, MANAGER)
+    path = "/todo?market=MKTZZ&section=unassigned_engineer"
+    page = opening.get(path)
+    assert (
+        'name="back" value="/todo?market=MKTZZ&amp;section=unassigned_engineer#unassigned"'
+        in page.text
+    )
+    assigned = opening.post(
+        f"/items/{key}/assign",
+        data={
+            "role": "engineer",
+            "person": ENGINEER,
+            "back": path + "#unassigned",
+            "csrf": csrf_of(page.text),
+        },
+        follow_redirects=False,
+    )
+    assert assigned.headers["location"] == path + "#unassigned"
+    assert key not in opening.get(path).text
+    queue = as_user(opening, ENGINEER).get("/api/queue").json()["items"]
+    assert [job["job_id"] for job in queue] == [key]
+
+
+def test_job_history_uses_eastern_day_before_utc_midnight_rollover(opening, clock):
+    assert upload(opening, "opening-11-23-2026_09_00_00.json", [row(JOB, 1)]).is_success
+    clock._now = datetime(2026, 11, 24, 23, 45, tzinfo=BUSINESS_TZ)
+    as_user(opening, ENGINEER)
+    job = f"/items/{JOB}"
+    note = "Synthetic note recorded before local midnight"
+    assert opening.post(
+        job + "/note",
+        data={"reason_code": "other", "reason_text": note, "csrf": csrf_of(opening.get(job).text)},
+    ).is_success
+    on_the_24th = opening.get(
+        job, params={"section": "activity", "start": "2026-11-24", "end": "2026-11-24"}
+    )
+    on_the_25th = opening.get(
+        job, params={"section": "activity", "start": "2026-11-25", "end": "2026-11-25"}
+    )
+    assert note in on_the_24th.text
+    assert note not in on_the_25th.text
 
 
 def test_initial_upload_rejects_bad_inputs_then_locks_after_a_success(

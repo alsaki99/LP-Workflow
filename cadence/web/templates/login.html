@@ -13,7 +13,9 @@
 <div class="login role-picker">
   <p class="crumb"><a href="/">{{ icon('chevron-left') }} Workspaces</a></p>
   <h1>Choose a role</h1>
-  {% if demo_mode %}
+  {% if job %}
+  <p class="lead">Choose a role to continue with {{ job }}. Each role can open only the jobs available to it.</p>
+  {% elif demo_mode %}
   <p class="lead">Choose a role to explore the sample data, or <a href="/demo-scenarios">browse the test scenarios</a>.</p>
   {% else %}
   <p class="lead">This is the development sign-in: choose a test user. Company single sign-on replaces this page before go-live.</p>
@@ -21,6 +23,7 @@
   <form method="post" action="/login" class="user-list">
     <input type="hidden" name="csrf" value="{{ csrf }}">
     <input type="hidden" name="next" value="{{ next }}">
+    {% if job %}<input type="hidden" name="job" value="{{ job }}">{% endif %}
     {% for u in users %}
     {% set glyph, detail = role_details.get(u.roles|first, ('users', '')) %}
     <button class="user-pick" type="submit" name="user_id" value="{{ u.id }}">

@@ -16,8 +16,14 @@
   <p>This exercise uses a separate set of sample data. The first successful upload locks the exercise in this browser.</p>
   {% if practice_receipt %}
   <p class="alert alert-ok" role="status"><strong>Practice import locked.</strong> {{ practice_receipt.records }} records accepted, {{ practice_receipt.issues }} issues reported.</p>
+  <div class="page-actions"><a class="btn btn-primary" href="/demo-scenarios">Open workflow test scenarios {{ icon('chevron-right') }}</a></div>
   {% else %}
-  <p><a href="/admin/imports/sample/valid">Download the valid sample export</a> or <a href="/admin/imports/sample/invalid">try a sample with a missing job ID</a>.</p>
+  <form method="post" action="/admin/imports/sample/valid" class="page-actions">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <button class="btn btn-primary" type="submit">{{ icon('upload') }}Import valid sample</button>
+    <button class="btn" type="submit" formaction="/admin/imports/sample/invalid">Test a missing job ID</button>
+  </form>
+  <p class="muted small">To practice a file upload, download the <a href="/admin/imports/sample/valid">valid sample</a> or the <a href="/admin/imports/sample/invalid">sample with a missing job ID</a> and choose it below.</p>
   <form method="post" action="/admin/imports" enctype="multipart/form-data" class="upload">
     <input type="hidden" name="csrf" value="{{ csrf }}">
     <label class="file-label" for="export-file">Sample Light Plan export (.json)
@@ -41,7 +47,7 @@
 
 <section class="section" aria-labelledby="hist-h">
   <h2 id="hist-h">History</h2>
-  {{ report_tools(report_fields, report_params, show_csv=false, workbook_label='Download import history (Excel)') }}
+  {{ report_tools(report_fields, report_params, show_csv=false, workbook_label='Download import history (Excel)', path='/admin/imports') }}
   {% if history %}
   <div class="table-wrap" tabindex="0" role="region" aria-label="Import history"><table class="grid dense">
     <thead><tr><th scope="col">File</th><th scope="col">Export taken</th><th scope="col">Imported</th><th scope="col" class="num">Records</th><th scope="col" class="num">Issues</th><th scope="col" class="num">Changes</th><th scope="col">Result</th></tr></thead>

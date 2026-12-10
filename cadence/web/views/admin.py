@@ -141,12 +141,11 @@ def practice_sample(
     )
 
 
-async def _practice_upload(request: Request, file: UploadFile, user: User, c: AppContext):
+async def _practice_import(request: Request, contents: bytes, user: User, c: AppContext):
     if _practice_receipt(request, c) is not None:
         return _imports(
             request, c, ImportOutcome("refused", "The practice import is already locked."), 409
         )
-    contents = await file.read(demo_import.SAMPLE_LIMIT + 1)
     outcome = await run_in_threadpool(demo_import.import_sample, contents, c.clock, user.id)
     if outcome.status != "ok":
         return _imports(request, c, outcome, 400)
@@ -164,6 +163,20 @@ async def _practice_upload(request: Request, file: UploadFile, user: User, c: Ap
     return response
 
 
+@router.post("/admin/imports/sample/{kind}")
+async def run_practice_sample(
+    request: Request,
+    kind: Literal["valid", "invalid"],
+    csrf: str = Form(""),
+    user: User = Depends(require_role("admin")),
+    c: AppContext = Depends(ctx),
+):
+    check_csrf(request, csrf)
+    if c.settings.auth_mode != "demo":
+        raise HTTPException(404)
+    return await _practice_import(request, demo_import.SAMPLES[kind][1], user, c)
+
+
 @router.post("/admin/imports")
 async def upload(
     request: Request,
@@ -174,7 +187,9 @@ async def upload(
 ):
     check_csrf(request, csrf)
     if c.settings.auth_mode == "demo":
-        return await _practice_upload(request, file, user, c)
+        return await _practice_import(
+            request, await file.read(demo_import.SAMPLE_LIMIT + 1), user, c
+        )
     initial_only = c.settings.import_mode == "initial"
     if initial_only and c.view().import_id:
         return _imports(

@@ -2,11 +2,15 @@
 
 from __future__ import annotations
 
+from urllib.parse import quote, urlencode
+
 from fastapi import APIRouter, Depends, Form, Request
 from fastapi.responses import RedirectResponse
 
+from cadence.rules.workitems import can_view_item
 from cadence.web.auth import SESSION_USER
 from cadence.web.deps import AppContext, check_csrf, ctx
+from cadence.web.queries import markets_of
 from cadence.web.rendering import render
 
 router = APIRouter(include_in_schema=False)
@@ -19,7 +23,9 @@ def _safe_next(nxt: str | None, fallback: str = "/") -> str:
 
 
 @router.get("/login")
-def login_page(request: Request, next: str | None = None, c: AppContext = Depends(ctx)):
+def login_page(
+    request: Request, next: str | None = None, job: str = "", c: AppContext = Depends(ctx)
+):
     if not getattr(c.auth, "login_page", False):
         return RedirectResponse("/", status_code=303)
     demo = c.settings.auth_mode == "demo"
@@ -31,7 +37,11 @@ def login_page(request: Request, next: str | None = None, c: AppContext = Depend
     return render(
         request,
         "login.html",
-        {"users": users, "next": _safe_next(next, "" if demo else "/")},
+        {
+            "users": users,
+            "next": _safe_next(next, "" if demo else "/"),
+            "job": job if demo else "",
+        },
     )
 
 
@@ -41,6 +51,7 @@ def login(
     user_id: str = Form(""),
     csrf: str = Form(""),
     next: str = Form(""),
+    job: str = Form(""),
     c: AppContext = Depends(ctx),
 ):
     check_csrf(request, csrf)
@@ -56,11 +67,22 @@ def login(
         fallback = "/queue"
         if user.has_role("admin"):
             fallback = "/admin/imports"
+        if job:
+            view = c.view()
+            item = view.by_key.get(job)
+            if item and can_view_item(user, item, markets_of(view, c.cfg)):
+                return RedirectResponse(f"/items/{quote(item.job_key, safe='')}", status_code=303)
+            return RedirectResponse(fallback, status_code=303)
     return RedirectResponse(_safe_next(next, fallback), status_code=303)
 
 
 @router.post("/logout")
-def logout(request: Request, csrf: str = Form("")):
+def logout(
+    request: Request, csrf: str = Form(""), job: str = Form(""), c: AppContext = Depends(ctx)
+):
     check_csrf(request, csrf)
     request.session.clear()
-    return RedirectResponse("/login", status_code=303)
+    target = "/login"
+    if c.settings.auth_mode == "demo" and job:
+        target += "?" + urlencode({"job": job})
+    return RedirectResponse(target, status_code=303)

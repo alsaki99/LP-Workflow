@@ -270,3 +270,8 @@ One line of reasoning each. Dates are 25 Nov 2026 unless noted. "Deviation" mean
 
 - The engineer download uses the same format as the Team export. It combines the signed-in engineer's current My actions and Waiting on others tabs across markets, independent of the visible tab and its filters.
 - Every web CSV uses the engineering-editor columns in source order and includes the retained Light Plan notes and redline summary. Job-backed reports export the selected source rows. Totals, decision histories, and other workflow details remain available as Excel workbooks.
+
+## 10 December 2026 · Handoffs and demo role switching
+
+- Waiting lists follow responsibility through a handoff. Vendors keep their own jobs in view downstream, and Permitting keeps assigned rejections in view during corrections. Stage rules still determine who can act.
+- The demo role picker resumes a job only after checking the incoming role's job access. The role's queue or Imports page is the fallback.

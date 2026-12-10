@@ -173,22 +173,34 @@ def can_view_item(user: User, item: WorkItem, markets: MarketMap) -> bool:
 
 def queue_for(user: User, items: list[WorkItem], tab: str) -> list[WorkItem]:
     """Tab membership by role (handover 7.5). Excluded and done never appear."""
+    acting = tab == "actions"
+    engineer = user.has_role("engineer")
+    permitting = user.has_role("permitting")
+    vendor = user.vendor if user.has_role("vendor") else None
     out: list[WorkItem] = []
     for w in items:
         if w.court in QUEUE_HIDDEN_COURTS:
             continue
-        if user.sees_everything and not user.has_role("engineer"):
-            ok = w.court == "engineer" if tab == "actions" else w.court in WAITING_COURTS
-        elif user.has_role("engineer") and tab == "actions" and user.id in w.assignees:
-            ok = True
-        elif user.has_role("engineer") and tab == "waiting" and user.id in w.watchers:
-            ok = True
-        elif user.has_role("permitting") and user.id in w.permitting_assignees:
-            ok = w.court == "permitting" if tab == "actions" else w.court == "authority"
-        elif user.has_role("vendor") and user.vendor == w.vendor:
-            ok = tab == "actions" and w.court == "vendor"
+        if user.sees_everything and not engineer:
+            ok = w.court == "engineer" if acting else w.court in WAITING_COURTS
         else:
-            ok = False
+            permit_rework = w.permit_status == "Permit Rejected" and w.court in (
+                "engineer",
+                "vendor",
+            )
+            permit_tab = (
+                w.court == "permitting" if acting else w.court == "authority" or permit_rework
+            )
+            vendor_tab = (
+                w.court == "vendor"
+                if acting
+                else w.court in ("engineer", "permitting", "authority")
+            )
+            ok = (
+                (engineer and user.id in (w.assignees if acting else w.watchers))
+                or (permitting and user.id in w.permitting_assignees and permit_tab)
+                or (bool(vendor) and vendor == w.vendor and vendor_tab)
+            )
         if ok:
             out.append(w)
     return sort_queue(out)

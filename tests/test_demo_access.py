@@ -181,6 +181,12 @@ def test_demo_practice_import_locks_after_success_across_role_and_instance_chang
 
         select_role("manager")
         assert client.get(f"{path}/sample/valid").status_code == 403
+        assert (
+            client.post(
+                f"{path}/sample/valid", data={"csrf": csrf_token(client.get("/manager"))}
+            ).status_code
+            == 403
+        )
         select_role("admin")
         valid = client.get(f"{path}/sample/valid")
         invalid = client.get(f"{path}/sample/invalid")
@@ -200,13 +206,27 @@ def test_demo_practice_import_locks_after_success_across_role_and_instance_chang
         assert unknown.status_code == 400 and "upload it as-is" in unknown.text
         failed = upload_sample(invalid.content)
         assert failed.status_code == 400 and "1 row lacks required fields" in failed.text
+        direct_failure = client.post(
+            f"{path}/sample/invalid", data={"csrf": csrf_token(client.get(path))}
+        )
+        assert (
+            direct_failure.status_code == 400
+            and "1 row lacks required fields" in direct_failure.text
+        )
         assert RECEIPT_COOKIE not in client.cookies
         assert 'name="file"' in client.get(path).text
 
-        success = upload_sample(valid.content)
+        success = client.post(f"{path}/sample/valid", data={"csrf": csrf_token(client.get(path))})
         assert success.status_code == 200 and "Practice import locked" in success.text
+        assert "Open workflow test scenarios" in success.text
         assert 'name="file"' not in success.text and RECEIPT_COOKIE in client.cookies
         assert upload_sample(valid.content).status_code == 409
+        assert (
+            client.post(
+                f"{path}/sample/valid", data={"csrf": csrf_token(client.get(path))}
+            ).status_code
+            == 409
+        )
         assert app.state.ctx.view().import_id == shared.import_id
         assert app.state.ctx.view().by_key == shared.by_key
 
@@ -222,3 +242,47 @@ def test_demo_practice_import_locks_after_success_across_role_and_instance_chang
             locked = restarted.get(path)
             assert locked.status_code == 200 and "Practice import locked" in locked.text
             assert 'name="file"' not in locked.text
+
+
+def test_demo_role_switch_reopens_the_job_only_when_the_selected_role_can_view_it(clock):
+    app = create_app(demo_settings(), clock)
+    fixture = {case.title: case.job_id for group in SCENARIOS.values() for case in group}
+    with TestClient(app, base_url="https://demo.example.com") as client:
+        client.post(
+            ACCESS_PATH,
+            data={
+                "username": "sample-user",
+                "password": PASSWORD,
+                "csrf": csrf_token(client.get(ACCESS_PATH)),
+            },
+        )
+        client.post(
+            "/login",
+            data={"user_id": "manager.one@example.com", "csrf": csrf_token(client.get("/login"))},
+        )
+        for title, expected in (
+            ("Brookfield Backbone", f"/items/{fixture['Brookfield Backbone']}"),
+            ("West Basin Survey", "/queue"),
+        ):
+            job = fixture[title]
+            page = client.get(f"/items/{job}")
+            assert f'name="job" value="{job}"' in page.text
+            picker = client.post("/logout", data={"job": job, "csrf": csrf_token(page)})
+            assert f'name="job" value="{job}"' in picker.text
+            restored = client.post(
+                "/login",
+                data={
+                    "user_id": "vendor.one@example.com",
+                    "job": job,
+                    "csrf": csrf_token(picker),
+                },
+                follow_redirects=False,
+            )
+            assert restored.headers["location"] == expected
+            client.post(
+                "/login",
+                data={
+                    "user_id": "manager.one@example.com",
+                    "csrf": csrf_token(client.get("/login")),
+                },
+            )

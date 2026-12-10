@@ -35,16 +35,16 @@
 {% endif %}
 {%- endmacro %}
 
-{% macro download_csv(params, label='Download Light Plan CSV') -%}
-<a class="btn" href="?{{ urlencode(params | dict_merge({'format': 'csv'})) }}">{{ icon('download') }}{{ label }}</a>
+{% macro download_csv(params, label='Download Light Plan CSV', path='') -%}
+<a class="btn" href="{{ path }}?{{ urlencode(params | dict_merge({'format': 'csv'})) }}">{{ icon('download') }}{{ label }}</a>
 {%- endmacro %}
 
-{% macro download_workbook(params, label) -%}
-<a class="btn" href="?{{ urlencode(params | dict_merge({'format': 'xlsx'})) }}">{{ icon('download') }}{{ label }}</a>
+{% macro download_workbook(params, label, path='') -%}
+<a class="btn" href="{{ path }}?{{ urlencode(params | dict_merge({'format': 'xlsx'})) }}">{{ icon('download') }}{{ label }}</a>
 {%- endmacro %}
 
-{% macro report_tools(fields, params, keep={}, show_csv=true, workbook_label=none) -%}
-<form class="report-tools filters" method="get" aria-label="Filter this report">
+{% macro report_tools(fields, params, keep={}, show_csv=true, workbook_label=none, path='') -%}
+<form class="report-tools filters" method="get"{% if path %} action="{{ path }}"{% endif %} aria-label="Filter this report">
   {% for name, value in keep.items() %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
   {% for name, title, options in fields %}
   <label for="report-{{ name }}">{{ title }}
@@ -55,11 +55,15 @@
   {% endfor %}
   <div class="filter-actions">
     <button type="submit" class="btn btn-primary">Apply filters</button>
-    {% if params %}<a class="btn btn-ghost" href="?{{ urlencode(keep) }}">Clear filters</a>{% endif %}
-    {% if show_csv %}{{ download_csv(keep | dict_merge(params)) }}{% endif %}
-    {% if workbook_label %}{{ download_workbook(keep | dict_merge(params), workbook_label) }}{% endif %}
+    {% if params %}<a class="btn btn-ghost" href="{{ path }}?{{ urlencode(keep) }}">Clear filters</a>{% endif %}
+    {% if show_csv %}{{ download_csv(keep | dict_merge(params), path=path) }}{% endif %}
+    {% if workbook_label %}{{ download_workbook(keep | dict_merge(params), workbook_label, path=path) }}{% endif %}
   </div>
 </form>
+{%- endmacro %}
+
+{% macro job_form_error(error) -%}
+<p class="alert alert-error job-form-error" role="alert" tabindex="-1" data-job-form-error>{{ icon('triangle-alert') }}<span>{{ error.message }}</span></p>
 {%- endmacro %}
 
 {% macro work_tabs(tab, params, counts, user) -%}

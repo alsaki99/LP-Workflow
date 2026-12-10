@@ -84,6 +84,7 @@
       <span class="who-identity"><span class="who-name">{{ user.name }}</span><span class="who-role">{{ user.roles|first|capitalize }}</span></span>
       <form method="post" action="/logout" class="inline">
         <input type="hidden" name="csrf" value="{{ csrf }}">
+        {% if demo_mode and work_item is defined %}<input type="hidden" name="job" value="{{ work_item.job_key }}">{% endif %}
         <button class="btn btn-ghost btn-sm" type="submit">{{ icon('log-out') }}{% if demo_mode %}Switch role{% else %}Sign out{% endif %}</button>
       </form>
     </div>

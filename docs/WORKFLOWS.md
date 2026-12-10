@@ -1,5 +1,17 @@
 # Using LP-Workflow like an engineer and a manager: what broke and what changed
 
+## Role workflow audit, 10 December 2026
+
+| Role | Workflow exercised | Improvement |
+|---|---|---|
+| Engineer | Review, send a redline, reopen a job, add notes, and find completed reviews | Correct a rejected update on the job page with the draft intact. Dated job history follows Eastern time. |
+| Vendor | Set a forecast, submit drawings and record as-builts | Follow assigned jobs in **Waiting on others** after they pass to Engineering, Permitting, or the authority. Invalid forecasts return to the same form. |
+| Permitting | Submit, record rejection or approval, refile, and record issuance | Track an assigned rejection while Engineering or the vendor works through the corrections. |
+| Manager | Prioritize work, assign unowned jobs, review team activity and export | The To-do page shows project names and keeps the selected market and section after an inline assignment. |
+| Admin | Reject an incomplete sample, import a valid sample, review the receipt and export | Run either staged sample directly from Imports or practice a manual upload. The first successful practice import locks both paths. |
+
+**Switch role** in the demo returns to the open job when the chosen role can view it. The audit uses synthetic data and the existing workflow rules.
+
 This round treated the app as a hostile, impatient user would: sign in as each role, follow every link, feed
 every page odd input, import a hostile file, break the settings while it ran, then do the real jobs (work
 through a queue, find a job from an email, chase a vendor, take a list to a meeting) in a real browser and

@@ -13,10 +13,11 @@
 {%- endmacro %}
 {% macro more(n, limit) %}{% if n > limit %}<p class="muted small">Showing the first {{ limit }} of {{ n }}.</p>{% endif %}{% endmacro %}
 {% block content %}
+{% set todo_url = '/todo' ~ ('?' ~ urlencode(report_params) if report_params else '') %}
 <div class="page-head">
   <div>
     <h1>To-do</h1>
-    <p class="lead">{% if actionable %}<strong>{{ actionable }} thing{{ 's' if actionable != 1 }}</strong> need{{ 's' if actionable == 1 }} a manager: jobs nobody holds, markets nobody is linked to, decisions Light Plan disagrees with, and re-engineering with no owner.{% else %}Nothing needs a manager right now.{% endif %}</p>
+    <p class="lead">{% if actionable %}<strong>{{ actionable }} thing{{ 's' if actionable != 1 }}</strong> need{{ 's' if actionable == 1 }} a manager: jobs nobody holds, markets nobody is linked to, decisions Light Plan disagrees with, and re-engineering with no owner.{% elif report_params %}No manager actions match these filters.{% else %}Nothing needs a manager right now.{% endif %}</p>
   </div>
 </div>
 
@@ -29,7 +30,7 @@
   <div class="table-wrap" tabindex="0" role="region" aria-label="Engineer jobs nobody holds"><table class="grid stack">
     <thead><tr><th scope="col">Job ID</th><th scope="col">Market</th><th scope="col">What is needed</th><th scope="col" class="num">Waiting</th><th scope="col">Assign</th></tr></thead>
     <tbody>{% for w in unassigned_engineer[:limit] %}
-    <tr class="{% if w.is_stale %}row-stale{% endif %}"><td data-label="Job ID">{{ jid(w.job_key, true) }}</td><td data-label="Market">{{ w.market }}</td><td data-label="Needed">{{ w.action }}</td><td class="num" data-label="Waiting">{{ age(w) }}</td><td data-label="Assign">{{ assign_form(w, 'engineer', engineers, '/todo#unassigned') }}</td></tr>
+    <tr class="{% if w.is_stale %}row-stale{% endif %}"><td data-label="Job ID">{{ jid(w.job_key, true, w.project_title) }}</td><td data-label="Market">{{ w.market }}</td><td data-label="Needed">{{ w.action }}</td><td class="num" data-label="Waiting">{{ age(w) }}</td><td data-label="Assign">{{ assign_form(w, 'engineer', engineers, todo_url ~ '#unassigned') }}</td></tr>
     {% endfor %}</tbody></table></div>
   {{ more(unassigned_engineer|length, limit) }}
   {% if unassigned_engineer|length > limit %}<p><a href="/?court=engineer&amp;assigned=none">Open all unassigned engineering jobs</a></p>{% endif %}
@@ -42,7 +43,7 @@
   <div class="table-wrap" tabindex="0" role="region" aria-label="Permitting jobs nobody holds"><table class="grid stack">
     <thead><tr><th scope="col">Job ID</th><th scope="col">Market</th><th scope="col">What is needed</th><th scope="col" class="num">Waiting</th><th scope="col">Assign</th></tr></thead>
     <tbody>{% for w in unassigned_permitting[:limit] %}
-    <tr class="{% if w.is_stale %}row-stale{% endif %}"><td data-label="Job ID">{{ jid(w.job_key, true) }}</td><td data-label="Market">{{ w.market }}</td><td data-label="Needed">{{ w.action }}</td><td class="num" data-label="Waiting">{{ age(w) }}</td><td data-label="Assign">{{ assign_form(w, 'permitting', permitting, '/todo#permitting') }}</td></tr>
+    <tr class="{% if w.is_stale %}row-stale{% endif %}"><td data-label="Job ID">{{ jid(w.job_key, true, w.project_title) }}</td><td data-label="Market">{{ w.market }}</td><td data-label="Needed">{{ w.action }}</td><td class="num" data-label="Waiting">{{ age(w) }}</td><td data-label="Assign">{{ assign_form(w, 'permitting', permitting, todo_url ~ '#permitting') }}</td></tr>
     {% endfor %}</tbody></table></div>
   {{ more(unassigned_permitting|length, limit) }}
   {% if unassigned_permitting|length > limit %}<p><a href="/?court=permitting&amp;assigned=none">Open all unassigned permitting jobs</a></p>{% endif %}

@@ -86,11 +86,11 @@
     });
   });
 
-  document.querySelectorAll(".stage-form").forEach(function (form) {
+  document.querySelectorAll("form[data-custom-reason]").forEach(function (form) {
     var reason = form.elements.reason_code;
     if (!reason) { return; }
     var note = form.elements.reason_text;
-    var label = form.querySelector("[data-stage-note-label]");
+    var label = form.querySelector("[data-custom-reason-label]");
     function syncReason() {
       var custom = reason.value === "other";
       note.required = custom;
@@ -101,6 +101,8 @@
     note.addEventListener("input", syncReason);
     syncReason();
   });
+  var formError = document.querySelector("[data-job-form-error]");
+  if (formError) { formError.focus(); }
 
   // Keyboard: j/k move through rows, Enter or o opens, / searches, ? shows help.
   var rows = Array.prototype.slice.call(document.querySelectorAll("table.grid[data-rows] tbody tr"));

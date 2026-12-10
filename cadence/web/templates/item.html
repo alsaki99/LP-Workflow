@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import icon, jid, age, court, download_csv, report_tools %}
+{% from "_macros.html" import icon, jid, age, court, download_csv, job_form_error, report_tools %}
 {% block title %}{{ work_item.job_key }}{% endblock %}
 {% block content %}
 {% set w = work_item %}
@@ -41,6 +41,7 @@
   {% elif w.decision_sync == 'contradicted' %}
   <div class="alert alert-error decision-state" role="alert">{{ icon('triangle-alert') }}<div><strong>Light Plan shows something other than the decision made here.</strong> {{ action_past[w.decision_action] }} by {{ names.get(w.decision_by, w.decision_by) }} on {{ w.decision_on|date }}. Check Light Plan before deciding again.</div></div>
   {% endif %}
+  {% if form_error and not form_error.panel %}<div class="decision-state">{{ job_form_error(form_error) }}</div>{% endif %}
   {% if actions %}{% include "_stage_actions.html" %}{% endif %}
   <dl class="titleblock">
   <div class="tb-cell"><dt class="tb-label">Market</dt><dd class="tb-value">{{ w.market }}</dd></div>
@@ -82,29 +83,33 @@
   <h2 id="job-notes" tabindex="-1">{{ 'Notes and forecasts' if can_forecast else 'Job notes' }}</h2>
   <div class="act-grid">
   {% if can_forecast %}
+    {% set forecast_draft = form_error if form_error and form_error.panel == 'forecast' else none %}
     <form class="act-card" method="post" action="/items/{{ w.job_key|urlq }}/forecast">
       <h3>Vendor's forecast</h3>
       <input type="hidden" name="csrf" value="{{ csrf }}">
       <input type="hidden" name="back" value="{{ back.url }}">
+      {% if forecast_draft %}{{ job_form_error(forecast_draft) }}{% endif %}
       <p class="muted small">{% if w.vendor_forecast %}The vendor said {{ w.vendor_forecast|date }}.{% else %}No date from the vendor yet, so the usual limit applies.{% endif %} The job is late after the vendor's date.</p>
       <label for="fc-date">Vendor's date
-        <input id="fc-date" type="date" name="forecast_on" min="{{ today.isoformat() }}" required></label>
+        <input id="fc-date" type="date" name="forecast_on" min="{{ today.isoformat() }}"{% if forecast_draft %} value="{{ forecast_draft.forecast_on }}"{% elif w.vendor_forecast %} value="{{ w.vendor_forecast.isoformat() }}"{% endif %} required></label>
       <button class="btn btn-primary" type="submit">Save forecast</button>
     </form>
   {% endif %}
   {% if can_act %}
-    <form class="act-card" method="post" action="/items/{{ w.job_key|urlq }}/note">
+    {% set note_draft = form_error if form_error and form_error.panel == 'note' else none %}
+    <form class="act-card" method="post" action="/items/{{ w.job_key|urlq }}/note" data-custom-reason>
       <h3>Note why it is here</h3>
       <input type="hidden" name="csrf" value="{{ csrf }}">
       <input type="hidden" name="back" value="{{ back.url }}">
+      {% if note_draft %}{{ job_form_error(note_draft) }}{% endif %}
       <label for="n-reason">Reason
         <select id="n-reason" name="reason_code" required>
           <option value="">Choose a reason</option>
-          {% for r in reasons.get('on_list', []) %}<option>{{ r }}</option>{% endfor %}
-          <option value="other">Other (write your own)</option>
+          {% for r in reasons.get('on_list', []) %}<option{% if note_draft and note_draft.reason_code == r %} selected{% endif %}>{{ r }}</option>{% endfor %}
+          <option value="other"{% if note_draft and note_draft.reason_code == 'other' %} selected{% endif %}>Other (write your own)</option>
         </select></label>
-      <label for="n-text">In your words (needed for Other)
-        <textarea id="n-text" name="reason_text" rows="2" maxlength="1000"></textarea></label>
+      <label for="n-text"><span data-custom-reason-label>Details (required for Other)</span>
+        <textarea id="n-text" name="reason_text" rows="2" maxlength="1000">{{ note_draft.reason_text if note_draft else '' }}</textarea></label>
       <button class="btn btn-primary" type="submit">Save note</button>
     </form>
   {% endif %}
@@ -225,8 +230,8 @@
 
 <section class="section" aria-labelledby="job-data">
   <h2 id="job-data" tabindex="-1">History and CSV</h2>
-  <div class="page-actions">{{ download_csv(report_keep) }}</div>
-  {{ report_tools(report_fields, report_params, report_keep, show_csv=false, workbook_label='Download filtered history (Excel)') }}
+  <div class="page-actions">{{ download_csv(report_keep, path=job_url) }}</div>
+  {{ report_tools(report_fields, report_params, report_keep, show_csv=false, workbook_label='Download filtered history (Excel)', path=job_url) }}
   {% if report_params and not (timeline or events or superseded) %}<p class="muted">No history matches these filters.</p>{% endif %}
 </section>
 
