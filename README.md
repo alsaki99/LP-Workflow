@@ -1,6 +1,8 @@
 # LP-Workflow
 
 For a hosted, synthetic director preview, see [the Vercel demo guide](docs/VERCEL_DEMO.md).
+For a realistic invented team (600 projects, 8 engineers, 30 days of history), run `make seed-demo`; see
+[seed/README.md](seed/README.md). Free places to host a test copy: [docs/HOSTING.md](docs/HOSTING.md).
 
 (Formerly called Cadence. The Python package, the `cadence` command and the `CADENCE_*` settings keep that
 name so existing setups keep working; `lp-workflow` is the same command.)
@@ -27,7 +29,8 @@ It also keeps records Light Plan does not:
   and **re-engineering** tracking with its own stages;
 * for managers: a **to-do** of everything only they can sort out, a **Markets** page linking engineers and
   permitting members to markets, **reassignment** of a job's engineer, permitting member or vendor, **saved
-  views** and many more filters, and **Team performance**: engineer and vendor KPIs and weekly trends;
+  views** and many more filters, **Team performance** (engineer and vendor KPIs, weekly trends) and the
+  **Engineer board**: one column per engineer, a card for each open job, earliest due first;
 * every daily snapshot, with **changes as events**.
 
 **It never writes to Light Plan.** It does not log in to LP, call an API or drive a browser. Data comes in only
@@ -162,6 +165,8 @@ Dockerfile, docker-compose.yml   the container image and its scheduled jobs
 
 | File | Contents |
 |---|---|
+| `docs/HOSTING.md` | Free places to host a test copy with the invented dataset |
+| `seed/README.md` | The realistic invented dataset: what it is, how to regenerate and load it |
 | `docs/INDEX.md` | Guided reading order and map of the main code paths |
 | `AGENTS.md` | Instructions for an AI (or new developer) continuing this work |
 | `docs/DEVELOPMENT.md` | Architecture, code map, development workflow and safety boundaries |

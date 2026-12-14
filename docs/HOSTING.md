@@ -10,7 +10,9 @@ current terms before you rely on them.
 * A **Postgres database** (LP-Workflow runs on Postgres 16; SQLite only works where the disk is permanent).
 * One **web process** running `uvicorn cadence.web.app:create_app --factory` with these settings:
   `CADENCE_DATABASE_URL`, `CADENCE_SECRET_KEY` (a long random string), `CADENCE_ENV=dev` (the only mode that
-  starts until real sign-in exists) and `CADENCE_CONFIG_DIR=seed/config` for the invented team.
+  starts until real sign-in exists), `CADENCE_CONFIG_DIR=seed/config` for the invented team, and
+  `CADENCE_IMPORT_MODE=recurring` (the invented dataset is 30 daily exports; the default `initial` mode accepts
+  only the first import and records decisions as LP-Workflow's own).
 * **A password in front of it.** The dev login lets anyone who reaches the page sign in as anyone, including
   an admin. Only use a host that can put the whole site behind a password or a team login, or keep the link
   private and short-lived.
@@ -31,7 +33,8 @@ pip install -r requirements-postgres.txt
 bash scripts/seed_demo.sh
 ```
 
-`seed_demo.sh` creates the tables (`cadence db upgrade`) and imports 30 days of history. The database URL holds a
+`seed_demo.sh` creates the tables (`cadence db upgrade`) and imports 30 days of history for 600 invented projects
+and 8 engineers. The database URL holds a
 password: keep it in `.env` or the host's secret settings, never in Git.
 
 ## Free app hosting options
@@ -39,7 +42,7 @@ password: keep it in `.env` or the host's secret settings, never in Git.
 | Service | Notes |
 |---|---|
 | **Render** | Runs the repository's `Dockerfile` as a web service; the free plan sleeps when idle. Set the start command to the uvicorn line above and the settings as environment variables. |
-| **Your own laptop** | `make seed-demo` then `CADENCE_DATABASE_URL=sqlite:///data/seed.db CADENCE_CONFIG_DIR=seed/config make run`. Free, private, and the safest way to show the director. |
+| **Your own laptop** | `make seed-demo` then `CADENCE_DATABASE_URL=sqlite:///data/seed.db CADENCE_CONFIG_DIR=seed/config CADENCE_IMPORT_MODE=recurring make run`, and sign in as the director (Dana Whitfield). Free, private, and the safest way to show the director. |
 | Vercel | Not a good fit: it runs short-lived functions with no permanent disk, so it needs the hosted Postgres above plus a small entry file and a separate step to create the tables and load data. |
 
 **Recommended for a demo to the director:** your laptop with `make seed-demo` (nothing leaves the machine). For a
