@@ -275,3 +275,10 @@ One line of reasoning each. Dates are 25 Nov 2026 unless noted. "Deviation" mean
 
 - Waiting lists follow responsibility through a handoff. Vendors keep their own jobs in view downstream, and Permitting keeps assigned rejections in view during corrections. Stage rules still determine who can act.
 - The demo role picker resumes a job only after checking the incoming role's job access. The role's queue or Imports page is the fallback.
+
+## 14 December 2026 · Simulated seed dataset
+
+- `cadence/seed.py` builds a demo backlog by walking each invented project through the real process with realistic durations (a dated change list per project, replayed to any morning), instead of random dates per status. It writes 30 business days of daily exports so the trend pages have history. It lives beside, not in place of, `fixtures_gen.py`; the existing demo and tests are unchanged.
+- Its people, markets and copies of the rules are in `seed/config/` (`config/` is untouched; a test keeps the four copied files byte-identical).
+- The command defaults to 120 projects, but the demo script and the committed `seed/projects.csv` use 600: with the stage durations above, 120 projects leave only 2 to 5 jobs in the engineers' court at any time. A few vendor designs overrun 45 days (about 15%) so some vendor items are late. Authority and as-builts waits can only show as late with a history longer than the 41 days the default 30 business days cover (the age counts from first seen).
+- The two planted problems are a missing `engineering_received` and a job ID that disagrees with `related_section`; a duplicate active job ID would add two exceptions and push the total past the four the demo allows alongside the two Pending Executed SOW rows.

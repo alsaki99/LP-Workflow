@@ -1,0 +1,601 @@
+job_id,market,primary_engineer,vendor,engineering_status,permit_status,engineering_in_progress,engineering_received,internal_redline,engineering_approved,as_builts_received,estimated_issued,last_edited
+MKEST.C11.008.1137.B,MKEST,Priya Nair,Larkspur Network Design,Engineering Approved,Permit Issued,02/18/2026,03/19/2026,,03/24/2026,06/09/2026,05/13/2026,06/09/2026
+MKEST.E13.025.1084.B,MKEST,Priya Nair,Larkspur Network Design,Engineering Approved,Closed,02/19/2026,03/20/2026,,03/23/2026,07/31/2026,05/16/2026,08/25/2026
+MKEST.C11.001.1091.A,MKEST,Priya Nair,Larkspur Network Design,Engineering Approved,Permit Issued,02/19/2026,03/30/2026,03/25/2026,03/31/2026,06/22/2026,05/24/2026,06/22/2026
+MKNTH.D06.004.1101.A,MKNTH,Maya Okafor,Copperfield Engineering,Engineering Approved,Permit Issued,02/19/2026,03/20/2026,,03/24/2026,08/17/2026,06/03/2026,08/17/2026
+MKCTR.E03.027.1155.B,MKCTR,Grace Mbeki,Stonebridge Outside Plant,Engineering Approved,Closed,02/20/2026,03/25/2026,,03/26/2026,06/30/2026,05/01/2026,07/23/2026
+MKNTH.B13.022.1032.A,MKNTH,Maya Okafor,Alderbrook Design Group,Engineering Approved,Closed,02/24/2026,03/25/2026,,03/27/2026,08/03/2026,06/05/2026,09/11/2026
+MKSTH.C19.018.1123.A,MKSTH,Luis Brandt,Copperfield Engineering,Engineering Approved,Permit Issued,02/25/2026,04/17/2026,04/15/2026,04/29/2026,07/14/2026,06/18/2026,07/14/2026
+MKSTH.A03.008.1097.A,MKSTH,Luis Brandt,Copperfield Engineering,Engineering Approved,Closed,02/26/2026,04/07/2026,04/06/2026,04/09/2026,08/14/2026,06/21/2026,09/18/2026
+MKNTH.D14.015.1046.A,MKNTH,Maya Okafor,Alderbrook Design Group,Engineering Approved,Permit Issued,02/26/2026,03/30/2026,,03/31/2026,07/09/2026,05/06/2026,07/09/2026
+MKNTH.D04.015.1074.B,MKNTH,Maya Okafor,Alderbrook Design Group,Engineering Approved,Permit Issued,02/26/2026,06/01/2026,05/27/2026,06/04/2026,08/11/2026,05/07/2026,08/11/2026
+MKWST.D23.020.1106.A,MKWST,Tomas Eklund,Northwind Plans & Surveys,Engineering Approved,Permit Issued,02/27/2026,03/27/2026,,03/27/2026,07/27/2026,06/01/2026,07/27/2026
+MKWST.B24.006.1046.A,MKWST,Tomas Eklund,Northwind Plans & Surveys,Engineering Approved,Permit Issued,02/27/2026,03/24/2026,,03/26/2026,07/08/2026,05/25/2026,07/08/2026
+MKWST.D16.019.1035.B,MKWST,Tomas Eklund,Northwind Plans & Surveys,Engineering Approved,Closed,03/02/2026,06/09/2026,06/08/2026,06/11/2026,09/23/2026,07/16/2026,10/26/2026
+MKWST.D13.007.1117.A,MKWST,Tomas Eklund,Northwind Plans & Surveys,Engineering Approved,Permit Issued,03/03/2026,03/27/2026,,03/31/2026,06/30/2026,06/06/2026,06/30/2026
+MKRVR.E13.016.1057.A,MKRVR,Owen Castellan,Wrenfield Associates,Engineering Approved,Closed,03/05/2026,04/03/2026,,04/03/2026,08/13/2026,06/22/2026,09/21/2026
+MKSTH.C16.030.1084.A,MKSTH,Luis Brandt,Larkspur Network Design,Engineering Approved,Permit Issued,03/06/2026,06/01/2026,05/29/2026,06/01/2026,09/25/2026,05/29/2026,09/25/2026
+MKRVR.E04.026.1165.A,MKRVR,Owen Castellan,Alderbrook Design Group,Engineering Approved,Permit Issued,03/06/2026,05/18/2026,05/15/2026,05/19/2026,08/19/2026,05/16/2026,08/19/2026
+MKEST.E09.030.1013.A,MKEST,Priya Nair,Larkspur Network Design,Engineering Approved,Closed,03/09/2026,04/06/2026,04/02/2026,04/08/2026,07/17/2026,05/17/2026,08/07/2026
+MKNTH.C11.021.1137.A,MKNTH,Maya Okafor,Alderbrook Design Group,Engineering Approved,Permit Issued,03/11/2026,04/06/2026,,04/06/2026,07/08/2026,06/11/2026,07/08/2026
+MKLKE.C08.010.1025.A,MKLKE,Hana Sorensen,Alderbrook Design Group,Engineering Approved,Permit Issued,03/12/2026,05/15/2026,,05/22/2026,07/30/2026,06/27/2026,07/30/2026
+MKEST.D15.008.1063.A,MKEST,Priya Nair,Larkspur Network Design,Engineering Approved,Closed,03/16/2026,06/16/2026,06/12/2026,06/18/2026,09/10/2026,06/21/2026,09/18/2026
+MKLKE.C14.011.1015.A,MKLKE,Hana Sorensen,Copperfield Engineering,Engineering Approved,Closed,03/19/2026,04/24/2026,,04/27/2026,08/12/2026,07/02/2026,09/14/2026
+MKLKE.C06.001.1072.A,MKLKE,Hana Sorensen,Copperfield Engineering,Engineering Approved,Closed,03/19/2026,04/24/2026,,04/27/2026,07/28/2026,06/27/2026,08/28/2026
+MKWST.E24.014.1026.A,MKWST,Tomas Eklund,Northwind Plans & Surveys,Engineering Approved,Permit Issued,03/20/2026,05/22/2026,,05/26/2026,08/04/2026,07/01/2026,08/04/2026
+MKWST.A06.029.1105.B,MKWST,Tomas Eklund,Northwind Plans & Surveys,Engineering Approved,Closed,03/20/2026,07/20/2026,07/13/2026,07/21/2026,11/16/2026,07/20/2026,12/11/2026
+MKCTR.C24.005.1047.A,MKCTR,Grace Mbeki,Wrenfield Associates,Engineering Approved,Permit Issued,03/20/2026,04/15/2026,,04/17/2026,07/17/2026,06/11/2026,07/17/2026
+MKSTH.C11.008.1119.A,MKSTH,Luis Brandt,Larkspur Network Design,Engineering Approved,Closed,03/23/2026,06/08/2026,,06/10/2026,10/19/2026,08/29/2026,11/05/2026
+MKCTR.E16.003.1108.A,MKCTR,Grace Mbeki,Stonebridge Outside Plant,Engineering Approved,Closed,03/23/2026,04/24/2026,,04/29/2026,08/07/2026,06/26/2026,08/19/2026
+MKSTH.E14.007.1176.A,MKSTH,Luis Brandt,Larkspur Network Design,Engineering Approved,Permit Issued,03/25/2026,04/17/2026,,04/20/2026,08/07/2026,05/31/2026,08/07/2026
+MKSTH.B08.023.1079.A,MKSTH,Luis Brandt,Larkspur Network Design,Engineering Approved,Closed,03/26/2026,04/23/2026,,04/27/2026,08/12/2026,06/10/2026,09/15/2026
+MKRVR.A21.029.1131.A,MKRVR,Owen Castellan,Alderbrook Design Group,Engineering Approved,Permit Issued,04/01/2026,05/13/2026,05/08/2026,05/18/2026,09/22/2026,06/23/2026,09/22/2026
+MKRVR.E06.011.1105.A,MKRVR,Owen Castellan,Alderbrook Design Group,Engineering Approved,Closed,04/07/2026,06/10/2026,,06/10/2026,09/22/2026,08/12/2026,10/14/2026
+MKEST.D18.030.1083.B,MKEST,Priya Nair,Northwind Plans & Surveys,Engineering Approved,Closed,04/07/2026,05/01/2026,04/30/2026,05/05/2026,08/14/2026,06/29/2026,08/20/2026
+MKEST.C08.016.1080.A,MKEST,Priya Nair,Northwind Plans & Surveys,Engineering Approved,Permit Issued,04/08/2026,04/29/2026,,04/30/2026,09/29/2026,06/15/2026,09/29/2026
+MKSTH.A01.015.1172.A,MKSTH,Luis Brandt,Copperfield Engineering,Engineering Approved,Closed,04/09/2026,05/01/2026,,05/11/2026,07/24/2026,06/19/2026,08/21/2026
+MKNTH.D11.007.1098.A,MKNTH,Maya Okafor,Alderbrook Design Group,Engineering Approved,Permit Issued,04/09/2026,06/30/2026,06/26/2026,07/03/2026,10/13/2026,09/16/2026,10/13/2026
+MKWST.C16.012.1054.A,MKWST,Tomas Eklund,Northwind Plans & Surveys,Engineering Approved,Permit Issued,04/09/2026,05/21/2026,05/20/2026,05/21/2026,09/23/2026,06/27/2026,09/23/2026
+MKEST.A21.012.1089.A,MKEST,Priya Nair,Larkspur Network Design,Engineering Approved,Permit Issued,04/10/2026,05/19/2026,,05/20/2026,08/10/2026,08/04/2026,08/10/2026
+MKSTH.C21.012.1102.A,MKSTH,Luis Brandt,Copperfield Engineering,Engineering Approved,Permit Issued,04/10/2026,06/26/2026,06/24/2026,06/26/2026,10/15/2026,06/30/2026,10/15/2026
+MKEST.C09.024.1086.A,MKEST,Priya Nair,Larkspur Network Design,Engineering Approved,Closed,04/10/2026,05/15/2026,,05/19/2026,08/18/2026,08/04/2026,08/24/2026
+MKLKE.B05.028.1098.A,MKLKE,Hana Sorensen,Alderbrook Design Group,Cancelled,Canceled,04/10/2026,,,,,,04/22/2026
+MKHLL.C17.014.1160.A,MKHLL,Felix Ardila,Copperfield Engineering,Engineering Approved,Closed,04/14/2026,05/14/2026,,05/15/2026,07/31/2026,08/02/2026,08/17/2026
+MKSTH.E05.012.1052.A,MKSTH,Luis Brandt,Copperfield Engineering,Engineering Approved,Closed,04/16/2026,05/19/2026,05/15/2026,05/28/2026,09/04/2026,07/30/2026,09/21/2026
+MKNTH.A14.023.1152.A,MKNTH,Maya Okafor,Alderbrook Design Group,Engineering Approved,Permit Issued,04/17/2026,05/15/2026,05/12/2026,05/15/2026,09/15/2026,06/23/2026,09/15/2026
+MKRVR.C23.019.1115.A,MKRVR,Owen Castellan,Wrenfield Associates,Engineering Approved,Permit Issued,04/20/2026,05/22/2026,,05/25/2026,08/27/2026,07/09/2026,08/27/2026
+MKEST.C16.028.1045.B,MKEST,Priya Nair,Northwind Plans & Surveys,Engineering Approved,Permit Issued,04/21/2026,07/01/2026,,07/10/2026,10/07/2026,09/18/2026,10/07/2026
+MKEST.A15.025.1072.A,MKEST,Priya Nair,Larkspur Network Design,Engineering Approved,Permit Issued,04/22/2026,08/06/2026,08/04/2026,08/07/2026,11/23/2026,07/22/2026,11/23/2026
+MKNTH.E01.028.1175.A,MKNTH,Maya Okafor,Alderbrook Design Group,Cancelled,Canceled,04/22/2026,,,,,,05/01/2026
+MKNTH.C20.010.1069.A,MKNTH,Maya Okafor,Alderbrook Design Group,Engineering Approved,Closed,04/23/2026,05/28/2026,05/25/2026,06/08/2026,09/15/2026,07/28/2026,09/30/2026
+MKEST.A18.014.1155.B,MKEST,Priya Nair,Larkspur Network Design,Engineering Approved,Closed,04/23/2026,05/27/2026,,06/01/2026,09/11/2026,07/22/2026,09/28/2026
+MKEST.A13.011.1167.A,MKEST,Priya Nair,Larkspur Network Design,Engineering Approved,Closed,04/23/2026,05/25/2026,,05/25/2026,09/25/2026,07/05/2026,10/26/2026
+MKSTH.C01.014.1150.A,MKSTH,Luis Brandt,Copperfield Engineering,Engineering Approved,Permit Issued,04/23/2026,06/04/2026,,06/09/2026,11/02/2026,08/22/2026,11/02/2026
+MKSTH.D21.030.1176.A,MKSTH,Luis Brandt,Larkspur Network Design,Engineering Approved,Permit Issued,04/24/2026,08/03/2026,07/27/2026,08/05/2026,11/05/2026,07/18/2026,11/05/2026
+MKSTH.E21.028.1049.A,MKSTH,Luis Brandt,Copperfield Engineering,Engineering Approved,Permit Issued,04/24/2026,06/03/2026,,06/04/2026,08/24/2026,08/13/2026,08/24/2026
+MKWST.B04.023.1145.A,MKWST,Tomas Eklund,Northwind Plans & Surveys,Engineering Approved,Permit Issued,04/28/2026,07/17/2026,,07/21/2026,11/09/2026,09/25/2026,11/09/2026
+MKWST.B24.009.1044.A,MKWST,Tomas Eklund,Northwind Plans & Surveys,Engineering Approved,Closed,04/28/2026,07/17/2026,,07/20/2026,10/08/2026,09/17/2026,11/12/2026
+MKSTH.D07.004.1153.A,MKSTH,Luis Brandt,Larkspur Network Design,Engineering Approved,Closed,04/29/2026,07/14/2026,,07/14/2026,10/20/2026,08/23/2026,11/03/2026
+MKRVR.B14.029.1056.B,MKRVR,Owen Castellan,Alderbrook Design Group,Engineering Approved,Closed,04/30/2026,06/10/2026,,06/10/2026,09/11/2026,08/14/2026,09/16/2026
+MKWST.B24.006.1146.A,MKWST,Tomas Eklund,Northwind Plans & Surveys,Engineering Approved,Permit Issued,04/30/2026,07/17/2026,,07/20/2026,10/21/2026,09/27/2026,10/21/2026
+MKRVR.B16.030.1138.A,MKRVR,Owen Castellan,Wrenfield Associates,Engineering Approved,Closed,05/01/2026,09/08/2026,09/02/2026,09/10/2026,11/06/2026,08/13/2026,12/14/2026
+MKHLL.D05.005.1039.A,MKHLL,Felix Ardila,Larkspur Network Design,Engineering Approved,Permit Issued,05/06/2026,06/26/2026,,06/30/2026,10/06/2026,08/13/2026,10/06/2026
+MKHLL.C18.028.1111.A,MKHLL,Felix Ardila,Larkspur Network Design,Engineering Approved,Permit Issued,05/06/2026,06/30/2026,06/25/2026,07/02/2026,11/23/2026,08/13/2026,11/23/2026
+MKSTH.E04.020.1049.A,MKSTH,Luis Brandt,Copperfield Engineering,Engineering Approved,Closed,05/07/2026,06/09/2026,,06/15/2026,09/03/2026,08/07/2026,09/23/2026
+MKWST.B12.024.1006.A,MKWST,Tomas Eklund,Northwind Plans & Surveys,Engineering Approved,Permit Issued,05/07/2026,05/27/2026,,05/27/2026,09/28/2026,08/04/2026,09/28/2026
+MKCTR.C18.009.1009.A,MKCTR,Grace Mbeki,Stonebridge Outside Plant,Engineering Approved,Closed,05/08/2026,06/08/2026,,06/08/2026,10/06/2026,07/20/2026,10/27/2026
+MKCTR.D10.022.1096.A,MKCTR,Grace Mbeki,Stonebridge Outside Plant,Engineering Approved,Permit Issued,05/08/2026,06/15/2026,06/11/2026,06/15/2026,10/15/2026,07/26/2026,10/15/2026
+MKSTH.A03.007.1101.B,MKSTH,Luis Brandt,Copperfield Engineering,Engineering Approved,Closed,05/08/2026,06/10/2026,06/08/2026,06/18/2026,10/06/2026,08/25/2026,10/23/2026
+MKHLL.B09.017.1079.B,MKHLL,Felix Ardila,Larkspur Network Design,Engineering Approved,Closed,05/08/2026,06/26/2026,,06/26/2026,11/20/2026,09/07/2026,12/11/2026
+MKRVR.A07.009.1068.A,MKRVR,Owen Castellan,Wrenfield Associates,Engineering Approved,Permit Issued,05/08/2026,07/02/2026,,07/06/2026,09/28/2026,09/10/2026,09/28/2026
+MKSTH.D18.023.1016.A,MKSTH,Luis Brandt,Copperfield Engineering,Engineering Approved,Permit Issued,05/12/2026,07/22/2026,,07/22/2026,10/12/2026,09/28/2026,10/12/2026
+MKNTH.B16.011.1026.A,MKNTH,Maya Okafor,Copperfield Engineering,Engineering Approved,Permit Issued,05/12/2026,06/12/2026,,06/16/2026,10/14/2026,08/27/2026,10/14/2026
+MKSTH.C01.025.1039.A,MKSTH,Luis Brandt,Copperfield Engineering,Engineering Approved,Permit Issued,05/13/2026,06/17/2026,06/15/2026,06/24/2026,11/19/2026,07/30/2026,11/19/2026
+MKNTH.D07.017.1031.A,MKNTH,Maya Okafor,Copperfield Engineering,Engineering Approved,Closed,05/13/2026,06/18/2026,,06/22/2026,10/14/2026,08/30/2026,11/09/2026
+MKWST.B16.023.1096.B,MKWST,Tomas Eklund,Northwind Plans & Surveys,Engineering Approved,Permit Issued,05/14/2026,06/15/2026,,06/17/2026,11/06/2026,08/17/2026,11/06/2026
+MKNTH.C08.018.1113.A,MKNTH,Maya Okafor,Copperfield Engineering,Engineering Approved,Permit Issued,05/14/2026,06/19/2026,06/17/2026,06/30/2026,09/11/2026,09/10/2026,09/11/2026
+MKSTH.E14.016.1170.A,MKSTH,Luis Brandt,Larkspur Network Design,Cancelled,Canceled,05/15/2026,,,,,,06/10/2026
+MKCTR.C19.002.1098.A,MKCTR,Grace Mbeki,Wrenfield Associates,Engineering Approved,Permit Issued,05/19/2026,09/04/2026,08/28/2026,09/04/2026,11/03/2026,07/27/2026,11/03/2026
+MKCTR.E08.023.1179.A,MKCTR,Grace Mbeki,Wrenfield Associates,Engineering Approved,Permit Issued,05/20/2026,07/30/2026,07/29/2026,08/03/2026,10/19/2026,08/27/2026,10/19/2026
+MKSTH.A16.010.1061.A,MKSTH,Luis Brandt,Copperfield Engineering,Engineering Approved,Permit Issued,05/20/2026,06/09/2026,,06/11/2026,10/30/2026,08/20/2026,10/30/2026
+MKRVR.A22.003.1102.A,MKRVR,Owen Castellan,Alderbrook Design Group,Engineering Approved,Permit Issued,05/20/2026,06/08/2026,,06/11/2026,09/02/2026,07/31/2026,09/02/2026
+MKRVR.A18.011.1105.A,MKRVR,Owen Castellan,Alderbrook Design Group,Engineering Approved,Closed,05/20/2026,06/05/2026,,06/10/2026,11/09/2026,07/25/2026,12/11/2026
+MKWST.A16.004.1145.A,MKWST,Tomas Eklund,Northwind Plans & Surveys,Engineering Approved,Permit Issued,05/21/2026,06/12/2026,,06/16/2026,11/06/2026,09/01/2026,11/06/2026
+MKSTH.C17.016.1080.A,MKSTH,Luis Brandt,Copperfield Engineering,Engineering Approved,Closed,05/21/2026,06/25/2026,06/23/2026,06/26/2026,11/02/2026,08/12/2026,12/09/2026
+MKCTR.D15.013.1095.A,MKCTR,Grace Mbeki,Wrenfield Associates,Engineering Approved,Permit Issued,05/21/2026,06/24/2026,06/22/2026,06/26/2026,09/21/2026,09/06/2026,09/21/2026
+MKRVR.D14.010.1147.A,MKRVR,Owen Castellan,Alderbrook Design Group,Engineering Approved,Closed,05/21/2026,06/15/2026,06/12/2026,06/18/2026,09/24/2026,07/25/2026,10/27/2026
+MKWST.A17.006.1133.A,MKWST,Tomas Eklund,Northwind Plans & Surveys,Engineering Approved,Permit Issued,05/22/2026,07/20/2026,07/15/2026,07/20/2026,11/10/2026,08/28/2026,11/10/2026
+MKWST.C06.029.1133.A,MKWST,Tomas Eklund,Northwind Plans & Surveys,Engineering Approved,Permit Issued,05/22/2026,06/24/2026,06/23/2026,06/24/2026,09/10/2026,09/08/2026,09/10/2026
+MKWST.D07.016.1049.A,MKWST,Tomas Eklund,Northwind Plans & Surveys,Engineering Approved,Closed,05/22/2026,06/12/2026,,06/15/2026,10/20/2026,08/01/2026,11/02/2026
+MKCTR.A08.030.1082.A,MKCTR,Grace Mbeki,Stonebridge Outside Plant,Cancelled,Canceled,05/22/2026,,,,,,06/04/2026
+MKWST.D09.022.1063.B,MKWST,Tomas Eklund,Stonebridge Outside Plant,Engineering Approved,Permit Issued,05/22/2026,06/25/2026,,07/07/2026,11/05/2026,08/19/2026,11/05/2026
+MKEST.E14.027.1098.A,MKEST,Priya Nair,Northwind Plans & Surveys,Engineering Approved,Permit Issued,05/25/2026,06/23/2026,06/19/2026,07/02/2026,09/25/2026,08/23/2026,09/25/2026
+MKSTH.D18.028.1092.A,MKSTH,Luis Brandt,Copperfield Engineering,Engineering Approved,Permit Issued,05/27/2026,08/11/2026,,08/13/2026,11/16/2026,09/29/2026,11/16/2026
+MKSTH.B03.028.1076.B,MKSTH,Luis Brandt,Copperfield Engineering,Engineering Approved,Permit Issued,05/27/2026,09/24/2026,09/21/2026,09/29/2026,11/27/2026,10/04/2026,11/27/2026
+MKNTH.A22.007.1060.B,MKNTH,Maya Okafor,Copperfield Engineering,Engineering Approved,Closed,05/28/2026,06/25/2026,,07/03/2026,11/12/2026,09/08/2026,11/27/2026
+MKEST.B07.011.1152.A,MKEST,Priya Nair,Larkspur Network Design,Engineering Approved,Permit Issued,05/29/2026,06/26/2026,,06/29/2026,10/30/2026,08/05/2026,10/30/2026
+MKEST.D08.009.1077.B,MKEST,Priya Nair,Larkspur Network Design,Engineering Approved,Closed,05/29/2026,06/25/2026,,07/07/2026,11/05/2026,08/31/2026,11/16/2026
+MKNTH.A01.022.1068.A,MKNTH,Maya Okafor,Alderbrook Design Group,Cancelled,Canceled,05/29/2026,06/22/2026,,06/29/2026,,09/08/2026,09/04/2026
+MKNTH.E11.010.1088.A,MKNTH,Maya Okafor,Alderbrook Design Group,Cancelled,Canceled,05/29/2026,06/17/2026,,06/25/2026,11/02/2026,09/02/2026,12/02/2026
+MKNTH.B07.013.1025.A,MKNTH,Maya Okafor,Alderbrook Design Group,Engineering Approved,Permit Issued,06/01/2026,07/02/2026,06/30/2026,07/02/2026,10/08/2026,09/01/2026,10/08/2026
+MKLKE.D10.008.1039.A,MKLKE,Hana Sorensen,Alderbrook Design Group,Engineering Approved,Closed,06/01/2026,06/25/2026,,06/29/2026,09/09/2026,08/17/2026,09/28/2026
+MKLKE.D22.002.1021.A,MKLKE,Hana Sorensen,Alderbrook Design Group,Engineering Approved,Permit Issued,06/03/2026,07/01/2026,,07/03/2026,11/05/2026,08/20/2026,11/05/2026
+MKSTH.C09.023.1075.A,MKSTH,Luis Brandt,Copperfield Engineering,Engineering Approved,Closed,06/05/2026,07/08/2026,07/03/2026,07/10/2026,11/05/2026,08/31/2026,12/11/2026
+MKNTH.E08.018.1104.A,MKNTH,Maya Okafor,Alderbrook Design Group,Cancelled,Canceled,06/05/2026,07/08/2026,07/07/2026,07/17/2026,,09/23/2026,08/14/2026
+MKSTH.A10.013.1001.B,MKSTH,Luis Brandt,Copperfield Engineering,Engineering Approved,Permit Issued,06/08/2026,07/06/2026,,07/08/2026,11/02/2026,09/05/2026,11/02/2026
+MKSTH.D06.028.1026.A,MKSTH,Luis Brandt,Copperfield Engineering,Engineering Approved,Closed,06/08/2026,07/03/2026,,07/06/2026,10/02/2026,08/15/2026,10/22/2026
+MKRVR.A18.014.1174.A,MKRVR,Owen Castellan,Wrenfield Associates,Engineering Approved,Closed,06/08/2026,07/06/2026,,07/10/2026,10/07/2026,08/30/2026,10/12/2026
+MKSTH.C18.024.1041.A,MKSTH,Luis Brandt,Copperfield Engineering,Engineering Approved,Permit Issued,06/09/2026,07/09/2026,07/08/2026,07/21/2026,11/13/2026,09/01/2026,11/13/2026
+MKSTH.B23.030.1005.A,MKSTH,Luis Brandt,Larkspur Network Design,Engineering Approved,Permit Issued,06/09/2026,09/30/2026,09/24/2026,10/01/2026,,09/29/2026,11/11/2026
+MKSTH.E15.024.1059.A,MKSTH,Luis Brandt,Larkspur Network Design,Engineering Approved,Permit Issued,06/10/2026,07/15/2026,07/10/2026,07/15/2026,09/30/2026,08/24/2026,09/30/2026
+MKWST.E24.029.1137.A,MKWST,Tomas Eklund,Stonebridge Outside Plant,Engineering Approved,Permit Issued,06/12/2026,07/24/2026,07/21/2026,07/30/2026,,10/12/2026,09/22/2026
+MKSTH.E09.014.1008.A,MKSTH,Luis Brandt,Larkspur Network Design,Engineering Approved,Closed,06/12/2026,07/16/2026,,07/22/2026,10/26/2026,10/01/2026,11/30/2026
+MKEST.E04.026.1105.A,MKEST,Priya Nair,Northwind Plans & Surveys,Cancelled,Canceled,06/17/2026,07/07/2026,,07/08/2026,,09/10/2026,07/23/2026
+MKSTH.C22.030.1137.A,MKSTH,Luis Brandt,Copperfield Engineering,Engineering Approved,Permit Issued,06/17/2026,09/14/2026,09/07/2026,09/16/2026,,08/30/2026,11/18/2026
+MKSTH.C15.013.1005.A,MKSTH,Luis Brandt,Copperfield Engineering,Engineering Approved,Closed,06/17/2026,07/14/2026,,07/16/2026,10/05/2026,08/21/2026,10/22/2026
+MKWST.C01.023.1052.A,MKWST,Tomas Eklund,Northwind Plans & Surveys,Engineering Approved,Permit Issued,06/17/2026,08/06/2026,08/03/2026,08/11/2026,11/04/2026,09/28/2026,11/04/2026
+MKNTH.E17.025.1039.A,MKNTH,Maya Okafor,Copperfield Engineering,Engineering Approved,Permit Issued,06/18/2026,07/21/2026,,07/28/2026,10/05/2026,09/26/2026,10/05/2026
+MKSTH.B02.020.1165.A,MKSTH,Luis Brandt,Copperfield Engineering,Engineering Approved,Permit Issued,06/18/2026,07/14/2026,,07/15/2026,11/25/2026,09/28/2026,11/25/2026
+MKWST.A21.022.1062.A,MKWST,Tomas Eklund,Northwind Plans & Surveys,Engineering Approved,Permit Issued,06/18/2026,09/18/2026,09/16/2026,09/21/2026,11/30/2026,09/05/2026,11/30/2026
+MKCTR.B21.010.1104.A,MKCTR,Grace Mbeki,Stonebridge Outside Plant,Engineering Approved,Permit Issued,06/19/2026,07/24/2026,,07/27/2026,11/16/2026,09/18/2026,11/16/2026
+MKCTR.B19.023.1146.A,MKCTR,Grace Mbeki,Stonebridge Outside Plant,Engineering Approved,Permit Issued,06/19/2026,07/29/2026,,07/31/2026,12/11/2026,10/05/2026,12/11/2026
+MKWST.D02.006.1071.A,MKWST,Tomas Eklund,Northwind Plans & Surveys,Engineering Approved,Permit Issued,06/19/2026,07/28/2026,,07/30/2026,12/02/2026,09/18/2026,12/02/2026
+MKSTH.D24.014.1137.A,MKSTH,Luis Brandt,Larkspur Network Design,Engineering Approved,Permit Issued,06/19/2026,07/17/2026,,07/27/2026,12/14/2026,10/07/2026,12/14/2026
+MKSTH.D12.022.1078.A,MKSTH,Luis Brandt,Larkspur Network Design,Engineering Approved,Closed,06/19/2026,07/23/2026,07/21/2026,07/28/2026,11/10/2026,09/02/2026,12/02/2026
+MKNTH.E24.009.1171.B,MKNTH,Maya Okafor,Alderbrook Design Group,Engineering Approved,Permit Issued,06/19/2026,07/20/2026,07/16/2026,07/22/2026,10/23/2026,09/07/2026,10/23/2026
+MKHLL.E13.024.1061.A,MKHLL,Felix Ardila,Copperfield Engineering,Engineering Approved,Closed,06/22/2026,07/22/2026,,07/22/2026,10/19/2026,10/10/2026,11/13/2026
+MKSTH.B04.020.1044.A,MKSTH,Luis Brandt,Larkspur Network Design,Engineering Approved,Permit Issued,06/22/2026,07/23/2026,,07/28/2026,10/29/2026,10/13/2026,10/29/2026
+MKHLL.D17.011.1069.A,MKHLL,Felix Ardila,Copperfield Engineering,Engineering Approved,Permit Issued,06/23/2026,07/22/2026,,07/22/2026,,09/17/2026,09/22/2026
+MKHLL.E08.001.1049.B,MKHLL,Felix Ardila,Copperfield Engineering,Engineering Approved,Closed,06/23/2026,08/03/2026,07/30/2026,08/13/2026,11/04/2026,10/12/2026,12/07/2026
+MKWST.D21.013.1156.A,MKWST,Tomas Eklund,Northwind Plans & Surveys,Cancelled,Canceled,06/23/2026,07/15/2026,,07/16/2026,,09/23/2026,10/20/2026
+MKEST.C15.022.1166.A,MKEST,Priya Nair,Larkspur Network Design,Engineering Approved,Permit Issued,06/23/2026,07/31/2026,07/27/2026,08/04/2026,11/05/2026,10/15/2026,11/05/2026
+MKNTH.A04.016.1100.A,MKNTH,Maya Okafor,Copperfield Engineering,Engineering Approved,Permit Issued,06/24/2026,07/17/2026,,07/22/2026,12/14/2026,09/22/2026,12/14/2026
+MKRVR.C03.017.1055.A,MKRVR,Owen Castellan,Alderbrook Design Group,Engineering Approved,Permit Issued,06/24/2026,07/24/2026,,07/24/2026,11/20/2026,09/30/2026,11/20/2026
+MKLKE.C04.010.1111.A,MKLKE,Hana Sorensen,Copperfield Engineering,Engineering Approved,Closed,06/25/2026,07/31/2026,,08/04/2026,10/19/2026,09/18/2026,11/13/2026
+MKRVR.B04.002.1177.A,MKRVR,Owen Castellan,Alderbrook Design Group,Engineering Approved,Permit Issued,06/25/2026,08/03/2026,07/30/2026,08/04/2026,12/01/2026,09/12/2026,12/01/2026
+MKLKE.C18.005.1046.A,MKLKE,Hana Sorensen,Alderbrook Design Group,Engineering Approved,Closed,06/26/2026,07/28/2026,07/23/2026,07/30/2026,10/13/2026,09/15/2026,11/09/2026
+MKEST.B01.012.1037.A,MKEST,Priya Nair,Larkspur Network Design,Engineering Approved,Permit Issued,06/30/2026,09/28/2026,09/22/2026,09/30/2026,12/14/2026,09/20/2026,12/14/2026
+MKNTH.C10.029.1120.A,MKNTH,Maya Okafor,Copperfield Engineering,Engineering Approved,Closed,06/30/2026,07/31/2026,07/29/2026,08/06/2026,10/30/2026,10/25/2026,11/24/2026
+MKNTH.E23.022.1012.A,MKNTH,Maya Okafor,Copperfield Engineering,Engineering Approved,Permit Issued,06/30/2026,07/27/2026,,07/28/2026,11/16/2026,10/13/2026,11/16/2026
+MKNTH.B08.003.1009.B,MKNTH,Maya Okafor,Copperfield Engineering,Engineering Approved,Closed,07/01/2026,07/27/2026,,07/27/2026,10/28/2026,10/10/2026,11/05/2026
+MKNTH.B12.008.1028.A,MKNTH,Maya Okafor,Copperfield Engineering,Engineering Approved,Permit Issued,07/01/2026,07/29/2026,,08/05/2026,11/06/2026,10/24/2026,11/06/2026
+MKRVR.A05.006.1008.B,MKRVR,Owen Castellan,Alderbrook Design Group,Engineering Approved,Permit Issued,07/01/2026,08/24/2026,,08/24/2026,,10/31/2026,10/19/2026
+MKCTR.B08.017.1110.A,MKCTR,Grace Mbeki,Stonebridge Outside Plant,Engineering Approved,Closed,07/02/2026,07/27/2026,,08/03/2026,10/26/2026,09/26/2026,11/10/2026
+MKNTH.A09.018.1044.A,MKNTH,Maya Okafor,Copperfield Engineering,Engineering Approved,Permit Issued,07/02/2026,08/27/2026,08/24/2026,09/03/2026,,11/19/2026,11/09/2026
+MKSTH.D10.017.1126.A,MKSTH,Luis Brandt,Larkspur Network Design,Engineering Approved,Permit Issued,07/02/2026,08/05/2026,,08/07/2026,11/17/2026,10/22/2026,11/17/2026
+MKWST.A15.012.1128.B,MKWST,Tomas Eklund,Stonebridge Outside Plant,Engineering Approved,Permit Issued,07/03/2026,07/30/2026,,08/06/2026,10/26/2026,09/25/2026,10/26/2026
+MKWST.E21.024.1047.A,MKWST,Tomas Eklund,Northwind Plans & Surveys,Engineering Approved,Permit Issued,07/03/2026,07/28/2026,,07/29/2026,10/23/2026,10/02/2026,10/23/2026
+MKCTR.B02.019.1150.A,MKCTR,Grace Mbeki,Wrenfield Associates,Cancelled,Canceled,07/07/2026,,,,,,08/17/2026
+MKNTH.E05.002.1085.B,MKNTH,Maya Okafor,Copperfield Engineering,Engineering Approved,Permit Issued,07/08/2026,09/01/2026,,09/01/2026,11/12/2026,11/05/2026,11/12/2026
+MKRVR.A15.004.1124.A,MKRVR,Owen Castellan,Wrenfield Associates,Cancelled,Canceled,07/08/2026,08/24/2026,,08/27/2026,,11/15/2026,09/03/2026
+MKWST.D19.009.1007.A,MKWST,Tomas Eklund,Northwind Plans & Surveys,Engineering Approved,Permit Issued,07/08/2026,09/07/2026,,09/08/2026,,11/13/2026,10/22/2026
+MKSTH.D19.017.1027.A,MKSTH,Luis Brandt,Copperfield Engineering,Engineering Approved,Permit Issued,07/08/2026,08/19/2026,08/18/2026,08/21/2026,11/16/2026,09/29/2026,11/16/2026
+MKWST.B22.019.1145.A,MKWST,Tomas Eklund,Northwind Plans & Surveys,Engineering Approved,Closed,07/09/2026,09/07/2026,09/04/2026,09/08/2026,11/25/2026,11/05/2026,12/01/2026
+MKCTR.B24.005.1072.A,MKCTR,Grace Mbeki,Wrenfield Associates,Engineering Approved,Permit Issued,07/09/2026,09/15/2026,09/10/2026,09/16/2026,,10/22/2026,11/12/2026
+MKRVR.C13.017.1180.A,MKRVR,Owen Castellan,Wrenfield Associates,Engineering Approved,Permit Issued,07/10/2026,07/30/2026,07/29/2026,08/04/2026,10/12/2026,09/23/2026,10/12/2026
+MKRVR.E17.018.1154.A,MKRVR,Owen Castellan,Wrenfield Associates,Engineering Approved,Permit Issued,07/10/2026,07/31/2026,,08/04/2026,11/25/2026,10/12/2026,11/25/2026
+MKRVR.D01.017.1088.A,MKRVR,Owen Castellan,Wrenfield Associates,Engineering Approved,Permit Issued,07/10/2026,09/18/2026,09/16/2026,09/22/2026,11/20/2026,10/19/2026,11/20/2026
+MKRVR.C13.025.1094.A,MKRVR,Owen Castellan,Wrenfield Associates,Engineering Approved,Permit Issued,07/10/2026,08/06/2026,08/05/2026,08/10/2026,12/08/2026,10/08/2026,12/08/2026
+MKSTH.C14.005.1011.A,MKSTH,Luis Brandt,Larkspur Network Design,Engineering Approved,Permit Issued,07/13/2026,08/06/2026,,08/11/2026,12/14/2026,09/18/2026,12/14/2026
+MKLKE.E18.008.1097.A,MKLKE,Hana Sorensen,Alderbrook Design Group,Engineering Approved,Permit Issued,07/13/2026,08/04/2026,08/03/2026,08/07/2026,11/02/2026,09/15/2026,11/02/2026
+MKRVR.C06.019.1098.A,MKRVR,Owen Castellan,Wrenfield Associates,Engineering Approved,Closed,07/13/2026,07/31/2026,,07/31/2026,10/21/2026,09/09/2026,11/20/2026
+MKWST.B11.011.1069.A,MKWST,Tomas Eklund,Stonebridge Outside Plant,Engineering Approved,Closed,07/13/2026,07/28/2026,,07/31/2026,11/02/2026,09/14/2026,12/11/2026
+MKHLL.A06.024.1126.A,MKHLL,Felix Ardila,Larkspur Network Design,Engineering Approved,Permit Issued,07/14/2026,08/14/2026,,08/18/2026,10/30/2026,10/03/2026,10/30/2026
+MKNTH.C18.014.1038.A,MKNTH,Maya Okafor,Alderbrook Design Group,Cancelled,Canceled,07/14/2026,,,,,,08/14/2026
+MKWST.B22.020.1071.A,MKWST,Tomas Eklund,Stonebridge Outside Plant,Engineering Approved,Permit Issued,07/14/2026,08/06/2026,08/04/2026,08/10/2026,,09/28/2026,10/05/2026
+MKSTH.E19.018.1138.A,MKSTH,Luis Brandt,Larkspur Network Design,Engineering Approved,Permit Issued,07/15/2026,08/20/2026,08/18/2026,08/25/2026,12/14/2026,10/22/2026,12/14/2026
+MKSTH.D12.028.1072.A,MKSTH,Luis Brandt,Larkspur Network Design,Engineering Approved,Permit Issued,07/15/2026,08/24/2026,08/20/2026,08/25/2026,12/14/2026,10/09/2026,12/14/2026
+MKSTH.E13.016.1080.A,MKSTH,Luis Brandt,Larkspur Network Design,Engineering Approved,Permit Issued,07/16/2026,08/14/2026,,08/17/2026,,10/09/2026,10/14/2026
+MKSTH.E19.008.1106.A,MKSTH,Luis Brandt,Larkspur Network Design,Engineering Approved,Closed,07/16/2026,08/17/2026,,08/19/2026,11/05/2026,10/21/2026,12/09/2026
+MKCTR.A11.026.1109.A,MKCTR,Grace Mbeki,Wrenfield Associates,Engineering Approved,Permit Issued,07/20/2026,08/26/2026,08/20/2026,08/31/2026,12/11/2026,10/15/2026,12/11/2026
+MKNTH.A20.020.1092.B,MKNTH,Maya Okafor,Copperfield Engineering,Engineering Approved,On Hold,07/21/2026,09/03/2026,09/02/2026,09/08/2026,,11/03/2026,09/25/2026
+MKLKE.C08.003.1032.A,MKLKE,Hana Sorensen,Alderbrook Design Group,Cancelled,Canceled,07/21/2026,10/02/2026,09/30/2026,10/07/2026,,11/08/2026,11/04/2026
+MKCTR.A04.002.1017.A,MKCTR,Grace Mbeki,Stonebridge Outside Plant,Engineering Approved,Closed,07/21/2026,09/01/2026,08/31/2026,09/04/2026,11/16/2026,10/25/2026,11/30/2026
+MKCTR.D20.023.1009.A,MKCTR,Grace Mbeki,Stonebridge Outside Plant,Cancelled,Canceled,07/22/2026,10/01/2026,,10/06/2026,,12/04/2026,11/13/2026
+MKNTH.D03.028.1077.B,MKNTH,Maya Okafor,Copperfield Engineering,Engineering Approved,Permit Issued,07/23/2026,08/13/2026,,08/17/2026,11/05/2026,10/28/2026,11/05/2026
+MKLKE.D12.017.1134.A,MKLKE,Hana Sorensen,Alderbrook Design Group,Engineering Approved,Permit Issued,07/24/2026,09/03/2026,08/28/2026,09/04/2026,11/27/2026,11/07/2026,11/27/2026
+MKNTH.B08.004.1158.A,MKNTH,Maya Okafor,Copperfield Engineering,Engineering Approved,Permit Issued,07/24/2026,08/13/2026,,08/21/2026,,11/03/2026,10/01/2026
+MKWST.D24.011.1100.A,MKWST,Tomas Eklund,Northwind Plans & Surveys,Engineering Approved,Permit Issued,07/27/2026,08/21/2026,,08/21/2026,11/20/2026,11/04/2026,11/20/2026
+MKEST.A08.026.1095.A,MKEST,Priya Nair,Larkspur Network Design,Engineering Approved,Permit Issued,07/31/2026,08/27/2026,08/25/2026,08/28/2026,11/18/2026,11/11/2026,11/18/2026
+MKCTR.B24.019.1108.A,MKCTR,Grace Mbeki,Stonebridge Outside Plant,Engineering Approved,Permit Issued,07/31/2026,10/21/2026,10/16/2026,10/27/2026,,10/19/2026,11/27/2026
+MKWST.E03.003.1111.B,MKWST,Tomas Eklund,Stonebridge Outside Plant,Engineering Approved,Permit Submitted,09/29/2026,10/21/2026,,10/26/2026,,10/20/2026,11/02/2026
+MKRVR.A18.008.1130.A,MKRVR,Owen Castellan,Wrenfield Associates,Engineering Approved,Permit Issued,08/03/2026,08/31/2026,,08/31/2026,,10/24/2026,10/16/2026
+MKCTR.A05.016.1128.A,MKCTR,Grace Mbeki,Stonebridge Outside Plant,Engineering Approved,On Hold,08/03/2026,08/26/2026,,08/28/2026,,11/03/2026,10/16/2026
+MKHLL.B22.009.1074.A,MKHLL,Felix Ardila,Copperfield Engineering,Engineering Approved,Permit Issued,08/03/2026,09/09/2026,09/07/2026,09/14/2026,,11/27/2026,11/09/2026
+MKNTH.C04.025.1140.B,MKNTH,Maya Okafor,Alderbrook Design Group,Cancelled,Canceled,08/05/2026,08/28/2026,,08/28/2026,,10/16/2026,10/08/2026
+MKEST.C18.004.1153.B,MKEST,Priya Nair,Larkspur Network Design,Engineering Approved,Permit Issued,08/06/2026,09/07/2026,,09/09/2026,,10/22/2026,11/16/2026
+MKNTH.D23.017.1108.A,MKNTH,Maya Okafor,Alderbrook Design Group,Engineering On Hold,Not Started,08/07/2026,,,,,,09/01/2026
+MKWST.D07.019.1135.A,MKWST,Tomas Eklund,Northwind Plans & Surveys,Engineering Approved,Permit Issued,08/07/2026,09/09/2026,,09/10/2026,11/27/2026,10/24/2026,11/27/2026
+MKNTH.D18.029.1015.A,MKNTH,Maya Okafor,Alderbrook Design Group,Engineering Approved,Permit Issued,08/07/2026,09/14/2026,,09/16/2026,12/11/2026,11/18/2026,12/11/2026
+MKSTH.E02.005.1069.A,MKSTH,Luis Brandt,Larkspur Network Design,Engineering Approved,Permit Issued,08/11/2026,09/16/2026,09/14/2026,09/22/2026,,10/30/2026,11/16/2026
+MKWST.E12.019.1172.A,MKWST,Tomas Eklund,Stonebridge Outside Plant,Engineering On Hold,Not Started,08/13/2026,,,,,,08/24/2026
+MKSTH.C07.005.1022.A,MKSTH,Luis Brandt,Larkspur Network Design,Engineering Approved,Permit Submitted,09/11/2026,11/09/2026,11/04/2026,11/18/2026,,10/19/2026,11/18/2026
+MKNTH.E06.020.1043.A,MKNTH,Maya Okafor,Alderbrook Design Group,Engineering Approved,Permit Submitted,10/02/2026,10/30/2026,,11/04/2026,,10/20/2026,11/11/2026
+MKLKE.D07.019.1123.A,MKLKE,Hana Sorensen,Alderbrook Design Group,Engineering Approved,Permit Approved,10/05/2026,10/30/2026,09/14/2026,11/09/2026,,11/25/2026,12/11/2026
+MKHLL.B17.019.1171.A,MKHLL,Felix Ardila,Larkspur Network Design,Engineering Approved,Permit Issued,08/19/2026,09/23/2026,09/21/2026,09/30/2026,,11/06/2026,11/13/2026
+MKWST.A20.003.1086.A,MKWST,Tomas Eklund,Northwind Plans & Surveys,Engineering Approved,Permit Issued,08/20/2026,11/02/2026,10/27/2026,11/12/2026,,12/01/2026,12/14/2026
+MKSTH.C18.003.1023.A,MKSTH,Luis Brandt,Copperfield Engineering,Cancelled,Canceled,08/20/2026,09/16/2026,,09/22/2026,,11/04/2026,11/02/2026
+MKLKE.B20.026.1014.A,MKLKE,Hana Sorensen,Alderbrook Design Group,Engineering Approved,Permit Approved,08/20/2026,10/19/2026,,10/19/2026,,12/10/2026,12/02/2026
+MKNTH.E10.024.1089.B,MKNTH,Maya Okafor,Alderbrook Design Group,Engineering Approved,Permit Issued,08/21/2026,09/11/2026,,09/15/2026,11/06/2026,10/31/2026,11/06/2026
+MKNTH.B10.009.1086.A,MKNTH,Maya Okafor,Copperfield Engineering,Engineering Approved,On Hold,08/21/2026,09/16/2026,09/10/2026,09/21/2026,,11/23/2026,11/24/2026
+MKSTH.A13.014.1170.A,MKSTH,Luis Brandt,Larkspur Network Design,Engineering Approved,On Hold,08/21/2026,09/24/2026,,09/24/2026,,11/29/2026,10/23/2026
+MKRVR.E18.026.1052.A,MKRVR,Owen Castellan,Wrenfield Associates,Engineering Approved,On Hold,08/21/2026,09/17/2026,09/15/2026,09/18/2026,,11/25/2026,11/25/2026
+MKNTH.D05.015.1042.A,MKNTH,Maya Okafor,Alderbrook Design Group,Engineering Approved,Permit Issued,08/24/2026,10/16/2026,10/14/2026,10/20/2026,,01/05/2027,11/27/2026
+MKCTR.A05.030.1166.A,MKCTR,Grace Mbeki,Stonebridge Outside Plant,Engineering Approved,Closed,08/24/2026,09/22/2026,,09/23/2026,11/25/2026,10/28/2026,12/11/2026
+MKNTH.A11.016.1150.A,MKNTH,Maya Okafor,Copperfield Engineering,Engineering Approved,Permit Issued,08/24/2026,09/25/2026,09/22/2026,09/29/2026,,11/21/2026,11/19/2026
+MKLKE.D16.012.1141.A,MKLKE,Hana Sorensen,Alderbrook Design Group,Engineering Approved,Permit Issued,08/24/2026,10/06/2026,09/29/2026,10/07/2026,,11/24/2026,11/09/2026
+MKSTH.E06.019.1159.A,MKSTH,Luis Brandt,Copperfield Engineering,Engineering Approved,Permit Issued,08/24/2026,09/18/2026,,09/30/2026,,11/13/2026,11/17/2026
+MKEST.C06.002.1112.B,MKEST,Priya Nair,Northwind Plans & Surveys,Engineering On Hold,Not Started,08/25/2026,,,,,,09/18/2026
+MKNTH.C09.016.1110.A,MKNTH,Maya Okafor,Alderbrook Design Group,Engineering Approved,Permit Issued,08/26/2026,09/21/2026,09/17/2026,09/25/2026,,11/05/2026,11/03/2026
+MKHLL.E08.025.1119.A,MKHLL,Felix Ardila,Copperfield Engineering,Engineering Approved,Permit Issued,08/27/2026,09/22/2026,,09/22/2026,12/09/2026,11/17/2026,12/09/2026
+MKWST.C08.029.1086.A,MKWST,Tomas Eklund,Stonebridge Outside Plant,Engineering Approved,Permit Issued,08/27/2026,09/28/2026,,10/02/2026,,11/23/2026,11/26/2026
+MKRVR.A09.018.1115.A,MKRVR,Owen Castellan,Wrenfield Associates,Cancelled,Canceled,08/28/2026,09/22/2026,,09/25/2026,,12/11/2026,10/16/2026
+MKEST.C02.008.1068.A,MKEST,Priya Nair,Larkspur Network Design,Cancelled,Canceled,08/28/2026,10/06/2026,,10/06/2026,,11/17/2026,11/24/2026
+MKCTR.B07.010.1069.A,MKCTR,Grace Mbeki,Stonebridge Outside Plant,Engineering Approved,Permit Submitted,10/22/2026,11/05/2026,,11/10/2026,,11/15/2026,11/16/2026
+MKRVR.D13.015.1180.A,MKRVR,Owen Castellan,Wrenfield Associates,Engineering Approved,Permit Issued,08/28/2026,09/21/2026,,09/29/2026,,11/25/2026,11/24/2026
+MKNTH.C01.018.1122.A,MKNTH,Maya Okafor,Alderbrook Design Group,Engineering Approved,Permit Issued,08/28/2026,09/25/2026,,09/25/2026,,11/10/2026,11/12/2026
+MKNTH.D07.016.1087.B,MKNTH,Maya Okafor,Alderbrook Design Group,Engineering Approved,Permit Issued,08/28/2026,09/24/2026,,09/29/2026,,12/04/2026,11/27/2026
+MKNTH.E03.009.1099.B,MKNTH,Maya Okafor,Alderbrook Design Group,Engineering Approved,Permit Issued,08/28/2026,09/24/2026,,09/28/2026,11/30/2026,11/02/2026,11/30/2026
+MKCTR.B13.016.1074.A,MKCTR,Grace Mbeki,Wrenfield Associates,Engineering Approved,Permit Issued,08/28/2026,09/25/2026,,09/28/2026,,11/19/2026,11/13/2026
+MKHLL.E22.020.1029.A,MKHLL,Felix Ardila,Larkspur Network Design,Engineering Approved,Permit Issued,08/28/2026,09/30/2026,09/29/2026,10/07/2026,,11/19/2026,12/04/2026
+MKHLL.E20.014.1093.A,MKHLL,Felix Ardila,Larkspur Network Design,Engineering Approved,Permit Issued,10/05/2026,10/26/2026,,10/26/2026,,11/09/2026,12/07/2026
+MKRVR.C14.009.1175.A,MKRVR,Owen Castellan,Wrenfield Associates,Cancelled,Canceled,08/31/2026,10/20/2026,10/15/2026,10/21/2026,,12/21/2026,12/11/2026
+MKCTR.A21.004.1075.A,MKCTR,Grace Mbeki,Wrenfield Associates,Engineering Approved,Permit Issued,08/31/2026,09/28/2026,,09/30/2026,,12/13/2026,11/23/2026
+MKWST.C17.021.1083.A,MKWST,Tomas Eklund,Northwind Plans & Surveys,Engineering Approved,Permit Submitted,09/01/2026,12/07/2026,12/03/2026,12/08/2026,,11/18/2026,12/08/2026
+MKCTR.D03.024.1158.A,MKCTR,Grace Mbeki,Wrenfield Associates,Engineering Approved,Not Started,11/12/2026,12/09/2026,12/08/2026,12/10/2026,,12/09/2026,12/10/2026
+MKWST.B20.028.1151.B,MKWST,Tomas Eklund,Northwind Plans & Surveys,Engineering Approved,On Hold,09/02/2026,11/19/2026,11/17/2026,11/20/2026,,01/09/2027,11/25/2026
+MKSTH.A08.012.1143.B,MKSTH,Luis Brandt,Copperfield Engineering,Engineering Approved,Permit Issued,09/03/2026,09/28/2026,,09/29/2026,,12/09/2026,11/25/2026
+MKEST.B04.008.1040.B,MKEST,Priya Nair,Larkspur Network Design,Engineering Approved,Permit Issued,09/03/2026,09/30/2026,09/28/2026,09/30/2026,,11/19/2026,11/03/2026
+MKSTH.D02.024.1073.A,MKSTH,Luis Brandt,Copperfield Engineering,Engineering Approved,Permit Issued,09/04/2026,10/09/2026,,10/12/2026,,12/07/2026,11/30/2026
+MKNTH.D23.007.1032.A,MKNTH,Maya Okafor,Alderbrook Design Group,Engineering Approved,Permit Issued,09/04/2026,10/07/2026,10/05/2026,10/19/2026,,12/14/2026,12/11/2026
+MKNTH.C19.008.1176.B,MKNTH,Maya Okafor,Alderbrook Design Group,Engineering Approved,Permit Issued,09/07/2026,09/30/2026,,09/30/2026,,12/12/2026,12/07/2026
+MKNTH.D21.022.1021.A,MKNTH,Maya Okafor,Alderbrook Design Group,Engineering Approved,Permit Issued,09/08/2026,10/08/2026,,10/08/2026,,11/17/2026,12/07/2026
+MKNTH.B09.003.1041.A,MKNTH,Maya Okafor,Alderbrook Design Group,Engineering Approved,Permit Approved,09/08/2026,10/23/2026,10/21/2026,10/27/2026,,12/17/2026,12/03/2026
+MKCTR.B16.020.1057.A,MKCTR,Grace Mbeki,Wrenfield Associates,Engineering Approved,Permit Submitted,10/29/2026,11/24/2026,,11/26/2026,,12/02/2026,12/02/2026
+MKNTH.A09.003.1029.A,MKNTH,Maya Okafor,Alderbrook Design Group,Engineering Approved,Permit Issued,09/08/2026,10/08/2026,10/02/2026,10/12/2026,,11/23/2026,12/01/2026
+MKRVR.C16.004.1040.A,MKRVR,Owen Castellan,Wrenfield Associates,Engineering Approved,Permit Submitted,09/10/2026,12/08/2026,12/02/2026,12/10/2026,,12/25/2026,12/10/2026
+MKNTH.D22.018.1159.B,MKNTH,Maya Okafor,Alderbrook Design Group,Engineering Approved,Permit Issued,09/10/2026,10/19/2026,,10/19/2026,,12/15/2026,12/04/2026
+MKEST.B12.022.1145.A,MKEST,Priya Nair,Larkspur Network Design,Engineering Approved,Permit Issued,09/14/2026,10/09/2026,,10/15/2026,,12/15/2026,12/07/2026
+MKEST.A13.030.1002.B,MKEST,Priya Nair,Northwind Plans & Surveys,Engineering On Hold,Not Started,09/15/2026,,,,,,10/01/2026
+MKEST.C13.010.1051.A,MKEST,Priya Nair,Larkspur Network Design,Engineering Approved,Permit Issued,09/15/2026,10/15/2026,,10/16/2026,,11/24/2026,11/27/2026
+MKLKE.E01.017.1160.A,MKLKE,Hana Sorensen,Alderbrook Design Group,Engineering Approved,Permit Issued,09/15/2026,10/05/2026,,10/15/2026,,11/24/2026,11/23/2026
+MKCTR.C14.022.1036.A,MKCTR,Grace Mbeki,Wrenfield Associates,Engineering Approved,Permit Submitted,10/13/2026,11/05/2026,,11/09/2026,,11/30/2026,11/16/2026
+MKEST.D07.009.1022.B,MKEST,Priya Nair,Larkspur Network Design,Engineering Approved,Permit Submitted,09/16/2026,11/23/2026,11/19/2026,11/23/2026,,01/01/2027,11/23/2026
+MKSTH.A19.016.1013.A,MKSTH,Luis Brandt,Copperfield Engineering,Engineering Approved,Permit Submitted,09/18/2026,10/28/2026,,10/28/2026,,01/08/2027,11/03/2026
+MKWST.E20.003.1068.B,MKWST,Tomas Eklund,Northwind Plans & Surveys,Engineering On Hold,Not Started,09/18/2026,,,,,,10/05/2026
+MKWST.B22.011.1040.A,MKWST,Tomas Eklund,Stonebridge Outside Plant,Engineering Approved,Permit Issued,09/18/2026,10/19/2026,,10/21/2026,,12/14/2026,12/04/2026
+MKRVR.C18.008.1040.A,MKRVR,Owen Castellan,Wrenfield Associates,Engineering Approved,Permit Submitted,11/04/2026,12/02/2026,,12/07/2026,,12/21/2026,12/11/2026
+MKHLL.E13.024.1018.A,MKHLL,Felix Ardila,Copperfield Engineering,Engineering Approved,Permit Issued,09/18/2026,10/09/2026,,10/12/2026,,12/01/2026,12/07/2026
+MKCTR.C24.026.1156.A,MKCTR,Grace Mbeki,Stonebridge Outside Plant,Engineering Approved,Permit Submitted,11/05/2026,11/27/2026,,12/09/2026,,12/20/2026,12/11/2026
+MKHLL.B22.016.1142.A,MKHLL,Felix Ardila,Copperfield Engineering,Engineering Approved,Permit Issued,09/21/2026,10/12/2026,,10/14/2026,,12/01/2026,11/30/2026
+MKCTR.D07.026.1057.A,MKCTR,Grace Mbeki,Stonebridge Outside Plant,Engineering Approved,Not Started,11/13/2026,12/07/2026,,12/14/2026,,12/12/2026,12/14/2026
+MKNTH.A21.015.1081.A,MKNTH,Maya Okafor,Copperfield Engineering,Engineering Approved,On Hold,09/22/2026,10/15/2026,,10/16/2026,,12/21/2026,11/27/2026
+MKNTH.C19.017.1153.A,MKNTH,Maya Okafor,Alderbrook Design Group,Engineering Approved,Permit Approved,09/23/2026,10/30/2026,,11/02/2026,,01/20/2027,12/01/2026
+MKNTH.A21.010.1051.A,MKNTH,Maya Okafor,Alderbrook Design Group,Engineering Approved,Permit Submitted,09/24/2026,11/06/2026,11/04/2026,11/09/2026,,01/24/2027,11/17/2026
+MKNTH.C05.005.1080.B,MKNTH,Maya Okafor,Alderbrook Design Group,Engineering Approved,Permit Issued,09/24/2026,10/29/2026,,10/30/2026,,12/22/2026,12/08/2026
+MKLKE.A11.024.1018.A,MKLKE,Hana Sorensen,Alderbrook Design Group,Engineering Approved,Permit Submitted,09/24/2026,10/16/2026,,10/19/2026,,01/01/2027,10/28/2026
+MKLKE.E12.009.1028.A,MKLKE,Hana Sorensen,Alderbrook Design Group,Engineering Approved,Permit Submitted,09/24/2026,10/28/2026,10/23/2026,10/29/2026,,01/16/2027,11/02/2026
+MKLKE.D23.006.1176.A,MKLKE,Hana Sorensen,Alderbrook Design Group,Engineering Approved,Permit Issued,09/24/2026,10/21/2026,,10/27/2026,,12/15/2026,12/11/2026
+MKWST.A19.013.1071.A,MKWST,Tomas Eklund,Northwind Plans & Surveys,Engineering Approved,Permit Submitted,11/05/2026,11/23/2026,,11/26/2026,,12/04/2026,11/30/2026
+MKWST.D18.018.1133.A,MKWST,Tomas Eklund,Northwind Plans & Surveys,Engineering Approved,Permit Issued,09/25/2026,10/20/2026,,10/22/2026,,12/20/2026,12/02/2026
+MKWST.D19.027.1007.A,MKWST,Tomas Eklund,Northwind Plans & Surveys,Engineering Approved,Permit Issued,09/25/2026,10/20/2026,,10/23/2026,,12/29/2026,12/07/2026
+MKWST.B04.028.1038.B,MKWST,Tomas Eklund,Stonebridge Outside Plant,Engineering Received,Permit Rejected,09/25/2026,12/09/2026,12/04/2026,10/22/2026,,12/09/2026,12/09/2026
+MKWST.E12.024.1047.B,MKWST,Tomas Eklund,Northwind Plans & Surveys,Engineering Approved,On Hold,09/25/2026,10/19/2026,,10/19/2026,,12/13/2026,11/20/2026
+MKSTH.E05.011.1071.A,MKSTH,Luis Brandt,Copperfield Engineering,Engineering in Progress,Not Started,12/07/2026,11/17/2026,11/16/2026,,,02/07/2027,12/07/2026
+MKNTH.A05.024.1125.A,MKNTH,Maya Okafor,Alderbrook Design Group,Engineering Approved,On Hold,09/25/2026,10/22/2026,,10/26/2026,,12/06/2026,12/04/2026
+MKSTH.D21.016.1086.B,MKSTH,Luis Brandt,Copperfield Engineering,Cancelled,Canceled,09/25/2026,12/07/2026,12/01/2026,12/07/2026,,01/08/2027,12/10/2026
+MKLKE.E14.014.1052.B,MKLKE,Hana Sorensen,Alderbrook Design Group,Engineering Approved,Permit Issued,09/25/2026,10/22/2026,,10/23/2026,,01/06/2027,11/23/2026
+MKNTH.B19.025.1067.A,MKNTH,Maya Okafor,Alderbrook Design Group,Engineering Approved,Permit Submitted,09/25/2026,10/22/2026,,11/02/2026,,01/20/2027,11/06/2026
+MKNTH.E09.027.1075.B,MKNTH,Maya Okafor,Alderbrook Design Group,Engineering Approved,Permit Issued,09/28/2026,10/20/2026,,10/21/2026,,12/25/2026,11/24/2026
+MKNTH.E08.029.1015.A,MKNTH,Maya Okafor,Alderbrook Design Group,Engineering Approved,Permit Approved,09/28/2026,11/02/2026,,11/03/2026,,01/03/2027,12/09/2026
+MKWST.D02.030.1052.A,MKWST,Tomas Eklund,Northwind Plans & Surveys,Engineering Approved,Permit Submitted,09/29/2026,11/03/2026,11/02/2026,11/05/2026,,01/11/2027,11/12/2026
+MKWST.B07.016.1124.A,MKWST,Tomas Eklund,Northwind Plans & Surveys,Engineering Approved,Permit Issued,09/29/2026,10/28/2026,,10/30/2026,,12/17/2026,12/14/2026
+MKNTH.D24.019.1066.A,MKNTH,Maya Okafor,Alderbrook Design Group,Engineering Approved,Permit Submitted,09/30/2026,11/06/2026,11/04/2026,11/12/2026,,12/17/2026,11/18/2026
+MKNTH.B14.029.1052.A,MKNTH,Maya Okafor,Alderbrook Design Group,Engineering Approved,Permit Submitted,09/30/2026,11/03/2026,,11/04/2026,,01/08/2027,11/09/2026
+MKWST.E11.007.1081.A,MKWST,Tomas Eklund,Northwind Plans & Surveys,Engineering Approved,Permit Submitted,09/30/2026,12/02/2026,11/30/2026,12/07/2026,,01/17/2027,12/07/2026
+MKSTH.B17.005.1011.A,MKSTH,Luis Brandt,Larkspur Network Design,Engineering Approved,On Hold,09/30/2026,11/05/2026,11/02/2026,11/05/2026,,01/14/2027,11/27/2026
+MKHLL.B10.012.1089.A,MKHLL,Felix Ardila,Copperfield Engineering,Engineering Approved,Permit Approved,09/30/2026,10/30/2026,,11/02/2026,,01/12/2027,12/09/2026
+MKWST.D16.009.1080.A,MKWST,Tomas Eklund,Northwind Plans & Surveys,Engineering Approved,Permit Submitted,09/30/2026,11/05/2026,,11/09/2026,,12/20/2026,11/13/2026
+MKEST.B02.026.1161.A,MKEST,Priya Nair,Northwind Plans & Surveys,Engineering Approved,On Hold,09/30/2026,11/11/2026,,11/11/2026,,01/26/2027,11/24/2026
+MKRVR.B22.004.1030.A,MKRVR,Owen Castellan,Alderbrook Design Group,Engineering in Progress,Not Started,11/24/2026,11/04/2026,,,,12/16/2026,11/24/2026
+MKNTH.E23.004.1153.A,MKNTH,Maya Okafor,Alderbrook Design Group,Engineering Approved,Permit Submitted,10/01/2026,11/02/2026,,11/04/2026,,12/18/2026,11/09/2026
+MKNTH.A09.006.1163.A,MKNTH,Maya Okafor,Alderbrook Design Group,Engineering Approved,Permit Approved,10/01/2026,10/30/2026,,11/03/2026,,12/18/2026,12/09/2026
+MKWST.D21.018.1175.A,MKWST,Tomas Eklund,Northwind Plans & Surveys,Engineering Approved,Permit Submitted,10/01/2026,11/17/2026,11/13/2026,11/23/2026,,01/23/2027,11/27/2026
+MKWST.C04.002.1159.A,MKWST,Tomas Eklund,Northwind Plans & Surveys,Engineering Approved,Permit Approved,10/01/2026,11/06/2026,11/05/2026,11/10/2026,,12/15/2026,12/03/2026
+MKNTH.D02.008.1091.A,MKNTH,Maya Okafor,Alderbrook Design Group,Engineering Approved,Permit Issued,10/01/2026,10/26/2026,,10/26/2026,,12/27/2026,12/11/2026
+MKNTH.A07.011.1130.A,MKNTH,Maya Okafor,Alderbrook Design Group,Pending Executed SOW,Not Started,,,,,,,10/02/2026
+MKNTH.A17.003.1177.A,MKNTH,Maya Okafor,Copperfield Engineering,Engineering Approved,Permit Approved,10/02/2026,11/02/2026,,11/03/2026,,12/30/2026,12/14/2026
+MKHLL.C04.008.1149.A,MKHLL,Felix Ardila,Larkspur Network Design,Engineering Approved,On Hold,10/02/2026,10/27/2026,,10/29/2026,,01/03/2027,12/08/2026
+MKNTH.D03.027.1080.B,MKNTH,Maya Okafor,Alderbrook Design Group,Engineering Approved,Permit Submitted,10/02/2026,11/13/2026,11/12/2026,11/17/2026,,12/23/2026,11/23/2026
+MKSTH.D06.023.1122.A,MKSTH,Luis Brandt,Copperfield Engineering,Engineering Received,Permit Rejected,10/02/2026,12/11/2026,12/09/2026,11/02/2026,,12/19/2026,12/11/2026
+MKNTH.A23.023.1045.A,MKNTH,Maya Okafor,Copperfield Engineering,Engineering Approved,Permit Approved,10/05/2026,11/05/2026,,11/09/2026,,12/31/2026,12/14/2026
+MKNTH.E19.009.1103.A,MKNTH,Maya Okafor,Alderbrook Design Group,Engineering Approved,Permit Submitted,10/06/2026,11/03/2026,,11/06/2026,,01/19/2027,11/16/2026
+MKNTH.B23.010.1123.A,MKNTH,Maya Okafor,Alderbrook Design Group,Engineering Approved,Permit Submitted,10/07/2026,12/02/2026,,12/07/2026,,01/25/2027,12/11/2026
+MKNTH.E11.004.1105.A,MKNTH,Maya Okafor,Alderbrook Design Group,Engineering Approved,Permit Submitted,10/07/2026,12/03/2026,,12/04/2026,,02/14/2027,12/07/2026
+MKRVR.C02.006.1011.B,MKRVR,Owen Castellan,Wrenfield Associates,Engineering Approved,Permit Submitted,10/07/2026,10/30/2026,,11/02/2026,,12/28/2026,11/06/2026
+MKRVR.B17.004.1146.A,MKRVR,Owen Castellan,Wrenfield Associates,Engineering Approved,Permit Submitted,10/07/2026,10/26/2026,,10/29/2026,,01/11/2027,11/04/2026
+MKRVR.E13.018.1066.A,MKRVR,Owen Castellan,Wrenfield Associates,Engineering Approved,Permit Issued,10/07/2026,10/30/2026,,11/04/2026,,01/20/2027,12/04/2026
+MKNTH.C11.008.1099.A,MKNTH,Maya Okafor,Alderbrook Design Group,Engineering in Progress,Not Started,11/25/2026,11/02/2026,10/29/2026,,,01/04/2027,11/25/2026
+MKRVR.C06.030.1046.A,MKRVR,Owen Castellan,Wrenfield Associates,Engineering Approved,Not Started,10/07/2026,12/07/2026,12/02/2026,12/14/2026,,01/24/2027,12/14/2026
+MKWST.A17.020.1112.A,MKWST,Tomas Eklund,Stonebridge Outside Plant,Engineering Approved,Permit Submitted,10/07/2026,11/16/2026,11/11/2026,11/18/2026,,01/29/2027,11/23/2026
+MKNTH.D09.014.1133.A,MKNTH,Maya Okafor,Alderbrook Design Group,Engineering Redline,Not Started,10/08/2026,12/04/2026,12/14/2026,,,,12/14/2026
+MKEST.A20.027.1101.A,MKEST,Priya Nair,Larkspur Network Design,Engineering in Progress,Not Started,12/03/2026,11/13/2026,,,,12/23/2026,12/03/2026
+MKHLL.C02.030.1118.A,MKHLL,Felix Ardila,Larkspur Network Design,Engineering On Hold,Not Started,10/08/2026,,,,,,11/05/2026
+MKWST.E02.027.1130.A,MKWST,Tomas Eklund,Northwind Plans & Surveys,Cancelled,Canceled,10/08/2026,11/05/2026,,11/10/2026,,12/21/2026,11/25/2026
+MKLKE.C16.013.1027.B,MKLKE,Hana Sorensen,Alderbrook Design Group,Engineering Received,Not Started,11/23/2026,12/11/2026,,,,02/01/2027,12/11/2026
+MKSTH.E04.012.1039.B,MKSTH,Luis Brandt,Larkspur Network Design,Engineering Approved,Permit Submitted,10/09/2026,11/09/2026,,11/13/2026,,01/20/2027,11/17/2026
+MKSTH.D14.030.1010.B,MKSTH,Luis Brandt,Larkspur Network Design,Engineering Approved,Permit Submitted,10/09/2026,11/05/2026,,11/05/2026,,01/15/2027,11/11/2026
+MKSTH.D08.006.1138.A,MKSTH,Luis Brandt,Larkspur Network Design,Engineering Approved,Permit Submitted,10/09/2026,11/13/2026,,11/16/2026,,01/16/2027,11/19/2026
+MKNTH.D03.013.1109.A,MKNTH,Maya Okafor,Alderbrook Design Group,Engineering Approved,Permit Submitted,10/09/2026,11/17/2026,,11/27/2026,,02/07/2027,12/04/2026
+MKHLL.C07.023.1167.A,MKHLL,Felix Ardila,Copperfield Engineering,Engineering Approved,Permit Submitted,10/09/2026,11/09/2026,,11/11/2026,,01/28/2027,11/20/2026
+MKSTH.B01.026.1070.B,MKSTH,Luis Brandt,Larkspur Network Design,Engineering Approved,Permit Submitted,10/12/2026,11/09/2026,,11/10/2026,,01/15/2027,11/16/2026
+MKSTH.A02.018.1064.A,MKSTH,Luis Brandt,Larkspur Network Design,Engineering Approved,Permit Approved,10/12/2026,11/09/2026,,11/11/2026,,01/11/2027,12/14/2026
+MKHLL.D10.014.1177.A,MKHLL,Felix Ardila,Copperfield Engineering,Engineering Approved,Permit Submitted,10/12/2026,11/20/2026,11/17/2026,11/25/2026,,02/03/2027,12/01/2026
+MKSTH.A02.018.1085.B,MKSTH,Luis Brandt,Larkspur Network Design,Engineering Approved,Permit Submitted,10/13/2026,11/13/2026,11/11/2026,11/17/2026,,01/25/2027,11/23/2026
+MKEST.E07.018.1133.A,MKEST,Priya Nair,Larkspur Network Design,Engineering Approved,Permit Submitted,10/14/2026,11/16/2026,11/11/2026,11/17/2026,,12/23/2026,11/25/2026
+MKSTH.A24.004.1173.A,MKSTH,Luis Brandt,Copperfield Engineering,Engineering in Progress,Not Started,10/14/2026,,,,,,10/14/2026
+MKWST.A08.014.1137.A,MKWST,Tomas Eklund,Northwind Plans & Surveys,Engineering Approved,Permit Submitted,10/16/2026,11/12/2026,11/11/2026,11/13/2026,,01/03/2027,11/19/2026
+MKLKE.B08.006.1067.A,MKLKE,Hana Sorensen,Alderbrook Design Group,Engineering Approved,Permit Submitted,10/16/2026,11/27/2026,,11/30/2026,,02/18/2027,12/04/2026
+MKCTR.B09.015.1023.A,MKCTR,Grace Mbeki,Stonebridge Outside Plant,Engineering On Hold,Not Started,10/16/2026,,,,,,11/06/2026
+MKEST.B20.020.1070.A,MKEST,Priya Nair,Northwind Plans & Surveys,Engineering On Hold,Not Started,10/16/2026,,,,,,10/30/2026
+MKLKE.D02.022.1179.A,MKLKE,Hana Sorensen,Alderbrook Design Group,Engineering Approved,Permit Submitted,10/16/2026,11/10/2026,,11/18/2026,,01/30/2027,11/24/2026
+MKLKE.D20.002.1173.A,MKLKE,Hana Sorensen,Alderbrook Design Group,Engineering Approved,Permit Submitted,10/16/2026,11/13/2026,,11/17/2026,,12/23/2026,11/25/2026
+MKWST.A07.006.1163.A,MKWST,Tomas Eklund,Northwind Plans & Surveys,Engineering Approved,Permit Issued,10/16/2026,11/06/2026,,11/10/2026,,01/09/2027,12/07/2026
+MKWST.E21.011.1100.A,MKWST,Tomas Eklund,Stonebridge Outside Plant,Engineering Approved,Permit Submitted,10/19/2026,11/19/2026,,11/23/2026,,02/07/2027,11/27/2026
+MKRVR.E05.019.1095.B,MKRVR,Owen Castellan,Wrenfield Associates,Engineering Approved,Permit Submitted,10/20/2026,11/18/2026,,11/23/2026,,01/05/2027,11/27/2026
+MKEST.A11.023.1006.B,MKEST,Priya Nair,Larkspur Network Design,Engineering in Progress,Not Started,10/21/2026,,,,,,10/21/2026
+MKWST.B01.026.1132.A,MKWST,Tomas Eklund,Stonebridge Outside Plant,Engineering Approved,Permit Submitted,10/22/2026,11/30/2026,11/27/2026,12/02/2026,,02/12/2027,12/08/2026
+MKSTH.A04.029.1079.A,MKSTH,Luis Brandt,Larkspur Network Design,Engineering in Progress,Not Started,10/22/2026,,,,,,10/22/2026
+MKNTH.A06.024.1044.B,MKNTH,Maya Okafor,Alderbrook Design Group,Engineering Approved,Permit Submitted,10/22/2026,11/23/2026,,11/24/2026,,01/31/2027,11/30/2026
+MKNTH.D06.021.1053.A,MKNTH,Maya Okafor,Alderbrook Design Group,Engineering Approved,Permit Submitted,10/22/2026,12/02/2026,11/30/2026,12/07/2026,,02/24/2027,12/10/2026
+MKNTH.C13.006.1140.A,MKNTH,Maya Okafor,Alderbrook Design Group,Engineering in Progress,Not Started,10/23/2026,,,,,,10/23/2026
+MKSTH.D05.026.1039.A,MKSTH,Luis Brandt,Copperfield Engineering,Engineering Received,Not Started,10/23/2026,12/14/2026,,,,,12/14/2026
+MKWST.D17.024.1013.A,MKWST,Tomas Eklund,Stonebridge Outside Plant,Engineering Approved,Permit Submitted,10/23/2026,11/25/2026,,11/26/2026,,01/17/2027,11/30/2026
+MKEST.A15.010.1088.A,MKEST,Priya Nair,Larkspur Network Design,Engineering Approved,Permit Submitted,10/27/2026,11/17/2026,,11/23/2026,,01/01/2027,11/27/2026
+MKEST.A01.013.1081.A,MKEST,Priya Nair,Larkspur Network Design,Engineering Approved,Permit Submitted,10/27/2026,11/25/2026,11/23/2026,11/26/2026,,01/25/2027,12/04/2026
+MKEST.B03.009.1175.A,MKEST,Priya Nair,Northwind Plans & Surveys,Engineering On Hold,Not Started,10/28/2026,,,,,,11/13/2026
+MKNTH.D02.008.1097.A,MKNTH,Maya Okafor,Alderbrook Design Group,Engineering Approved,Not Started,10/28/2026,12/04/2026,12/02/2026,12/08/2026,,02/16/2027,12/08/2026
+MKNTH.E13.024.1112.A,MKNTH,Maya Okafor,Alderbrook Design Group,Engineering Approved,Permit Submitted,10/28/2026,11/30/2026,,12/08/2026,,01/31/2027,12/14/2026
+MKNTH.D13.023.1079.B,MKNTH,Maya Okafor,Alderbrook Design Group,Engineering Received,Not Started,10/28/2026,12/11/2026,12/09/2026,,,,12/11/2026
+MKEST.E14.005.1160.A,MKEST,Priya Nair,Larkspur Network Design,Engineering Approved,Not Started,10/28/2026,12/10/2026,,12/11/2026,,01/30/2027,12/11/2026
+MKEST.A14.017.1013.A,MKEST,Priya Nair,Larkspur Network Design,Engineering Approved,Not Started,10/28/2026,12/07/2026,,12/08/2026,,01/28/2027,12/08/2026
+MKEST.A18.008.1101.A,MKEST,Priya Nair,Larkspur Network Design,Engineering Approved,Not Started,10/28/2026,12/07/2026,12/01/2026,12/09/2026,,02/08/2027,12/09/2026
+MKHLL.D06.012.1036.A,MKHLL,Felix Ardila,Larkspur Network Design,Engineering On Hold,Not Started,10/29/2026,,,,,,11/20/2026
+MKCTR.D17.028.1142.A,MKCTR,Grace Mbeki,Stonebridge Outside Plant,Engineering Approved,Permit Submitted,10/29/2026,11/30/2026,,12/02/2026,,02/03/2027,12/08/2026
+MKRVR.D21.008.1157.A,MKRVR,Owen Castellan,Wrenfield Associates,Engineering On Hold,Not Started,10/29/2026,,,,,,11/25/2026
+MKEST.C03.025.1067.A,MKEST,Priya Nair,Larkspur Network Design,Engineering Approved,Permit Submitted,10/29/2026,11/20/2026,,11/25/2026,,01/13/2027,11/27/2026
+MKWST.C13.021.1123.A,MKWST,Tomas Eklund,Northwind Plans & Surveys,Engineering Approved,Not Started,10/29/2026,12/08/2026,,12/10/2026,,01/22/2027,12/10/2026
+MKCTR.D10.012.1061.A,MKCTR,Grace Mbeki,Stonebridge Outside Plant,Engineering Approved,Permit Submitted,10/30/2026,11/26/2026,,11/30/2026,,01/29/2027,12/03/2026
+MKLKE.B03.025.1090.A,MKLKE,Hana Sorensen,Alderbrook Design Group,Engineering Approved,Permit Submitted,10/30/2026,12/08/2026,12/01/2026,12/08/2026,,01/13/2027,12/14/2026
+MKEST.D12.012.1030.A,MKEST,Priya Nair,Larkspur Network Design,Engineering Received,Not Started,10/30/2026,12/10/2026,,,,,12/10/2026
+MKEST.E06.023.1090.A,MKEST,Priya Nair,Larkspur Network Design,Engineering Received,Not Started,10/30/2026,12/11/2026,,,,,12/11/2026
+MKRVR.E13.023.1037.A,MKRVR,Owen Castellan,Wrenfield Associates,Engineering Received,Not Started,11/02/2026,12/11/2026,12/09/2026,,,,12/11/2026
+MKRVR.E05.015.1129.A,MKRVR,Owen Castellan,Alderbrook Design Group,Engineering Approved,Not Started,11/02/2026,12/07/2026,12/04/2026,12/09/2026,,02/09/2027,12/09/2026
+MKWST.C06.020.1046.B,MKWST,Tomas Eklund,Stonebridge Outside Plant,Engineering Approved,Permit Submitted,11/02/2026,12/07/2026,,12/08/2026,,01/27/2027,12/11/2026
+MKCTR.E04.011.1122.B,MKCTR,Grace Mbeki,Wrenfield Associates,Engineering in Progress,Not Started,11/02/2026,,,,,,11/02/2026
+MKEST.E12.005.1145.A,MKEST,Priya Nair,Northwind Plans & Surveys,Engineering Approved,Permit Submitted,11/03/2026,12/04/2026,,12/08/2026,,02/08/2027,12/14/2026
+MKLKE.C14.016.1052.A,MKLKE,Hana Sorensen,Copperfield Engineering,Engineering in Progress,Not Started,11/03/2026,,,,,,11/03/2026
+MKWST.E04.028.1148.A,MKWST,Tomas Eklund,Stonebridge Outside Plant,Engineering Approved,Not Started,11/03/2026,12/09/2026,,12/10/2026,,02/19/2027,12/10/2026
+MKWST.E11.013.1179.A,MKWST,Tomas Eklund,Stonebridge Outside Plant,Engineering Approved,Not Started,11/03/2026,12/11/2026,,12/11/2026,,02/02/2027,12/11/2026
+MKWST.B12.030.1179.A,MKWST,Tomas Eklund,Stonebridge Outside Plant,Engineering Approved,Not Started,11/03/2026,12/11/2026,,12/14/2026,,02/11/2027,12/14/2026
+MKCTR.D01.024.1101.A,MKCTR,Grace Mbeki,Stonebridge Outside Plant,Engineering Approved,Permit Submitted,11/03/2026,11/25/2026,,12/07/2026,,02/09/2027,12/11/2026
+MKCTR.A07.007.1033.B,MKCTR,Grace Mbeki,Wrenfield Associates,Engineering Received,Not Started,11/04/2026,12/04/2026,,,,,12/04/2026
+MKCTR.D14.017.1123.A,MKCTR,Grace Mbeki,Stonebridge Outside Plant,Engineering Approved,Permit Submitted,11/04/2026,11/30/2026,,12/01/2026,,01/10/2027,12/10/2026
+MKLKE.D10.028.1079.A,MKLKE,Hana Sorensen,Copperfield Engineering,Engineering in Progress,Not Started,11/04/2026,,,,,,11/04/2026
+MKLKE.A17.027.1058.A,MKLKE,Hana Sorensen,Copperfield Engineering,Engineering in Progress,Not Started,11/04/2026,,,,,,11/04/2026
+MKNTH.D06.001.1009.A,MKNTH,Maya Okafor,Copperfield Engineering,Engineering Approved,Permit Submitted,11/04/2026,11/26/2026,,11/27/2026,,01/26/2027,12/01/2026
+MKWST.B17.017.1063.A,MKWST,Tomas Eklund,Northwind Plans & Surveys,Engineering in Progress,Not Started,11/05/2026,,,,,,11/05/2026
+MKNTH.E13.002.1023.A,MKNTH,Maya Okafor,Alderbrook Design Group,Engineering Approved,Not Started,11/05/2026,12/04/2026,,12/08/2026,,02/22/2027,12/08/2026
+MKLKE.A01.013.1139.A,MKLKE,Hana Sorensen,Copperfield Engineering,Engineering in Progress,Not Started,11/05/2026,,,,,,11/05/2026
+MKEST.D05.025.1117.A,MKEST,Priya Nair,Larkspur Network Design,Cancelled,Canceled,11/05/2026,,,,,,12/04/2026
+MKEST.E14.021.1108.A,MKEST,Priya Nair,Northwind Plans & Surveys,Engineering Redline,Not Started,11/09/2026,12/11/2026,12/11/2026,,,,12/11/2026
+MKRVR.A10.029.1041.A,MKRVR,Owen Castellan,Alderbrook Design Group,Engineering Approved,Permit Submitted,11/09/2026,12/07/2026,,12/07/2026,,02/17/2027,12/14/2026
+MKRVR.E23.013.1069.A,MKRVR,Owen Castellan,Alderbrook Design Group,Engineering Approved,Not Started,11/09/2026,12/08/2026,,12/09/2026,,02/15/2027,12/09/2026
+MKNTH.E22.025.1172.A,MKNTH,Maya Okafor,Alderbrook Design Group,Engineering Approved,Permit Submitted,11/09/2026,12/04/2026,,12/04/2026,,01/08/2027,12/11/2026
+MKNTH.C13.002.1177.B,MKNTH,Maya Okafor,Alderbrook Design Group,Engineering Received,Not Started,11/09/2026,12/14/2026,12/08/2026,,,,12/14/2026
+MKHLL.B10.012.1132.B,MKHLL,Felix Ardila,Larkspur Network Design,Cancelled,Canceled,11/09/2026,,,,,,12/02/2026
+MKWST.C12.025.1103.A,MKWST,Tomas Eklund,Stonebridge Outside Plant,Engineering Approved,Not Started,11/10/2026,12/09/2026,,12/11/2026,,01/20/2027,12/11/2026
+MKWST.D11.014.1179.A,MKWST,Tomas Eklund,Northwind Plans & Surveys,Engineering Received,Not Started,11/10/2026,,,,,,12/14/2026
+MKRVR.A21.030.1130.A,MKRVR,Owen Castellan,Alderbrook Design Group,Cancelled,Canceled,11/10/2026,,,,,,11/19/2026
+MKRVR.C10.019.1073.B,MKRVR,Owen Castellan,Alderbrook Design Group,Engineering Approved,Permit Submitted,11/10/2026,12/07/2026,,12/08/2026,,01/19/2027,12/14/2026
+MKRVR.C23.004.1128.A,MKRVR,Owen Castellan,Alderbrook Design Group,Engineering Approved,Not Started,11/10/2026,12/10/2026,12/09/2026,12/10/2026,,02/19/2027,12/10/2026
+MKNTH.E09.025.1160.A,MKNTH,Maya Okafor,Alderbrook Design Group,Engineering Received,Not Started,11/10/2026,12/09/2026,,,,,12/09/2026
+MKNTH.E20.030.1123.A,MKNTH,Maya Okafor,Alderbrook Design Group,Engineering Approved,Not Started,11/10/2026,12/07/2026,,12/10/2026,,02/24/2027,12/10/2026
+MKHLL.C11.017.1103.A,MKHLL,Felix Ardila,Larkspur Network Design,Engineering On Hold,Not Started,11/10/2026,,,,,,12/04/2026
+MKSTH.C03.003.1065.B,MKSTH,Luis Brandt,Copperfield Engineering,Engineering in Progress,Not Started,11/10/2026,,,,,,11/10/2026
+MKWST.C02.015.1021.B,MKWST,Tomas Eklund,Stonebridge Outside Plant,Engineering Approved,Not Started,11/11/2026,12/08/2026,,12/10/2026,,01/31/2027,12/10/2026
+MKWST.B12.026.1025.A,MKWST,Tomas Eklund,Stonebridge Outside Plant,Engineering Redline,Not Started,11/11/2026,12/11/2026,12/11/2026,,,,12/11/2026
+MKEST.E14.005.1165.A,MKEST,Priya Nair,Northwind Plans & Surveys,Engineering Received,Not Started,11/11/2026,12/14/2026,,,,,12/14/2026
+MKEST.A21.005.1072.A,MKEST,Priya Nair,Northwind Plans & Surveys,Engineering Approved,Not Started,11/11/2026,12/11/2026,,12/14/2026,,02/06/2027,12/14/2026
+MKHLL.E22.009.1043.A,MKHLL,Felix Ardila,Copperfield Engineering,Engineering Approved,Permit Submitted,11/11/2026,12/01/2026,,12/02/2026,,01/11/2027,12/07/2026
+MKCTR.A15.010.1094.A,MKCTR,Grace Mbeki,Wrenfield Associates,Engineering in Progress,Not Started,11/11/2026,,,,,,11/11/2026
+MKSTH.D07.022.1001.A,MKSTH,Luis Brandt,Copperfield Engineering,Engineering Redline,Not Started,11/11/2026,12/08/2026,12/10/2026,,,,12/10/2026
+MKLKE.B13.001.1051.B,MKLKE,Hana Sorensen,Alderbrook Design Group,Engineering Redline,Not Started,11/11/2026,12/11/2026,12/14/2026,,,,12/14/2026
+MKNTH.A03.011.1013.B,MKNTH,Maya Okafor,Copperfield Engineering,Engineering Approved,Permit Submitted,11/11/2026,12/04/2026,,12/04/2026,,01/27/2027,12/09/2026
+MKWST.B02.024.1161.A,MKWST,Tomas Eklund,Stonebridge Outside Plant,Engineering Received,Not Started,11/12/2026,12/14/2026,,,,,12/14/2026
+MKEST.C07.019.1059.B,MKEST,Priya Nair,Northwind Plans & Surveys,Engineering Received,Not Started,11/12/2026,12/14/2026,,,,,12/14/2026
+MKHLL.C15.001.1065.A,MKHLL,Felix Ardila,Copperfield Engineering,Engineering Approved,Not Started,11/12/2026,12/09/2026,12/08/2026,12/11/2026,,02/05/2027,12/11/2026
+MKHLL.D04.020.1096.A,MKHLL,Felix Ardila,Copperfield Engineering,Engineering Approved,Permit Submitted,11/12/2026,12/01/2026,,12/03/2026,,01/09/2027,12/08/2026
+MKHLL.C05.003.1103.B,MKHLL,Felix Ardila,Copperfield Engineering,Engineering Approved,Permit Submitted,11/12/2026,11/30/2026,,12/07/2026,,01/18/2027,12/11/2026
+MKSTH.D24.010.1160.A,MKSTH,Luis Brandt,Copperfield Engineering,Engineering Approved,Not Started,11/12/2026,12/08/2026,12/04/2026,12/09/2026,,01/16/2027,12/09/2026
+MKNTH.A21.007.1036.B,MKNTH,Maya Okafor,Alderbrook Design Group,Engineering in Progress,Not Started,11/12/2026,,,,,,11/12/2026
+MKEST.E08.013.1130.A,MKEST,Priya Nair,Northwind Plans & Surveys,Engineering in Progress,Not Started,11/13/2026,,,,,,11/13/2026
+MKSTH.C22.026.1022.A,MKSTH,Luis Brandt,Copperfield Engineering,Engineering Received,Not Started,11/13/2026,12/14/2026,12/11/2026,,,,12/14/2026
+MKSTH.A24.008.1004.A,MKSTH,Luis Brandt,Copperfield Engineering,Engineering Received,Not Started,11/13/2026,12/09/2026,,,,,12/09/2026
+MKSTH.B01.006.1139.A,MKSTH,Luis Brandt,Copperfield Engineering,Engineering Received,Not Started,11/13/2026,12/14/2026,12/07/2026,,,,12/14/2026
+MKLKE.A15.013.1167.B,MKLKE,Hana Sorensen,Alderbrook Design Group,Engineering Received,Not Started,11/13/2026,12/10/2026,,,,,12/10/2026
+MKCTR.D07.002.1066.A,MKCTR,Grace Mbeki,Wrenfield Associates,Engineering in Progress,Not Started,11/13/2026,,,,,,11/13/2026
+MKNTH.B12.008.1164.A,MKNTH,Maya Okafor,Alderbrook Design Group,Engineering in Progress,Not Started,11/13/2026,,,,,,11/13/2026
+MKRVR.B04.022.1010.A,MKRVR,Owen Castellan,Alderbrook Design Group,Engineering On Hold,Not Started,11/16/2026,,,,,,12/04/2026
+MKLKE.B17.002.1031.A,MKLKE,Hana Sorensen,Alderbrook Design Group,Engineering Approved,Not Started,11/16/2026,12/11/2026,,12/14/2026,,01/25/2027,12/14/2026
+MKCTR.B24.010.1143.A,MKCTR,Grace Mbeki,Stonebridge Outside Plant,Engineering in Progress,Not Started,11/18/2026,,,,,,11/18/2026
+MKCTR.E20.018.1013.A,MKCTR,Grace Mbeki,Stonebridge Outside Plant,Engineering in Progress,Not Started,11/18/2026,,,,,,11/18/2026
+MKNTH.C17.001.1142.B,MKNTH,Maya Okafor,Alderbrook Design Group,Engineering in Progress,Not Started,11/18/2026,,,,,,11/18/2026
+MKCTR.B17.030.1075.A,MKCTR,Grace Mbeki,Wrenfield Associates,Engineering in Progress,Not Started,11/18/2026,,,,,,11/18/2026
+MKCTR.A23.027.1148.A,MKCTR,Grace Mbeki,Wrenfield Associates,Engineering in Progress,Not Started,11/18/2026,,,,,,11/18/2026
+MKCTR.D09.020.1041.B,MKCTR,Grace Mbeki,Wrenfield Associates,Engineering in Progress,Not Started,11/18/2026,,,,,,11/18/2026
+MKWST.A08.005.1072.A,MKWST,Tomas Eklund,Stonebridge Outside Plant,Engineering in Progress,Not Started,11/18/2026,,,,,,11/18/2026
+MKSTH.A04.010.1058.A,MKSTH,Luis Brandt,Copperfield Engineering,Engineering in Progress,Not Started,11/18/2026,,,,,,11/18/2026
+MKSTH.A08.009.1076.B,MKSTH,Luis Brandt,Copperfield Engineering,Engineering On Hold,Not Started,11/18/2026,,,,,,12/04/2026
+MKWST.D17.007.1061.A,MKWST,Tomas Eklund,Northwind Plans & Surveys,Engineering On Hold,Not Started,11/19/2026,,,,,,12/07/2026
+MKCTR.A07.015.1131.A,MKCTR,Grace Mbeki,Wrenfield Associates,Engineering in Progress,Not Started,11/19/2026,,,,,,11/19/2026
+MKWST.A11.013.1110.A,MKWST,Tomas Eklund,Stonebridge Outside Plant,Engineering On Hold,Not Started,11/19/2026,,,,,,12/11/2026
+MKNTH.B24.027.1155.A,MKNTH,Maya Okafor,Alderbrook Design Group,Engineering in Progress,Not Started,11/19/2026,,,,,,11/19/2026
+MKSTH.A05.001.1087.B,MKSTH,Luis Brandt,Copperfield Engineering,Engineering in Progress,Not Started,11/19/2026,,,,,,11/19/2026
+MKRVR.E14.008.1041.A,MKRVR,Owen Castellan,Wrenfield Associates,Engineering in Progress,Not Started,11/19/2026,,,,,,11/19/2026
+MKNTH.A20.029.1055.A,MKNTH,Maya Okafor,Alderbrook Design Group,Engineering Received,Not Started,11/19/2026,12/10/2026,,,,,12/10/2026
+MKSTH.C04.001.1057.A,MKSTH,Luis Brandt,Copperfield Engineering,Pending Executed SOW,Not Started,,,,,,,11/20/2026
+MKNTH.E03.010.1050.A,MKNTH,Maya Okafor,Alderbrook Design Group,Engineering in Progress,Not Started,11/20/2026,,,,,,11/20/2026
+MKHLL.E04.012.1066.A,MKHLL,Felix Ardila,Copperfield Engineering,Engineering in Progress,Not Started,11/20/2026,,,,,,11/20/2026
+MKCTR.C15.029.1127.A,MKCTR,Grace Mbeki,Stonebridge Outside Plant,Engineering in Progress,Not Started,11/20/2026,,,,,,11/20/2026
+MKNTH.A22.001.1001.A,MKNTH,Maya Okafor,Alderbrook Design Group,Engineering in Progress,Not Started,11/20/2026,,,,,,11/20/2026
+MKNTH.E16.008.1160.A,MKNTH,Maya Okafor,Alderbrook Design Group,Engineering in Progress,Not Started,11/20/2026,,,,,,11/20/2026
+MKCTR.C08.021.1040.A,MKCTR,Grace Mbeki,Wrenfield Associates,Engineering in Progress,Not Started,11/20/2026,,,,,,11/20/2026
+MKNTH.D14.002.1160.A,MKNTH,Maya Okafor,Alderbrook Design Group,Engineering Received,Not Started,11/20/2026,12/14/2026,,,,,12/14/2026
+MKLKE.B23.023.1131.A,MKLKE,Hana Sorensen,Alderbrook Design Group,Engineering in Progress,Not Started,11/23/2026,,,,,,11/23/2026
+MKLKE.C02.011.1151.A,MKLKE,Hana Sorensen,Alderbrook Design Group,Engineering in Progress,Not Started,11/23/2026,,,,,,11/23/2026
+MKHLL.A04.020.1016.A,MKHLL,Felix Ardila,Copperfield Engineering,Engineering On Hold,Not Started,11/24/2026,,,,,,12/07/2026
+MKLKE.E21.022.1161.B,MKLKE,Hana Sorensen,Alderbrook Design Group,Engineering in Progress,Not Started,11/24/2026,,,,,,11/24/2026
+MKLKE.C15.008.1068.A,MKLKE,Hana Sorensen,Alderbrook Design Group,Engineering in Progress,Not Started,11/24/2026,,,,,,11/24/2026
+MKLKE.C19.019.1174.B,MKLKE,Hana Sorensen,Alderbrook Design Group,Engineering in Progress,Not Started,11/24/2026,,,,,,11/24/2026
+MKCTR.C14.024.1092.B,MKCTR,Grace Mbeki,Stonebridge Outside Plant,Engineering in Progress,Not Started,11/25/2026,,,,,,11/25/2026
+MKEST.C13.011.1119.A,MKEST,Priya Nair,Northwind Plans & Surveys,Engineering in Progress,Not Started,11/25/2026,,,,,,11/25/2026
+MKSTH.C15.014.1041.A,MKSTH,Luis Brandt,Copperfield Engineering,Engineering in Progress,Not Started,11/25/2026,,,,,,11/25/2026
+MKNTH.E14.030.1024.A,MKNTH,Maya Okafor,Alderbrook Design Group,Engineering in Progress,Not Started,11/25/2026,,,,,,11/25/2026
+MKSTH.B22.009.1004.A,MKSTH,Luis Brandt,Copperfield Engineering,Engineering in Progress,Not Started,11/25/2026,,,,,,11/25/2026
+MKCTR.B19.003.1018.A,MKCTR,Grace Mbeki,Stonebridge Outside Plant,Engineering in Progress,Not Started,11/25/2026,,,,,,11/25/2026
+MKNTH.C13.028.1022.A,MKNTH,Maya Okafor,Copperfield Engineering,Engineering in Progress,Not Started,11/25/2026,,,,,,11/25/2026
+MKRVR.C02.009.1066.A,MKRVR,Owen Castellan,Wrenfield Associates,Engineering in Progress,Not Started,11/25/2026,,,,,,11/25/2026
+MKLKE.D08.023.1179.A,MKLKE,Hana Sorensen,Alderbrook Design Group,Engineering in Progress,Not Started,11/25/2026,,,,,,11/25/2026
+MKLKE.D10.003.1101.A,MKLKE,Hana Sorensen,Alderbrook Design Group,Engineering in Progress,Not Started,11/26/2026,,,,,,11/26/2026
+MKLKE.A21.029.1012.B,MKLKE,Hana Sorensen,Alderbrook Design Group,Engineering in Progress,Not Started,11/26/2026,,,,,,11/26/2026
+MKLKE.A03.030.1145.A,MKLKE,Hana Sorensen,Alderbrook Design Group,Engineering in Progress,Not Started,11/26/2026,,,,,,11/26/2026
+MKCTR.B12.012.1120.A,MKCTR,Grace Mbeki,Stonebridge Outside Plant,Engineering in Progress,Not Started,11/26/2026,,,,,,11/26/2026
+MKSTH.E23.028.1026.A,MKSTH,Luis Brandt,Copperfield Engineering,Engineering in Progress,Not Started,11/26/2026,,,,,,11/26/2026
+MKLKE.C03.013.1131.B,MKLKE,Hana Sorensen,Alderbrook Design Group,Engineering in Progress,Not Started,11/26/2026,,,,,,11/26/2026
+MKEST.D02.028.1165.B,MKEST,Priya Nair,Northwind Plans & Surveys,Engineering in Progress,Not Started,11/26/2026,,,,,,11/26/2026
+MKEST.B14.014.1079.A,MKEST,Priya Nair,Northwind Plans & Surveys,Engineering in Progress,Not Started,11/26/2026,,,,,,11/26/2026
+MKSTH.B10.028.1071.A,MKSTH,Luis Brandt,Copperfield Engineering,Engineering in Progress,Not Started,11/26/2026,,,,,,11/26/2026
+MKWST.A12.010.1123.B,MKWST,Tomas Eklund,Northwind Plans & Surveys,Engineering in Progress,Not Started,11/26/2026,,,,,,11/26/2026
+MKRVR.A10.020.1063.B,MKRVR,Owen Castellan,Wrenfield Associates,Engineering in Progress,Not Started,11/26/2026,,,,,,11/26/2026
+MKRVR.B11.024.1028.A,MKRVR,Owen Castellan,Wrenfield Associates,Engineering in Progress,Not Started,11/26/2026,,,,,,11/26/2026
+MKEST.A21.009.1032.A,MKEST,Priya Nair,Larkspur Network Design,Engineering On Hold,Not Started,11/27/2026,,,,,,12/10/2026
+MKLKE.D07.009.1063.A,MKLKE,Hana Sorensen,Alderbrook Design Group,Engineering Redline,Not Started,11/27/2026,12/14/2026,12/14/2026,,,,12/14/2026
+MKSTH.E06.007.1115.A,MKSTH,Luis Brandt,Copperfield Engineering,Engineering in Progress,Not Started,11/27/2026,,,,,,11/27/2026
+MKSTH.C14.023.1158.A,MKSTH,Luis Brandt,Copperfield Engineering,Engineering in Progress,Not Started,11/27/2026,,,,,,11/27/2026
+MKSTH.A08.010.1012.A,MKSTH,Luis Brandt,Copperfield Engineering,Engineering in Progress,Not Started,11/27/2026,,,,,,11/27/2026
+MKEST.D09.009.1111.A,MKEST,Priya Nair,Larkspur Network Design,Engineering in Progress,Not Started,11/27/2026,,,,,,11/27/2026
+MKEST.A04.017.1008.A,MKEST,Priya Nair,Larkspur Network Design,Engineering in Progress,Not Started,11/27/2026,,,,,,11/27/2026
+MKRVR.B18.023.1081.A,MKRVR,Owen Castellan,Wrenfield Associates,Engineering in Progress,Not Started,11/27/2026,,,,,,11/27/2026
+MKLKE.D01.014.1074.A,MKLKE,Hana Sorensen,Alderbrook Design Group,Engineering in Progress,Not Started,11/27/2026,,,,,,11/27/2026
+MKNTH.D19.009.1114.A,MKNTH,Maya Okafor,Alderbrook Design Group,Engineering in Progress,Not Started,11/27/2026,,,,,,11/27/2026
+MKNTH.D04.018.1158.B,MKNTH,Maya Okafor,Alderbrook Design Group,Engineering in Progress,Not Started,11/27/2026,,,,,,11/27/2026
+MKEST.E10.001.1067.A,MKEST,Priya Nair,Larkspur Network Design,Engineering in Progress,Not Started,11/30/2026,,,,,,11/30/2026
+MKWST.E04.023.1140.A,MKWST,Tomas Eklund,Northwind Plans & Surveys,Engineering in Progress,Not Started,11/30/2026,,,,,,11/30/2026
+MKNTH.C07.014.1003.A,MKNTH,Maya Okafor,Alderbrook Design Group,Engineering in Progress,Not Started,11/30/2026,,,,,,11/30/2026
+MKEST.E14.019.1081.A,MKEST,Priya Nair,Larkspur Network Design,Engineering in Progress,Not Started,12/01/2026,,,,,,12/01/2026
+MKEST.B16.002.1060.A,MKEST,Priya Nair,Larkspur Network Design,Engineering in Progress,Not Started,12/02/2026,,,,,,12/02/2026
+MKRVR.C03.001.1148.A,MKRVR,Owen Castellan,Alderbrook Design Group,Engineering in Progress,Not Started,12/02/2026,,,,,,12/02/2026
+MKRVR.E20.018.1110.A,MKRVR,Owen Castellan,Alderbrook Design Group,Engineering in Progress,Not Started,12/02/2026,,,,,,12/02/2026
+MKSTH.C08.018.1133.A,MKSTH,Luis Brandt,Copperfield Engineering,Engineering in Progress,Not Started,12/02/2026,,,,,,12/02/2026
+MKSTH.C18.007.1162.A,MKSTH,Luis Brandt,Copperfield Engineering,Engineering in Progress,Not Started,12/02/2026,,,,,,12/02/2026
+MKSTH.E05.021.1078.A,MKSTH,Luis Brandt,Larkspur Network Design,Engineering in Progress,Not Started,12/02/2026,,,,,,12/02/2026
+MKSTH.A12.014.1141.A,MKSTH,Luis Brandt,Larkspur Network Design,Engineering in Progress,Not Started,12/02/2026,,,,,,12/02/2026
+MKWST.E09.019.1008.A,MKWST,Tomas Eklund,Stonebridge Outside Plant,Engineering in Progress,Not Started,12/03/2026,,,,,,12/03/2026
+MKSTH.B15.019.1066.B,MKSTH,Luis Brandt,Copperfield Engineering,Engineering in Progress,Not Started,12/03/2026,,,,,,12/03/2026
+MKSTH.B19.013.1123.A,MKSTH,Luis Brandt,Copperfield Engineering,Engineering in Progress,Not Started,12/03/2026,,,,,,12/03/2026
+MKLKE.C19.004.1114.A,MKLKE,Hana Sorensen,Copperfield Engineering,Engineering in Progress,Not Started,12/03/2026,,,,,,12/03/2026
+MKEST.B20.026.1128.A,MKEST,Priya Nair,Larkspur Network Design,Engineering in Progress,Not Started,12/04/2026,,,,,,12/04/2026
+MKEST.B03.024.1142.A,MKEST,Priya Nair,Larkspur Network Design,Engineering in Progress,Not Started,12/04/2026,,,,,,12/04/2026
+MKWST.D14.001.1072.A,MKWST,Tomas Eklund,Northwind Plans & Surveys,Engineering in Progress,Not Started,12/04/2026,,,,,,12/04/2026
+MKSTH.D23.003.1036.B,MKSTH,Luis Brandt,Larkspur Network Design,Engineering in Progress,Not Started,12/04/2026,,,,,,12/04/2026
+MKNTH.D10.020.1030.B,MKNTH,Maya Okafor,Copperfield Engineering,Engineering in Progress,Not Started,12/04/2026,,,,,,12/04/2026
+MKLKE.B19.023.1107.A,MKLKE,Hana Sorensen,Copperfield Engineering,Engineering in Progress,Not Started,12/04/2026,,,,,,12/04/2026
+MKLKE.B19.026.1052.B,MKLKE,Hana Sorensen,Copperfield Engineering,Engineering in Progress,Not Started,12/04/2026,,,,,,12/04/2026
+MKEST.D23.009.1023.A,MKEST,Priya Nair,Larkspur Network Design,Engineering in Progress,Not Started,12/04/2026,,,,,,12/04/2026
+MKEST.E02.011.1055.B,MKEST,Priya Nair,Larkspur Network Design,Engineering in Progress,Not Started,12/04/2026,,,,,,12/04/2026
+MKEST.A13.020.1118.B,MKEST,Priya Nair,Larkspur Network Design,Engineering in Progress,Not Started,12/04/2026,,,,,,12/04/2026
+MKEST.D10.012.1060.A,MKEST,Priya Nair,Larkspur Network Design,Engineering in Progress,Not Started,12/07/2026,,,,,,12/07/2026
+MKEST.B01.001.1081.A,MKEST,Priya Nair,Larkspur Network Design,Engineering in Progress,Not Started,12/07/2026,,,,,,12/07/2026
+MKEST.B18.006.1092.A,MKEST,Priya Nair,Larkspur Network Design,Engineering in Progress,Not Started,12/07/2026,,,,,,12/07/2026
+MKSTH.C13.011.1140.A,MKSTH,Luis Brandt,Copperfield Engineering,Engineering in Progress,Not Started,12/07/2026,,,,,,12/07/2026
+MKEST.A02.019.1065.A,MKEST,Priya Nair,Larkspur Network Design,Engineering in Progress,Not Started,12/08/2026,,,,,,12/08/2026
+MKEST.D11.012.1139.A,MKEST,Priya Nair,Larkspur Network Design,Engineering in Progress,Not Started,12/08/2026,,,,,,12/08/2026
+MKSTH.D03.004.1050.A,MKSTH,Luis Brandt,Copperfield Engineering,Engineering in Progress,Not Started,12/08/2026,,,,,,12/08/2026
+MKSTH.B04.012.1146.A,MKSTH,Luis Brandt,Copperfield Engineering,Engineering in Progress,Not Started,12/08/2026,,,,,,12/08/2026
+MKSTH.B08.024.1127.B,MKSTH,Luis Brandt,Copperfield Engineering,Engineering in Progress,Not Started,12/08/2026,,,,,,12/08/2026
+MKLKE.D08.009.1130.B,MKLKE,Hana Sorensen,Alderbrook Design Group,Engineering in Progress,Not Started,12/08/2026,,,,,,12/08/2026
+MKLKE.A17.025.1060.A,MKLKE,Hana Sorensen,Alderbrook Design Group,Engineering in Progress,Not Started,12/08/2026,,,,,,12/08/2026
+MKSTH.C13.018.1094.B,MKSTH,Luis Brandt,Copperfield Engineering,Engineering in Progress,Not Started,12/08/2026,,,,,,12/08/2026
+MKSTH.B21.001.1086.A,MKSTH,Luis Brandt,Copperfield Engineering,Engineering in Progress,Not Started,12/08/2026,,,,,,12/08/2026
+MKLKE.E06.014.1023.A,MKLKE,Hana Sorensen,Copperfield Engineering,Engineering in Progress,Not Started,12/08/2026,,,,,,12/08/2026
+MKLKE.B01.009.1005.A,MKLKE,Hana Sorensen,Copperfield Engineering,Engineering in Progress,Not Started,12/08/2026,,,,,,12/08/2026
+MKNTH.E09.026.1124.B,MKNTH,Maya Okafor,Copperfield Engineering,Engineering in Progress,Not Started,12/09/2026,,,,,,12/09/2026
+MKNTH.E11.017.1040.A,MKNTH,Maya Okafor,Copperfield Engineering,Engineering in Progress,Not Started,12/09/2026,,,,,,12/09/2026
+MKEST.D19.013.1030.A,MKEST,Priya Nair,Northwind Plans & Surveys,Engineering in Progress,Not Started,12/09/2026,,,,,,12/09/2026
+MKEST.E05.025.1133.A,MKEST,Priya Nair,Larkspur Network Design,Engineering in Progress,Not Started,12/09/2026,,,,,,12/09/2026
+MKNTH.C09.019.1069.B,MKNTH,Maya Okafor,Alderbrook Design Group,Engineering in Progress,Not Started,12/09/2026,,,,,,12/09/2026
+MKSTH.B15.009.1115.A,MKSTH,Luis Brandt,Copperfield Engineering,Engineering in Progress,Not Started,12/09/2026,,,,,,12/09/2026
+MKSTH.C15.007.1015.A,MKSTH,Luis Brandt,Copperfield Engineering,Engineering in Progress,Not Started,12/09/2026,,,,,,12/09/2026
+MKEST.A16.020.1046.A,MKEST,Priya Nair,Larkspur Network Design,Engineering in Progress,Not Started,12/09/2026,,,,,,12/09/2026
+MKNTH.B15.029.1061.A,MKNTH,Maya Okafor,Alderbrook Design Group,Engineering in Progress,Not Started,12/09/2026,,,,,,12/09/2026
+MKNTH.A09.011.1026.A,MKNTH,Maya Okafor,Alderbrook Design Group,Engineering in Progress,Not Started,12/09/2026,,,,,,12/09/2026
+MKCTR.A02.013.1030.B,MKCTR,Grace Mbeki,Stonebridge Outside Plant,Engineering in Progress,Not Started,12/09/2026,,,,,,12/09/2026
+MKSTH.E12.026.1022.A,MKSTH,Luis Brandt,Copperfield Engineering,Engineering in Progress,Not Started,12/09/2026,,,,,,12/09/2026
+MKNTH.E21.008.1055.A,MKNTH,Maya Okafor,Copperfield Engineering,Engineering in Progress,Not Started,12/09/2026,,,,,,12/09/2026
+MKSTH.E02.007.1163.A,MKSTH,Luis Brandt,Larkspur Network Design,Engineering in Progress,Not Started,12/09/2026,,,,,,12/09/2026
+MKSTH.E18.022.1178.A,MKSTH,Luis Brandt,Larkspur Network Design,Engineering in Progress,Not Started,12/09/2026,,,,,,12/09/2026
+MKSTH.B23.016.1171.A,MKSTH,Luis Brandt,Larkspur Network Design,Engineering in Progress,Not Started,12/09/2026,,,,,,12/09/2026
+MKRVR.B21.002.1046.A,MKRVR,Owen Castellan,Wrenfield Associates,Engineering in Progress,Not Started,12/09/2026,,,,,,12/09/2026
+MKCTR.D15.004.1047.B,MKCTR,Grace Mbeki,Wrenfield Associates,Engineering in Progress,Not Started,12/09/2026,,,,,,12/09/2026
+MKLKE.B07.006.1032.A,MKLKE,Hana Sorensen,Copperfield Engineering,Engineering in Progress,Not Started,12/09/2026,,,,,,12/09/2026
+MKEST.E10.020.1037.A,MKEST,Priya Nair,Larkspur Network Design,Engineering in Progress,Not Started,12/09/2026,,,,,,12/09/2026
+MKCTR.E08.010.1161.A,MKCTR,Grace Mbeki,Wrenfield Associates,Engineering in Progress,Not Started,12/09/2026,,,,,,12/09/2026
+MKCTR.A22.007.1123.A,MKCTR,Grace Mbeki,Wrenfield Associates,Engineering in Progress,Not Started,12/09/2026,,,,,,12/09/2026
+MKRVR.E18.020.1001.B,MKRVR,Owen Castellan,Wrenfield Associates,Engineering in Progress,Not Started,12/10/2026,,,,,,12/10/2026
+MKRVR.B21.007.1008.A,MKRVR,Owen Castellan,Wrenfield Associates,Engineering in Progress,Not Started,12/10/2026,,,,,,12/10/2026
+MKRVR.A01.006.1076.A,MKRVR,Owen Castellan,Wrenfield Associates,Engineering in Progress,Not Started,12/10/2026,,,,,,12/10/2026
+MKSTH.D05.004.1028.A,MKSTH,Luis Brandt,Copperfield Engineering,Engineering in Progress,Not Started,12/10/2026,,,,,,12/10/2026
+MKSTH.B23.013.1059.A,MKSTH,Luis Brandt,Copperfield Engineering,Engineering in Progress,Not Started,12/10/2026,,,,,,12/10/2026
+MKSTH.C19.028.1103.A,MKSTH,Luis Brandt,Copperfield Engineering,Engineering in Progress,Not Started,12/10/2026,,,,,,12/10/2026
+MKHLL.B24.004.1126.A,MKHLL,Felix Ardila,Copperfield Engineering,Engineering in Progress,Not Started,12/10/2026,,,,,,12/10/2026
+MKSTH.D22.030.1051.A,MKSTH,Luis Brandt,Copperfield Engineering,Engineering in Progress,Not Started,12/10/2026,,,,,,12/10/2026
+MKEST.E21.014.1106.A,MKEST,Priya Nair,Northwind Plans & Surveys,Engineering in Progress,Not Started,12/10/2026,,,,,,12/10/2026
+MKSTH.E06.008.1155.A,MKSTH,Luis Brandt,Copperfield Engineering,Engineering in Progress,Not Started,12/10/2026,,,,,,12/10/2026
+MKCTR.E21.010.1070.A,MKCTR,Grace Mbeki,Stonebridge Outside Plant,Engineering in Progress,Not Started,12/10/2026,,,,,,12/10/2026
+MKRVR.E21.025.1102.A,MKRVR,Owen Castellan,Wrenfield Associates,Engineering in Progress,Not Started,12/10/2026,,,,,,12/10/2026
+MKRVR.D12.004.1106.B,MKRVR,Owen Castellan,Wrenfield Associates,Engineering in Progress,Not Started,12/10/2026,,,,,,12/10/2026
+MKCTR.C20.030.1012.A,MKCTR,Grace Mbeki,Wrenfield Associates,Engineering in Progress,Not Started,12/10/2026,,,,,,12/10/2026
+MKNTH.C15.002.1111.A,MKNTH,Maya Okafor,Alderbrook Design Group,Engineering in Progress,Not Started,12/10/2026,,,,,,12/10/2026
+MKSTH.C08.009.1176.A,MKSTH,Luis Brandt,Copperfield Engineering,Engineering in Progress,Not Started,12/10/2026,,,,,,12/10/2026
+MKNTH.C23.015.1061.A,MKNTH,Maya Okafor,Copperfield Engineering,Engineering in Progress,Not Started,12/10/2026,,,,,,12/10/2026
+MKSTH.B12.016.1075.A,MKSTH,Luis Brandt,Larkspur Network Design,Engineering in Progress,Not Started,12/10/2026,,,,,,12/10/2026
+MKRVR.B13.030.1071.A,MKRVR,Owen Castellan,Wrenfield Associates,Engineering in Progress,Not Started,12/10/2026,,,,,,12/10/2026
+MKEST.D14.009.1091.A,MKEST,Priya Nair,Northwind Plans & Surveys,Engineering in Progress,Not Started,12/10/2026,,,,,,12/10/2026
+MKLKE.E13.025.1098.B,MKLKE,Hana Sorensen,Alderbrook Design Group,Engineering in Progress,Not Started,12/10/2026,,,,,,12/10/2026
+MKEST.E03.017.1122.B,MKEST,Priya Nair,Larkspur Network Design,Engineering in Progress,Not Started,12/10/2026,,,,,,12/10/2026
+MKEST.C07.009.1037.A,MKEST,Priya Nair,Larkspur Network Design,Engineering in Progress,Not Started,12/10/2026,,,,,,12/10/2026
+MKEST.A18.024.1168.A,MKEST,Priya Nair,Larkspur Network Design,Engineering in Progress,Not Started,12/10/2026,,,,,,12/10/2026
+MKNTH.A08.001.1065.A,MKNTH,Maya Okafor,Copperfield Engineering,Engineering in Progress,Not Started,12/11/2026,,,,,,12/11/2026
+MKNTH.B01.007.1103.A,MKNTH,Maya Okafor,Copperfield Engineering,Engineering in Progress,Not Started,12/11/2026,,,,,,12/11/2026
+MKRVR.D22.020.1050.A,MKRVR,Owen Castellan,Wrenfield Associates,Engineering in Progress,Not Started,12/11/2026,,,,,,12/11/2026
+MKRVR.C03.021.1087.B,MKRVR,Owen Castellan,Wrenfield Associates,Engineering in Progress,Not Started,12/11/2026,,,,,,12/11/2026
+MKLKE.B07.015.1167.A,MKLKE,Hana Sorensen,Copperfield Engineering,Engineering in Progress,Not Started,12/11/2026,,,,,,12/11/2026
+MKCTR.E07.010.1012.A,MKCTR,Grace Mbeki,Wrenfield Associates,Engineering in Progress,Not Started,12/11/2026,,,,,,12/11/2026
+MKEST.B11.004.1041.A,MKEST,Priya Nair,Northwind Plans & Surveys,Engineering in Progress,Not Started,12/11/2026,,,,,,12/11/2026
+MKEST.C21.004.1105.A,MKEST,Priya Nair,Larkspur Network Design,Engineering in Progress,Not Started,12/11/2026,,,,,,12/11/2026
+MKSTH.B16.014.1078.A,MKSTH,Luis Brandt,Copperfield Engineering,Engineering in Progress,Not Started,12/11/2026,,,,,,12/11/2026
+MKLKE.C02.026.1171.A,MKLKE,Hana Sorensen,Alderbrook Design Group,Engineering in Progress,Not Started,12/11/2026,,,,,,12/11/2026
+MKWST.A21.009.1007.B,MKWST,Tomas Eklund,Northwind Plans & Surveys,Engineering in Progress,Not Started,12/11/2026,,,,,,12/11/2026
+MKWST.A21.007.1042.A,MKWST,Tomas Eklund,Northwind Plans & Surveys,Engineering in Progress,Not Started,12/11/2026,,,,,,12/11/2026
+MKWST.C22.005.1086.A,MKWST,Tomas Eklund,Northwind Plans & Surveys,Engineering in Progress,Not Started,12/11/2026,,,,,,12/11/2026
+MKCTR.B04.020.1046.B,MKCTR,Grace Mbeki,Stonebridge Outside Plant,Engineering in Progress,Not Started,12/11/2026,,,,,,12/11/2026
+MKEST.B01.019.1010.A,MKEST,Priya Nair,Larkspur Network Design,Engineering in Progress,Not Started,12/11/2026,,,,,,12/11/2026
+MKCTR.C13.002.1180.B,MKCTR,Grace Mbeki,Stonebridge Outside Plant,Engineering in Progress,Not Started,12/11/2026,,,,,,12/11/2026
+MKCTR.D22.028.1007.A,MKCTR,Grace Mbeki,Stonebridge Outside Plant,Engineering in Progress,Not Started,12/11/2026,,,,,,12/11/2026
+MKWST.A19.021.1131.A,MKWST,Tomas Eklund,Stonebridge Outside Plant,Engineering in Progress,Not Started,12/11/2026,,,,,,12/11/2026
+MKRVR.E15.005.1073.A,MKRVR,Owen Castellan,Wrenfield Associates,Engineering in Progress,Not Started,12/11/2026,,,,,,12/11/2026
+MKRVR.B21.022.1038.A,MKRVR,Owen Castellan,Wrenfield Associates,Engineering in Progress,Not Started,12/11/2026,,,,,,12/11/2026
+MKCTR.D11.005.1040.A,MKCTR,Grace Mbeki,Wrenfield Associates,Engineering in Progress,Not Started,12/11/2026,,,,,,12/11/2026
+MKHLL.D15.028.1006.A,MKHLL,Felix Ardila,Larkspur Network Design,Engineering in Progress,Not Started,12/11/2026,,,,,,12/11/2026
+MKNTH.E06.012.1083.A,MKNTH,Maya Okafor,Copperfield Engineering,Engineering in Progress,Not Started,12/11/2026,,,,,,12/11/2026
+MKNTH.E05.002.1172.B,MKNTH,Maya Okafor,Copperfield Engineering,Engineering in Progress,Not Started,12/11/2026,,,,,,12/11/2026
+MKHLL.A09.026.1116.A,MKHLL,Felix Ardila,Larkspur Network Design,Engineering in Progress,Not Started,12/11/2026,,,,,,12/11/2026
+MKNTH.A05.025.1138.A,MKNTH,Maya Okafor,Alderbrook Design Group,Engineering in Progress,Not Started,12/11/2026,,,,,,12/11/2026
+MKNTH.E06.004.1045.A,MKNTH,Maya Okafor,Copperfield Engineering,Engineering in Progress,Not Started,12/11/2026,,,,,,12/11/2026
+MKWST.C05.027.1168.B,MKWST,Tomas Eklund,Northwind Plans & Surveys,Engineering in Progress,Not Started,12/11/2026,,,,,,12/11/2026
+MKRVR.C18.016.1028.B,MKRVR,Owen Castellan,Wrenfield Associates,Engineering in Progress,Not Started,12/11/2026,,,,,,12/11/2026
+MKRVR.E19.024.1090.A,MKRVR,Owen Castellan,Wrenfield Associates,Engineering in Progress,Not Started,12/11/2026,,,,,,12/11/2026
+MKEST.C05.019.1042.A,MKEST,Priya Nair,Northwind Plans & Surveys,Engineering in Progress,Not Started,12/11/2026,,,,,,12/11/2026
+MKHLL.B04.022.1095.A,MKHLL,Felix Ardila,Larkspur Network Design,Engineering in Progress,Not Started,12/11/2026,,,,,,12/11/2026
+MKLKE.D09.012.1020.A,MKLKE,Hana Sorensen,Alderbrook Design Group,Engineering in Progress,Not Started,12/11/2026,,,,,,12/11/2026
+MKNTH.A14.007.1065.A,MKNTH,Maya Okafor,Copperfield Engineering,Engineering in Progress,Not Started,12/11/2026,,,,,,12/11/2026
+MKWST.B20.027.1019.A,MKWST,Tomas Eklund,Northwind Plans & Surveys,Engineering in Progress,Not Started,12/11/2026,,,,,,12/11/2026
+MKLKE.B19.020.1158.A,MKLKE,Hana Sorensen,Alderbrook Design Group,Engineering in Progress,Not Started,12/11/2026,,,,,,12/11/2026
+MKNTH.A24.010.1022.A,MKNTH,Maya Okafor,Alderbrook Design Group,Engineering in Progress,Not Started,12/11/2026,,,,,,12/11/2026
+MKRVR.E21.030.1103.A,MKRVR,Owen Castellan,Wrenfield Associates,Engineering in Progress,Not Started,12/14/2026,,,,,,12/14/2026
+MKSTH.E17.020.1164.B,MKSTH,Luis Brandt,Copperfield Engineering,Engineering in Progress,Not Started,12/14/2026,,,,,,12/14/2026
+MKCTR.A16.005.1154.A,MKCTR,Grace Mbeki,Stonebridge Outside Plant,Engineering in Progress,Not Started,12/14/2026,,,,,,12/14/2026
+MKNTH.C08.001.1031.A,MKNTH,Maya Okafor,Copperfield Engineering,Engineering in Progress,Not Started,12/14/2026,,,,,,12/14/2026
+MKCTR.C15.008.1167.A,MKCTR,Grace Mbeki,Stonebridge Outside Plant,Engineering in Progress,Not Started,12/14/2026,,,,,,12/14/2026
+MKNTH.E15.001.1111.A,MKNTH,Maya Okafor,Copperfield Engineering,Engineering in Progress,Not Started,12/14/2026,,,,,,12/14/2026
