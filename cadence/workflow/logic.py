@@ -15,10 +15,11 @@ import hashlib
 import json
 from collections import defaultdict
 from dataclasses import dataclass, field
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, date, datetime
 
 from cadence.core.models import DQIssue, ItemState, Record, WorkItem
 from cadence.core.vocab import DECISION_NOT_IN_EXPORT
+from cadence.rules.aging import add_business_days
 from cadence.rules.config import Market, MarketMap
 from cadence.workflow.model import (
     APPROVE,
@@ -47,19 +48,8 @@ GENESIS = "0" * 64
 NO_DECISION_FROM = ("Cancelled", "Engineering On Hold")
 
 
-# ---- business days ---------------------------------------------------------------------------
-
-
-def add_business_days(start: date, n: int, holidays: frozenset[date] = frozenset()) -> date:
-    """The date n working days after start (Saturday, Sunday and listed holidays skipped)."""
-    d = start
-    left = n
-    while left > 0:
-        d += timedelta(days=1)
-        if d.weekday() < 5 and d not in holidays:
-            left -= 1
-    return d
-
+# add_business_days lives in rules/aging.py (rules/ stays pure); re-exported for existing imports.
+__all__ = ["add_business_days"]
 
 # ---- which decisions are allowed -------------------------------------------------------------
 
@@ -462,6 +452,7 @@ def finish(
             )
             if f is not None:
                 update["vendor_forecast"] = f.forecast_on
+                update["due_on"] = f.forecast_on
                 update["is_stale"] = today > f.forecast_on
         n = notes.get(w.job_key)
         if n is not None:
@@ -478,6 +469,8 @@ def finish(
             )
             if d.action == SEND_BACK and it is not None and it.status == TARGET_STATUS[SEND_BACK]:
                 update["redline_due"] = d.redline_due_on
+                if d.redline_due_on is not None:
+                    update["due_on"] = d.redline_due_on
         cover = coverers.get(w.market, set())
         if cover:
             people = update.get("assignees") or update.get("watchers") or w.assignees or w.watchers

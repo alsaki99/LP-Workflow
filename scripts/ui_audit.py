@@ -56,6 +56,8 @@ PLAN = [
             ("lessons", "/lessons"),
             ("markets", "/markets"),
             ("todo", "/todo"),
+            ("board", "/board"),
+            ("board-late-vendor", "/board?court=vendor&late=1"),
             ("performance", "/performance?days=365"),
             ("more-filters", "/?court=any&older=3&status=Engineering+Received"),
         ],

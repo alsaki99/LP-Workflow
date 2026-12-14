@@ -140,6 +140,7 @@ class WorkItem(BaseModel):
     age_from: date | None
     is_stale: bool
     stale_days: int | None
+    due_on: date | None = None  # the day it becomes late (late once today is after it)
     assignees: list[str] = Field(default_factory=list)
     primary_assignee: str | None = None
     watchers: list[str] = Field(default_factory=list)

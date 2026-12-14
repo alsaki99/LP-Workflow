@@ -1162,3 +1162,99 @@ def performance(s: Session, view: DataView, cfg: AppConfig, today: date, days: i
         "open_work": open_work,
         "flow": flow,
     }
+
+
+# ---- Engineer board --------------------------------------------------------------------------
+
+BOARD_COURTS = ("engineer", "vendor", "permitting", "authority")
+BOARD_CARD_LIMIT = 40  # cards shown per column; the rest are one click away in the list
+BOARD_UNASSIGNED = "unassigned"
+
+
+def board_card(w: WorkItem) -> dict:
+    return {
+        "job_key": w.job_key,
+        "job_id": w.job_id,
+        "project_title": w.project_title,
+        "market": w.market,
+        "municipality": w.municipality,
+        "action": w.action,
+        "court": w.court,
+        "waiting_on": w.waiting_on,
+        "vendor": w.vendor,
+        "due_on": w.due_on,
+        "is_stale": w.is_stale,
+        "age_days": w.age_days,
+        "age_unit": w.age_unit,
+        "decision_sync": w.decision_sync,
+        "vendor_change": w.vendor_change,
+        "escalation_open": w.escalation_open,
+    }
+
+
+def _board_order(w: WorkItem):
+    """Due earliest first (no date last), then the longest wait, then job key."""
+    started = w.age_from.toordinal() if w.age_from is not None else 0
+    return (
+        w.due_on is None,
+        w.due_on.toordinal() if w.due_on else 0,
+        w.age_days is None,
+        started,
+        w.job_key,
+    )
+
+
+def engineer_board(
+    view: DataView,
+    cfg: AppConfig,
+    court: str | None = None,
+    market: str | None = None,
+    late_only: bool = False,
+) -> dict:
+    """One column per engineer with cards for their open jobs, earliest due first. A job sits in
+    the column of its primary engineer (the first of assignees or, for jobs held by someone else,
+    watchers), so a job in a shared market appears once. Jobs with nobody go in a last column.
+    Filters narrow the cards and the tallies together."""
+    mine = markets_of(view, cfg)
+    engineers = sorted(cfg.users.with_role("engineer"), key=lambda u: (u.name, u.id))
+    known = {u.id for u in engineers}
+    pool = [w for w in view.work_items if w.court in BOARD_COURTS]
+    if court:
+        pool = [w for w in pool if w.court == court]
+    if market:
+        pool = [w for w in pool if w.market == market]
+    if late_only:
+        pool = [w for w in pool if w.is_stale]
+    by_person: dict[str, list[WorkItem]] = defaultdict(list)
+    for w in pool:
+        people = w.assignees or w.watchers
+        who = people[0] if people and people[0] in known else BOARD_UNASSIGNED
+        by_person[who].append(w)
+
+    def column(cid: str, name: str, markets: list[str], items: list[WorkItem]) -> dict:
+        items = sorted(items, key=_board_order)
+        tally = {c: sum(1 for w in items if w.court == c) for c in BOARD_COURTS}
+        return {
+            "id": cid,
+            "name": name,
+            "markets": markets,
+            "tally": tally,
+            "late": sum(1 for w in items if w.is_stale),
+            "total": len(items),
+            "cards": [board_card(w) for w in items],
+        }
+
+    columns = [
+        column(u.id, u.name, sorted(mine.markets_for(u.id)), by_person.get(u.id, []))
+        for u in engineers
+    ]
+    if by_person.get(BOARD_UNASSIGNED):
+        columns.append(column(BOARD_UNASSIGNED, "Unassigned", [], by_person[BOARD_UNASSIGNED]))
+    open_all = [w for w in view.work_items if w.court in BOARD_COURTS]
+    return {
+        "columns": columns,
+        "total": sum(c["total"] for c in columns),
+        "late": sum(c["late"] for c in columns),
+        "markets": sorted({w.market for w in open_all}),
+        "filters": {"court": court, "market": market, "late_only": late_only},
+    }

@@ -18,6 +18,7 @@ HERE = Path(__file__).resolve().parent
 templates = Jinja2Templates(directory=str(HERE / "templates"))
 templates.env.filters.update(
     date=fmt_date,
+    short_date=lambda d: f"{d.day} {d:%b}",
     datetime=fmt_datetime,
     age=fmt_age,
     urlq=lambda s: quote(str(s), safe=""),

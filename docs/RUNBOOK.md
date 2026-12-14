@@ -169,6 +169,13 @@ the daily Engineering Export Report.
 
 ### For managers
 
+* **Engineer board** (`/board`, "Board" in the menu): one column per engineer, side by side, with a card for each
+  open job (with the engineer, the vendor, permitting or the permit authority), earliest due first. A column
+  header shows the engineer's markets and a count by who holds the jobs, plus how many are late; each count opens
+  that filtered list. A last "Unassigned" column appears when open jobs have no engineer. Filter by whose move,
+  market, or late only. A card's due date is the day the wait started plus the late threshold (business days where
+  the rule counts them); a vendor's forecast or a send-back's return date replaces it. The same numbers are at
+  `/api/manager/board`.
 * **To-do** (`/todo`, with a count in the menu): jobs nobody holds (assign them in place), markets in the export
   that nobody is linked to, decisions or vendor changes Light Plan disagrees with, re-engineering with no owner,
   late engineer jobs with no note, cover ending in the next 3 days, vendor changes waiting for Light Plan, and the

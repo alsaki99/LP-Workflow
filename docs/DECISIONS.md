@@ -275,3 +275,9 @@ One line of reasoning each. Dates are 25 Nov 2026 unless noted. "Deviation" mean
 
 - Waiting lists follow responsibility through a handoff. Vendors keep their own jobs in view downstream, and Permitting keeps assigned rejections in view during corrections. Stage rules still determine who can act.
 - The demo role picker resumes a job only after checking the incoming role's job access. The role's queue or Imports page is the fallback.
+
+## 14 December 2026 · Engineer board
+
+- The board has one column per engineer and puts each job in its primary engineer's column (the first of the assignees, or of the watchers for jobs held by someone else), so a job in a shared market appears once and column totals add up to the open jobs. Jobs with no engineer, or whose first person is not a listed engineer, go in a final Unassigned column rather than being dropped.
+- Every work item has a due date: the day its wait started plus its late threshold, in business days when its rule counts them (weekends and the rules' holidays skipped), else calendar days. It is empty when the rule has no clock. A job is late when today is after its due date, which is the same test as age above the threshold. A vendor forecast or a send-back's return date replaces the due date. `add_business_days` moved to `rules/aging.py` so the rules stay free of the workflow package.
+

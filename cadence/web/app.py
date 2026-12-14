@@ -202,6 +202,7 @@ def create_app(settings: Settings | None = None, clock: Clock | None = None) -> 
     from cadence.web.views import (
         admin,
         auth_views,
+        board,
         export,
         find,
         items,
@@ -222,6 +223,7 @@ def create_app(settings: Settings | None = None, clock: Clock | None = None) -> 
         workflow.router,  # before items: /items/<job>/decide must not be read as a job ID
         items.router,
         manager.router,
+        board.router,
         admin.router,
         lessons.router,
     ):
