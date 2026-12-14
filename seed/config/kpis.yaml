@@ -1,0 +1,9 @@
+# Targets for the Team performance page. Optional file; these are the defaults.
+# review_days:  business days to decide a submission (team decision E2: 2)
+# return_days:  business days for a vendor to return a redline (D18: 2)
+# weeks:        how many weeks of trends to draw
+# periods:      the choices for "over the last N days"
+review_days: 2
+return_days: 2
+weeks: 12
+periods: [7, 30, 90, 365]

@@ -293,3 +293,40 @@ def stages_cmd():
 
     cfg = ConfigProvider(get_settings().config_dir).get()
     typer.echo(stages_markdown(cfg.rules), nl=False)
+
+
+seed_app = typer.Typer(help="A realistic invented backlog for demos.", no_args_is_help=True)
+app.add_typer(seed_app, name="seed")
+
+
+@seed_app.command("make")
+def seed_make(
+    as_of: str = typer.Option(..., "--as-of", help="YYYY-MM-DD, the last day"),
+    out: Path = typer.Option(..., help="Folder for the daily exports and projects.csv"),
+    projects: int = typer.Option(120, help="Number of projects"),
+    days: int = typer.Option(30, help="Business days of history"),
+    seed: int = typer.Option(7),
+):
+    """Simulate every project step by step and write one export per business day."""
+    from cadence import seed as seeder
+
+    last = date.fromisoformat(as_of)
+    sim, by_day = seeder.make_days(last, projects, days, seed)
+    paths = seeder.write_exports(by_day, out)
+    final = max(by_day)
+    n = seeder.write_projects_csv(sim, final, out / "projects.csv")
+    typer.echo(
+        f"Wrote {len(paths)} daily files ({min(by_day)} to {final}) and projects.csv ({n} rows)"
+    )
+
+
+@seed_app.command("records")
+def seed_records(seed: int = typer.Option(7)):
+    """Add a few LP-Workflow records (vendor forecasts, notes) to the loaded database."""
+    from cadence import seed as seeder
+
+    reader, cfg = _reader()
+    n_f, n_n = seeder.add_workflow_records(
+        _sessions(), reader.view(), cfg.get(), SystemClock(get_settings().timezone), seed
+    )
+    typer.echo(f"Added {n_f} vendor forecasts and {n_n} notes.")

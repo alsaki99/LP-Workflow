@@ -1,4 +1,4 @@
-.PHONY: install check test fmt run db fixtures demo clean ui-audit brute-force journeys test-postgres scale image-sim
+.PHONY: install check test fmt run db fixtures demo seed-demo clean ui-audit brute-force journeys test-postgres scale image-sim
 
 install:
 	pip install -r requirements-dev.txt
@@ -28,6 +28,9 @@ fixtures:
 
 demo:
 	bash scripts/demo.sh
+
+seed-demo:  ## realistic invented backlog with 30 days of history, in data/seed.db
+	bash scripts/seed_demo.sh
 
 test-postgres:  ## needs CADENCE_TEST_POSTGRES_URL, for example postgresql+psycopg://user:pw@localhost/postgres
 	pip install -r requirements-postgres.txt

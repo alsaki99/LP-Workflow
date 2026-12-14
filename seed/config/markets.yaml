@@ -1,0 +1,43 @@
+# Market code -> engineers (first listed is primary, second is the backup) and permitting members.
+# ALL INVENTED. Codes and names do not refer to any real market.
+markets:
+  - code: MKNTH
+    name: North Harbor
+    region: East
+    engineers: [maya.okafor@example.com, luis.brandt@example.com]
+    permitting: [nora.pelletier@example.com, sam.oyelaran@example.com]
+  - code: MKSTH
+    name: South Ridge
+    region: East
+    engineers: [luis.brandt@example.com, priya.nair@example.com]
+    permitting: [sam.oyelaran@example.com]
+  - code: MKEST
+    name: Eastgate
+    region: East
+    engineers: [priya.nair@example.com, tomas.eklund@example.com]
+    permitting: [ivy.kowalczyk@example.com, nora.pelletier@example.com]
+  - code: MKWST
+    name: West Meadow
+    region: West
+    engineers: [tomas.eklund@example.com, grace.mbeki@example.com]
+    permitting: [nora.pelletier@example.com]
+  - code: MKCTR
+    name: Central Plains
+    region: West
+    engineers: [grace.mbeki@example.com, owen.castellan@example.com]
+    permitting: [sam.oyelaran@example.com, ivy.kowalczyk@example.com]
+  - code: MKRVR
+    name: Riverbend
+    region: East
+    engineers: [owen.castellan@example.com, hana.sorensen@example.com]
+    permitting: [ivy.kowalczyk@example.com]
+  - code: MKLKE
+    name: Lakeshore
+    region: West
+    engineers: [hana.sorensen@example.com, felix.ardila@example.com]
+    permitting: [nora.pelletier@example.com, sam.oyelaran@example.com]
+  - code: MKHLL
+    name: Highland Hills
+    region: West
+    engineers: [felix.ardila@example.com, maya.okafor@example.com]
+    permitting: [sam.oyelaran@example.com]

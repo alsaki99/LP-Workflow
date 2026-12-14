@@ -1,0 +1,45 @@
+# People who can sign in to the seeded demo. ALL INVENTED; ids are example.com addresses.
+# Roles: engineer, manager, permitting, vendor, admin.
+users:
+  - id: maya.okafor@example.com
+    name: Maya Okafor
+    roles: [engineer]
+  - id: luis.brandt@example.com
+    name: Luis Brandt
+    roles: [engineer]
+  - id: priya.nair@example.com
+    name: Priya Nair
+    roles: [engineer]
+  - id: tomas.eklund@example.com
+    name: Tomas Eklund
+    roles: [engineer]
+  - id: grace.mbeki@example.com
+    name: Grace Mbeki
+    roles: [engineer]
+  - id: owen.castellan@example.com
+    name: Owen Castellan
+    roles: [engineer]
+  - id: hana.sorensen@example.com
+    name: Hana Sorensen
+    roles: [engineer]
+  - id: felix.ardila@example.com
+    name: Felix Ardila
+    roles: [engineer]
+  - id: dana.whitfield@example.com
+    name: Dana Whitfield
+    roles: [manager, admin]    # the director
+  - id: ravi.lindqvist@example.com
+    name: Ravi Lindqvist
+    roles: [manager]
+  - id: nora.pelletier@example.com
+    name: Nora Pelletier
+    roles: [permitting]
+  - id: sam.oyelaran@example.com
+    name: Sam Oyelaran
+    roles: [permitting]
+  - id: ivy.kowalczyk@example.com
+    name: Ivy Kowalczyk
+    roles: [permitting]
+  - id: kai.anderssen@example.com
+    name: Kai Anderssen
+    roles: [admin]
