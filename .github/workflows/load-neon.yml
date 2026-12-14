@@ -1,10 +1,13 @@
 name: load invented data into Neon
 # Manual only. Creates LP-Workflow's tables in the Postgres database named by the repository secret
-# NEON_DATABASE_URL and loads the invented dataset (seed/, 600 projects, 8 engineers, 30 days).
+# NEON_DATABASE_URL (in the GitHub environment you name when running it) and loads the invented dataset (seed/, 600 projects, 8 engineers, 30 days).
 # Invented data only: never point this at a database holding real Light Plan data.
 on:
   workflow_dispatch:
     inputs:
+      environment:
+        description: 'The GitHub environment that holds the NEON_DATABASE_URL secret (Settings, Environments)'
+        required: true
       confirm:
         description: 'Type LOAD to create the tables and load the invented data'
         required: true
@@ -16,6 +19,7 @@ jobs:
   load:
     runs-on: ubuntu-latest
     if: ${{ github.event.inputs.confirm == 'LOAD' }}
+    environment: ${{ github.event.inputs.environment }}  # where the secret lives
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -29,7 +33,7 @@ jobs:
         env:
           RAW: ${{ secrets.NEON_DATABASE_URL }}
         run: |
-          if [ -z "$RAW" ]; then echo "Add the repository secret NEON_DATABASE_URL first."; exit 1; fi
+          if [ -z "$RAW" ]; then echo "No NEON_DATABASE_URL secret in that environment: check the name."; exit 1; fi
           URL="${RAW/#postgresql:\/\//postgresql+psycopg://}"
           URL="${URL/#postgres:\/\//postgresql+psycopg://}"
           echo "::add-mask::$URL"
