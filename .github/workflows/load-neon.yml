@@ -1,0 +1,63 @@
+name: load invented data into Neon
+# Manual only. Creates LP-Workflow's tables in the Postgres database named by the repository secret
+# NEON_DATABASE_URL and loads the invented dataset (seed/, 600 projects, 8 engineers, 30 days).
+# Invented data only: never point this at a database holding real Light Plan data.
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: 'Type LOAD to create the tables and load the invented data'
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  load:
+    runs-on: ubuntu-latest
+    if: ${{ github.event.inputs.confirm == 'LOAD' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements.txt
+      - run: pip install -r requirements.txt -r requirements-postgres.txt
+      - run: pip install -e . --no-deps
+      - name: Use the secret as the database address (masked in the log)
+        env:
+          RAW: ${{ secrets.NEON_DATABASE_URL }}
+        run: |
+          if [ -z "$RAW" ]; then echo "Add the repository secret NEON_DATABASE_URL first."; exit 1; fi
+          URL="${RAW/#postgresql:\/\//postgresql+psycopg://}"
+          URL="${URL/#postgres:\/\//postgresql+psycopg://}"
+          echo "::add-mask::$URL"
+          echo "CADENCE_DATABASE_URL=$URL" >> "$GITHUB_ENV"
+      - name: Refuse to load twice
+        run: |
+          python - <<'PY'
+          import os, sys
+          from sqlalchemy import create_engine, inspect, text
+          e = create_engine(os.environ["CADENCE_DATABASE_URL"])
+          with e.connect() as c:
+              if "imports" in inspect(c).get_table_names():
+                  n = c.execute(text("select count(*) from imports")).scalar()
+                  if n:
+                      sys.exit(f"This database already has {n} imports. Load into an empty branch instead.")
+          print("Database is empty: loading.")
+          PY
+      - name: Create tables and load the invented data
+        run: bash scripts/seed_demo.sh
+      - name: Check the counts
+        run: |
+          python - <<'PY'
+          import os
+          from sqlalchemy import create_engine, text
+          e = create_engine(os.environ["CADENCE_DATABASE_URL"])
+          with e.connect() as c:
+              print("imports:", c.execute(text("select count(*) from imports where status = 'ok'")).scalar())
+              print("rows in the latest export:", c.execute(text(
+                  "select count(*) from snapshot_records where import_id = (select max(id) from imports)"
+              )).scalar())
+          PY

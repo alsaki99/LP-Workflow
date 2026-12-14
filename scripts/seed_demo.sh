@@ -44,5 +44,9 @@ cadence seed records
 echo
 echo "Seed data ready (readable list: data/seed/projects.csv). Sign in as dana.whitfield@example.com (director)."
 echo "Start the app:"
-echo "  CADENCE_DATABASE_URL=${CADENCE_DATABASE_URL} CADENCE_CONFIG_DIR=seed/config CADENCE_IMPORT_MODE=recurring make run"
+case "$CADENCE_DATABASE_URL" in
+  sqlite*) SHOWN_URL="$CADENCE_DATABASE_URL" ;;
+  *) SHOWN_URL="<your database URL>" ;;  # never print a hosted database's password
+esac
+echo "  CADENCE_DATABASE_URL=${SHOWN_URL} CADENCE_CONFIG_DIR=seed/config CADENCE_IMPORT_MODE=recurring make run"
 echo "then open http://127.0.0.1:8000"
