@@ -236,6 +236,18 @@ async def manager_journeys(browser, base, out: Path):
         f"{len(rows_csv) - 1} vs {rows}",
     )
 
+    # 3b. the engineer board: columns side by side; a card opens its job
+    await page.goto(f"{base}/board")
+    columns = await page.locator(".board .board-col").count()
+    check("the engineer board shows engineer columns", columns >= 1, f"{columns} columns")
+    card = page.locator(".board-card a.jid").first
+    if await card.count():
+        await click_navigation(page, card)
+        await page.wait_for_load_state("networkidle")
+        check("a board card opens its job page", "/items/" in page.url, page.url)
+    else:
+        check("a board card opens its job page", False, "no cards on the board")
+
     # 5. an item from exceptions goes back to exceptions
     await page.goto(f"{base}/exceptions?code=DUPLICATE_ACTIVE_JOB_ID")
     link = page.locator("a.jid").first

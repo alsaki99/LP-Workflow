@@ -13,7 +13,7 @@ from cadence.core.vocab import (
     QUEUE_HIDDEN_COURTS,
     WAITING_COURTS,
 )
-from cadence.rules.aging import compute_age
+from cadence.rules.aging import compute_age, due_date
 from cadence.rules.assignment import assignees
 from cadence.rules.config import MarketMap
 from cadence.rules.engine import RuleSet
@@ -53,6 +53,12 @@ def build_work_items(
         )
         if age.issue:
             result.issues.append(age.issue)
+        stale_days = (
+            c.stale_days
+            if c.stale_days is not None
+            else (rules.default_stale_days if age.days is not None else None)
+        )
+        unit = c.age_unit or rules.age_unit
         si = stage_for(it)
         people = assignees(it, markets)
         who: list[str] = []
@@ -93,9 +99,8 @@ def build_work_items(
                 age_basis=age.basis_used,
                 age_from=age.from_date,
                 is_stale=age.is_stale,
-                stale_days=c.stale_days
-                if c.stale_days is not None
-                else (rules.default_stale_days if age.days is not None else None),
+                stale_days=stale_days,
+                due_on=due_date(age.from_date, stale_days, age_unit=unit, holidays=rules.holidays),
                 assignees=who,
                 primary_assignee=who[0] if who else None,
                 watchers=watchers,
@@ -104,7 +109,7 @@ def build_work_items(
                 permitting_assignees=markets.permitting_for(it.market),
                 received_on=it.engineering_received,
                 approved_on=it.engineering_approved,
-                age_unit=c.age_unit or rules.age_unit,
+                age_unit=unit,
                 waiting_on=waiting_on(c.court, it),
                 segment=jid.segment if jid else it.segment,
                 section=jid.section if jid else it.section,

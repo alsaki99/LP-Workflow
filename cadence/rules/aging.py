@@ -32,6 +32,33 @@ def business_days_between(start: date, end: date, holidays: frozenset[date]) -> 
     return days
 
 
+def add_business_days(start: date, n: int, holidays: frozenset[date] = frozenset()) -> date:
+    """The date n working days after start (Saturday, Sunday and listed holidays skipped)."""
+    d = start
+    left = n
+    while left > 0:
+        d += timedelta(days=1)
+        if d.weekday() < 5 and d not in holidays:
+            left -= 1
+    return d
+
+
+def due_date(
+    from_date: date | None,
+    threshold: int | None,
+    *,
+    age_unit: str,
+    holidays: frozenset[date] = frozenset(),
+) -> date | None:
+    """When an item becomes late: the day the clock started plus its threshold. It is late once
+    today is after this date (age > threshold). None when there is no clock."""
+    if from_date is None or threshold is None:
+        return None
+    if age_unit == "business_days":
+        return add_business_days(from_date, threshold, holidays)
+    return from_date + timedelta(days=threshold)
+
+
 def compute_age(
     item: ItemState,
     c: Classification,

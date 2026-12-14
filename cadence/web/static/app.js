@@ -80,7 +80,7 @@
   }
 
   // Filters apply as soon as a menu changes (the Apply button still works without scripts).
-  document.querySelectorAll("form[data-autosubmit] select").forEach(function (s) {
+  document.querySelectorAll("form[data-autosubmit] select, form[data-autosubmit] input[type=checkbox]").forEach(function (s) {
     s.addEventListener("change", function () {
       if (s.form.requestSubmit) { s.form.requestSubmit(); } else { s.form.submit(); }  // Safari before 16
     });

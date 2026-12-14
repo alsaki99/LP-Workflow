@@ -10,7 +10,14 @@ from fastapi.encoders import jsonable_encoder
 from cadence.core.models import User
 from cadence.rules.workitems import queue_for
 from cadence.web.deps import AppContext, ctx, require_role
-from cadence.web.queries import manager_summary, manager_todo, performance, work_item_json
+from cadence.web.queries import (
+    BOARD_COURTS,
+    engineer_board,
+    manager_summary,
+    manager_todo,
+    performance,
+    work_item_json,
+)
 
 router = APIRouter(prefix="/api/manager", tags=["manager"])
 
@@ -79,3 +86,18 @@ def todo_api(user: User = Depends(require_role("manager", "admin")), c: AppConte
         "late_without_note": [w.job_key for w in t["late_no_note"]],
         "vendor_changes_waiting": [w.job_key for w in t["vendor_waiting"]],
     }
+
+
+@router.get("/board", summary="One column per engineer with their open jobs, earliest due first")
+def board_api(
+    court: str | None = None,
+    market: str | None = None,
+    late_only: bool = False,
+    user: User = Depends(require_role("manager", "admin")),
+    c: AppContext = Depends(ctx),
+):
+    if court is not None and court not in BOARD_COURTS:
+        raise HTTPException(422, f"court must be one of {', '.join(BOARD_COURTS)}")
+    return jsonable_encoder(
+        engineer_board(c.view(), c.cfg, court or None, market or None, late_only)
+    )
