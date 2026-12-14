@@ -1,5 +1,17 @@
 # Using LP-Workflow like an engineer and a manager: what broke and what changed
 
+## Role workflow audit, 10 December 2026
+
+| Role | Workflow exercised | Improvement |
+|---|---|---|
+| Engineer | Review, send a redline, reopen a job, add notes, and find completed reviews | Correct a rejected update on the job page with the draft intact. Dated job history follows Eastern time. |
+| Vendor | Set a forecast, submit drawings and record as-builts | Follow assigned jobs in **Waiting on others** after they pass to Engineering, Permitting, or the authority. Invalid forecasts return to the same form. |
+| Permitting | Submit, record rejection or approval, refile, and record issuance | Track an assigned rejection while Engineering or the vendor works through the corrections. |
+| Manager | Prioritize work, assign unowned jobs, review team activity and export | The To-do page shows project names and keeps the selected market and section after an inline assignment. |
+| Admin | Reject an incomplete sample, import a valid sample, review the receipt and export | Run either staged sample directly from Imports or practice a manual upload. The first successful practice import locks both paths. |
+
+**Switch role** in the demo returns to the open job when the chosen role can view it. The audit uses synthetic data and the existing workflow rules.
+
 This round treated the app as a hostile, impatient user would: sign in as each role, follow every link, feed
 every page odd input, import a hostile file, break the settings while it ran, then do the real jobs (work
 through a queue, find a job from an email, chase a vendor, take a list to a meeting) in a real browser and
@@ -89,9 +101,9 @@ stated. Results first, details after.
 | Slow networks | Chromium network and CPU throttling | Slow 3G with a 4x slower CPU: first paint 1.6 s, loaded 1.9 s, 46 KB transferred, repeat visit fetches 0 of 5 files. Added compression, content-hashed immutable caching, and a per-response masked CSRF token (so compression cannot leak it) |
 | Print layout | Print emulation and a PDF | Chrome hidden, no overflow. **Found:** the data-as-of banner was missing from printouts; added a print-only line |
 | People with several roles or markets | Config variants in tests | **Found:** an engineer-manager saw everyone's work as "My list". Fixed. Access changes (market removed, user deleted, no role) take effect on the next click |
-| Firefox and Safari | Could not download them here. Checked every CSS feature against browser-support data (`doiuse`) for Firefox, Safari 15+ and iOS; reviewed the script | Added fallbacks (focus ring before Safari 15.4, colour mixing, form submit, dialog). CI now runs the journeys and audit in Chromium, Firefox and WebKit, **but that has not been run yet** |
+| Firefox and Safari | Could not download them locally. Checked every CSS feature against browser-support data (`doiuse`) for Firefox, Safari 15+ and iOS; reviewed the script | Added fallbacks (focus ring before Safari 15.4, colour mixing, form submit, dialog). As of 4 Dec, the CI journeys and audit passed in Chromium, Firefox and WebKit; see [run 47368322150](https://github.com/alsaki99/LP-Workflow/actions/runs/47368322150) |
 | Screen readers | Cannot run NVDA or VoiceOver. Read the accessibility tree and walked the pages keyboard-only | Skip link, focus rings on all 34 stops, dialog focus handling all work. **Found and fixed:** route stops did not say done or not reached, the job details had no label-to-value structure, the Find box was announced twice |
-| Docker image never built | The base image cannot be pulled here. Linted with hadolint (three findings fixed). Rebuilt the runtime by hand: only the COPY'd files, only `requirements.txt`, a non-root user, a read-only app folder | Production-mode refusal, migrate, import, digest, web server and static files all work (`scripts/simulate_image.sh`). The CI `image` job builds the real image; **not yet run** |
+| Docker image | The base image could not be pulled locally. Linted with hadolint (three findings fixed). Rebuilt the runtime by hand: only the COPY'd files, only `requirements.txt`, a non-root user, a read-only app folder | Production-mode refusal, migrate, import, digest, web server and static files work (`scripts/simulate_image.sh`). The CI image build, test image suite and runtime smoke check passed on 4 Dec; see [run 47368322150](https://github.com/alsaki99/LP-Workflow/actions/runs/47368322150) |
 | Real data | Cannot be done from here | Built `cadence profile FILE --shareable`: an export's formats, statuses, blank rates and the exceptions an import would raise, with no names, IDs or market codes |
 
 Round-two tools: `make test-postgres`, `make scale`, `make image-sim`, `cadence profile`, and the `--browser`
@@ -100,7 +112,7 @@ option on `user_journeys.py` and `ui_audit.py`.
 ## Still not covered
 
 * **Real Light Plan data.** Run `cadence profile` and `cadence reconcile` on a real export first.
-* **Real Firefox and Safari runs** (CI is configured; nobody has run it), **NVDA and VoiceOver.**
-* **The real Docker image build** (CI is configured; nobody has run it).
+* **NVDA and VoiceOver** screen-reader review.
+* **Company hosting** for the CI-tested Docker image, including persistent storage, secrets and scheduled jobs.
 * **Different markets than the placeholders**, and a data feed larger than 50,000 rows.
 * **A shared network.** There is still no real sign-in; the dev login has no passwords.

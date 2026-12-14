@@ -40,7 +40,13 @@ def _reader():
 
     s = get_settings()
     cfg = ConfigProvider(s.config_dir)
-    return Reader(_sessions(), cfg, SystemClock(s.timezone), s.stale_data_hours), cfg
+    return Reader(
+        _sessions(),
+        cfg,
+        SystemClock(s.timezone),
+        s.stale_data_hours,
+        workflow_owned=s.import_mode == "initial",
+    ), cfg
 
 
 @fixtures_app.command("make")
@@ -108,6 +114,7 @@ def _do_import(path: Path, force_backfill: bool) -> int:
         emit_removed=cfg.rules.emit_removed_events,
         capture_lessons=s.feature_lessons,
         imported_by="cli",
+        initial_only=s.import_mode == "initial",
     )
     typer.echo(f"{out.status.upper()}: {out.message}")
     return 0 if out.status in ("ok", "skipped") else 1
@@ -128,7 +135,11 @@ def import_latest():
     from cadence.ingest import SUPPORTED_SUFFIXES
     from cadence.ingest.base import taken_at_for
 
-    folder = Path(get_settings().data_dir) / "incoming"
+    settings = get_settings()
+    if settings.import_mode == "initial":
+        typer.echo("Use 'cadence import <file>' to choose the one initial export.")
+        raise typer.Exit(1)
+    folder = Path(settings.data_dir) / "incoming"
     files = sorted(
         (p for p in folder.glob("*") if p.suffix.lower() in SUPPORTED_SUFFIXES),
         key=taken_at_for,

@@ -6,17 +6,20 @@ import csv
 import io
 import json
 import re
+from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime
+from threading import Barrier
 from urllib.parse import quote
 
 import pytest
-from sqlalchemy import text
+from sqlalchemy import select, text
 
 from cadence.core.clock import FixedClock
 from cadence.core.vocab import DECISION_NOT_IN_EXPORT, EXCEPTION_CODES, EXCEPTION_HELP
 from cadence.rules.config import parse_reasons
 from cadence.store.importer import import_file
-from cadence.store.workflow import chain_problems, load_decisions
+from cadence.store.tables import CoverageChangeRow
+from cadence.store.workflow import chain_problems, end_cover, load_decisions
 from cadence.workflow.logic import (
     add_business_days,
     allowed_actions,
@@ -24,7 +27,7 @@ from cadence.workflow.logic import (
     detect_reengineering,
     verify_chain,
 )
-from tests.conftest import ADMIN, DAY3, ENGINEER, ENGINEER2, MANAGER, PERMITTING, as_user
+from tests.conftest import ADMIN, DAY3, ENGINEER, ENGINEER2, MANAGER, NOW, PERMITTING, as_user
 from tests.test_quality_dedupe import rec
 
 
@@ -278,7 +281,7 @@ def test_an_export_that_shows_the_decision_confirms_it(client, loaded, days):
     csv_rows = list(
         csv.reader(io.StringIO(as_user(client, ADMIN).get("/admin/lp-updates.csv").text.lstrip("﻿")))
     )
-    assert str(job["objectid"]) not in [r[2] for r in csv_rows[1:]]
+    assert str(job["objectid"]) not in [r[0] for r in csv_rows[1:]]
 
 
 def test_an_export_that_disagrees_raises_an_exception(client, loaded, days):
@@ -301,11 +304,9 @@ def test_the_lp_update_file_lists_pending_decisions(client):
     r = as_user(client, ADMIN).get("/admin/lp-updates.csv")
     assert r.status_code == 200 and r.headers["content-type"].startswith("text/csv")
     rows = list(csv.DictReader(io.StringIO(r.text.lstrip("﻿"))))
-    row = next(x for x in rows if x["job_id"] == job["job_id"])
-    assert (
-        row["set_status"] == "Engineering Redline" and row["set_internal_redline"] == "2026-11-24"
-    )
-    assert row["expect_status"] == "Engineering Received" and len(row["row_hash"]) == 64
+    row = next(x for x in rows if x["permitname"] == job["job_id"])
+    assert row["status"] == "Engineering Redline" and row["internal_redline"] == "11/24/2026"
+    assert row["objectid"] == str(job["objectid"])
     assert as_user(client, ENGINEER).get("/admin/lp-updates.csv").status_code == 403
 
 
@@ -403,6 +404,34 @@ def test_a_manager_adds_cover_and_the_engineer_sees_the_market(client):
     assert as_user(client, ENGINEER).get(f"/items/{enc(key)}").status_code == 403
 
 
+def test_concurrent_cover_end_records_one_end(sessions):
+    with sessions.begin() as s:
+        cover = CoverageChangeRow(
+            action="add", market="MKTB1", engineer=ENGINEER, changed_by=MANAGER, changed_at=NOW
+        )
+        s.add(cover)
+        s.flush()
+        cover_id = cover.id
+
+    barrier = Barrier(2)
+
+    def end_cover_at_once():
+        barrier.wait(timeout=10)
+        return end_cover(sessions, cover_id, MANAGER, NOW)
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        results = list(pool.map(lambda _: end_cover_at_once(), range(2)))
+
+    assert results == [True, True]
+    with sessions() as s:
+        ends = s.scalars(
+            select(CoverageChangeRow).where(
+                CoverageChangeRow.action == "end", CoverageChangeRow.ends_change_id == cover_id
+            )
+        ).all()
+    assert len(ends) == 1
+
+
 def test_cover_with_dates_only_counts_on_those_days(client):
     mktb1 = [i for i in items(client) if i["market"] == "MKTB1"][0]["job_key"]
     r = post(
@@ -471,11 +500,8 @@ def test_reopening_starts_re_engineering(client):
             io.StringIO(as_user(client, ADMIN).get("/admin/lp-updates.csv").text.lstrip("﻿"))
         )
     )
-    row = next(x for x in rows if x["job_id"] == job["job_id"])
-    assert (
-        row["clear_engineering_approved"] == "yes"
-        and row["set_status"] == "Engineering in Progress"
-    )
+    row = next(x for x in rows if x["permitname"] == job["job_id"])
+    assert row["engineering_approved"] == "" and row["status"] == "Engineering in Progress"
 
 
 def test_managers_triage_and_close_re_engineering(client):

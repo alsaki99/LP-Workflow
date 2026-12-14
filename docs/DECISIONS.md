@@ -68,6 +68,16 @@ One line of reasoning each. Dates are 25 Nov 2026 unless noted. "Deviation" mean
 
 ## Interface decisions (see docs/UI.md)
 
+* **8 Dec 2026 · Engineer review history.** My Completed Work uses approvals and send-backs recorded by the signed-in engineer. Date filters include both endpoints in Eastern time. Repeated reviews count separately, and the distinct-job total groups by source object ID. A link to the current job still requires current job access.
+* **8 Dec 2026 · Manager review history.** Team Completed Work attributes reviews to their recorded author using the current engineer directory. The team and personal reports share date, counting, and job-link behavior. Managers and admins can export both the review log and the per-engineer totals.
+* **8 Dec 2026 · Filtered downloads.** Data pages apply filters before pagination or CSV output. Downloads use the same role checks as their pages. Composite reports label each row with its section, and job exports include the job overview for context.
+* **8 Dec 2026 · Queue and job usability.** Keep list search and filters independent so choosing several filters
+  takes one submission. Show removable filters on the results page and keep the manager's broad work scope when
+  clearing them. Put the active handoff and the update shortcut above the job's technical details.
+* **7 Dec 2026 · Workflow redesign.** A role-aware navigation rail and concise page headings keep queues,
+  handoffs and oversight easy to find. IBM Plex Sans sets the interface, with Atkinson retained for job IDs.
+  The demo entry uses an original corridor photograph. Amber marks the current stage, and reduced-motion
+  preferences disable transitions.
 * **Atkinson Hyperlegible Next, vendored**, instead of a CDN font: the brief forbids external assets, and the
   face's distinct characters suit job IDs. OFL 1.1 licence is shipped beside it.
 * **One small script file** (`static/app.js`) was added, which the old "no script" CSP test forbade. The CSP is
@@ -115,14 +125,15 @@ One line of reasoning each. Dates are 25 Nov 2026 unless noted. "Deviation" mean
 * **2026-12-02 — Add the user-stories workbook with names replaced by roles.** `docs/Cadence_user_stories_review.xlsx`
   came from a team review draft that named real people and a vendor. The repository rule is no real names, so each
   was replaced by a role ("the engineering manager", "a vendor") before committing; formulas and layout are unchanged.
-* **2026-12-02 — Dependency advisories are recorded, not fixed, in the audit.** Upgrading `starlette` and `fastapi`
-  is a framework change that must be checked against the Typer and Click pins, so it is a separate task
-  (`docs/AUDIT.md`, `docs/NEXT_STEPS.md`).
+* **2026-12-02 — The web dependency advisories were fixed in a dedicated upgrade.** `pip-audit` was clean after
+  upgrading FastAPI, Starlette, multipart parsing and Jinja; Typer and Click stayed pinned. Re-run the audit
+  before release (`docs/AUDIT.md`).
 
 ## December 2026 review (see docs/PLAN.md)
 
 * **2026-12-02 — LP-Workflow will keep an immutable decision log that is the official engineering record.** Team
-  answer to D2 and D19. Append-only table, database triggers against changes, hash chain. Not built yet.
+  answer to D2 and D19. Built as an append-only table with database triggers and a hash chain; real sign-in is
+  still required to attribute a decision to a verified person.
 * **2026-12-02 — The Light Plan bot is planned, not built.** Its brief is `docs/LP_BOT.md`. AGENTS.md rule 1
   stays as written until IT approves the bot and a person changes the rule in its own pull request.
 * **2026-12-02 — Rules may set their own `age_unit`.** Engineer items go late after 2 business days while vendor
@@ -236,3 +247,31 @@ One line of reasoning each. Dates are 25 Nov 2026 unless noted. "Deviation" mean
 * **2026-12-04 — A held permit holds the whole job.** Team answer: R07 (vendor revising redline) and R08 (vendor
   designing) now exclude permit On Hold, like R04, so R12 puts the job on hold and its vendor clock stops. The route
   checks the held permit before engineering status to match. Cancelled and engineering On Hold still come first.
+* **2026-12-04 — Hosted director demo uses ephemeral synthetic data.** It has four fixed role choices, an
+  in-memory SQLite database seeded from randomized fake exports, and disabled email. This lets a director click
+  through the current workflow without exposing real exports or adding a managed database.
+* **2026-12-04 — The hosted demo requires a shared username and password.** A separate signed browser
+  cookie keeps the demo unlocked when the viewer switches roles. It expires after a credential change or
+  when its lifetime ends.
+
+## 7 December 2026 · Opening export and specialist assignment
+
+- LP-Workflow uses one successful Light Plan export to open the queue. The default initial-intake mode validates required fields and refuses a replacement snapshot even when `--force-backfill` is supplied.
+- The local decision log now drives supported status transitions. Vendor drawings return a job to engineering. Permitting records submission, the authority's decision, and issuance. After engineering reapproves a rejected permit, it is ready for a new submission. A manager can download the current state of changed jobs for manual entry into Light Plan.
+- Managers can assign a specific review across markets. The active assignee can act on that job through the existing engineering permissions. The assignment does not add that person to the market roster. Offboarded overrides fall back to current roster eligibility.
+- `CADENCE_IMPORT_MODE=recurring` is retained for historical replay and tests of the former import and reconciliation model. It is not the default for operating a new workflow.
+
+## 9 December 2026 · Demo data and manager export
+
+- The shared demo uses 21 named synthetic jobs. Its opening snapshot and practice download follow the Light Plan engineering export contract. Friendly labels stay in the demo UI while the source `project` field holds the project code.
+- The Team page downloads the current effective job records in the documented 46-field engineering-editor JSON format, scoped to the selected market. The Team report CSV and the admin change list remain available for their existing uses.
+
+## 10 December 2026 · Engineer Light Plan export
+
+- The engineer download uses the same format as the Team export. It combines the signed-in engineer's current My actions and Waiting on others tabs across markets, independent of the visible tab and its filters.
+- Every web CSV uses the engineering-editor columns in source order and includes the retained Light Plan notes and redline summary. Job-backed reports export the selected source rows. Totals, decision histories, and other workflow details remain available as Excel workbooks.
+
+## 10 December 2026 · Handoffs and demo role switching
+
+- Waiting lists follow responsibility through a handoff. Vendors keep their own jobs in view downstream, and Permitting keeps assigned rejections in view during corrections. Stage rules still determine who can act.
+- The demo role picker resumes a job only after checking the incoming role's job access. The role's queue or Imports page is the fallback.

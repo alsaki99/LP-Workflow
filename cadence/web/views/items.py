@@ -3,14 +3,21 @@
 from __future__ import annotations
 
 from collections import Counter
-from urllib.parse import parse_qsl, urlencode, urlparse
+from dataclasses import dataclass
+from datetime import date, datetime
+from urllib.parse import parse_qsl, quote, urlencode, urlparse
 
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import RedirectResponse
+from sqlalchemy import select
 
+from cadence.core.clock import BUSINESS_TZ
 from cadence.core.models import User
-from cadence.core.vocab import EXCEPTION_CODES
-from cadence.web.app import render
+from cadence.core.vocab import COURT_LABELS, EXCEPTION_CODES
+from cadence.rules.config import AppConfig
+from cadence.rules.workitems import waiting_on
+from cadence.store.convert import row_to_record
+from cadence.store.tables import SnapshotRecord
 from cadence.web.deps import AccessDenied, AppContext, ctx, current_user, require_role
 from cadence.web.queries import (
     Forbidden,
@@ -22,24 +29,40 @@ from cadence.web.queries import (
     paginate,
     redline_due,
 )
+from cadence.web.rendering import render
+from cadence.web.reporting import (
+    choices,
+    light_plan_csv,
+    matches,
+    report_date,
+    report_params,
+    wants_csv,
+    wants_xlsx,
+    xlsx_response,
+    xlsx_sections,
+)
+from cadence.workflow.logic import decision_result
 
 router = APIRouter(include_in_schema=False)
 
 BACK_LABELS = {
     "/": "the list",
+    "/queue": "the list",
     "/manager": "the team page",
+    "/manager/completed": "completed work",
     "/exceptions": "exceptions",
     "/lessons": "lessons",
     "/find": "search results",
+    "/todo": "the to-do list",
     "/reengineering": "re-engineering",
 }
 
 
-def back_link(request: Request) -> dict:
+def back_link(request: Request, list_path: str = "/", *, return_to: str = "") -> dict:
     """Where the person came from, so Back returns to the same tab, filters and page.
     Only same-site pages from a fixed list are honoured; anything else falls back to the list."""
-    default = {"url": "/", "label": "the list", "path": "/", "query": {}}
-    ref = request.query_params.get("from") or request.headers.get("referer", "")
+    default = {"url": list_path, "label": "the list", "path": list_path, "query": {}}
+    ref = return_to or request.query_params.get("from") or request.headers.get("referer", "")
     try:
         u = urlparse(ref)
     except ValueError:
@@ -52,8 +75,13 @@ def back_link(request: Request) -> dict:
     ):
         return default
     query = dict(parse_qsl(u.query, keep_blank_values=False))
+    if u.path == "/" and not query:
+        return default
     url = u.path + (f"?{urlencode(query)}" if query else "")
-    return {"url": url, "label": BACK_LABELS[u.path], "path": u.path, "query": query}
+    label = BACK_LABELS[u.path]
+    if u.path in ("/", "/queue") and query.get("tab") == "completed":
+        label = "my completed work"
+    return {"url": url, "label": label, "path": u.path, "query": query}
 
 
 KEY_DATES = (
@@ -68,10 +96,222 @@ KEY_DATES = (
     ("last_edited_date", "Last edited in LP"),
 )
 
+JOB_HISTORY_SECTIONS = (
+    ("activity", "Workflow activity"),
+    ("revisions", "Revisions"),
+    ("related", "Related Light Plan rows"),
+)
+
+
+def _history_data(data: dict, params: dict) -> dict:
+    names = data["names"]
+    start, end = report_date(params.get("start")), report_date(params.get("end"))
+
+    def include(section, when, *values):
+        day = when.astimezone(BUSINESS_TZ).date() if isinstance(when, datetime) else when
+        return (
+            params.get("section", section) == section
+            and (not start or (day and day >= start))
+            and (not end or (day and day <= end))
+            and matches(params.get("q"), *values)
+        )
+
+    revisions = [
+        (len(data["events"]) - index, e)
+        for index, e in enumerate(data["events"])
+        if include(
+            "revisions", e.occurred_on, e.kind.replace("_", " "), e.field, e.old_value, e.new_value
+        )
+    ]
+    return {
+        "timeline": [
+            r
+            for r in data["timeline"]
+            if include(
+                "activity",
+                r["at"],
+                r["what"],
+                names.get(r["by"], r["by"]),
+                r.get("sub"),
+                r.get("detail"),
+                r.get("due"),
+                r.get("forecast"),
+            )
+        ],
+        "events": [e for _, e in revisions],
+        "revisions": revisions,
+        "superseded": [
+            r
+            for r in data["superseded"]
+            if include(
+                "related", r["last_edited_date"], r["objectid"], r["status"], r["permit_status"]
+            )
+        ],
+    }
+
+
+def _job_export(data: dict, workflow_owned: bool):
+    w, item, names = data["work_item"], data["item"], data["names"]
+    record = data["effective"] if workflow_owned else item
+    escalation = data["escalation"]
+    info = (
+        ("Job ID", w.job_key),
+        ("Project", w.project_title),
+        ("Market", w.market),
+        ("Vendor", w.vendor),
+        ("Town", item.municipality),
+        ("With", w.court),
+        ("Waiting on", w.waiting_on),
+        ("Next step", w.action),
+        ("Reason", data["why"]),
+        ("Engineering status", record.status),
+        ("Permit status", record.permit_status),
+        ("Permit number", item.permit_number),
+        ("Rule", w.rule_id),
+        ("Waiting days", w.age_days),
+        ("Age unit", w.age_unit),
+        ("Late after (days)", w.stale_days),
+        ("Late", w.is_stale),
+        ("Redline due", w.redline_due),
+        ("Vendor forecast", w.vendor_forecast),
+        ("Engineers", "; ".join(name for _, name in data["assignees"])),
+        ("Watching engineers", "; ".join(name for _, name in data["watchers"])),
+        ("Permitting", "; ".join(names.get(person, person) for person in w.permitting_assignees)),
+        ("Build type", item.build_type),
+        ("Route type", item.ug_route_type),
+        ("Distance (ft)", item.total_distance_ft),
+        ("Object ID", item.objectid),
+        ("In this state since", record.first_seen_in_state),
+        ("Engineering notes", item.engineering_notes),
+        ("Redline summary", item.redline_summary),
+        ("Re-engineering stage", w.escalation_stage),
+        (
+            "Re-engineering owner",
+            names.get(escalation.owner, escalation.owner) if escalation else None,
+        ),
+    )
+    return xlsx_sections(
+        "lp-workflow-job-history.xlsx",
+        ("Job overview", ("Field", "Value"), info),
+        (
+            "Key dates",
+            ("Field", "Date"),
+            ((label, getattr(record, key)) for key, label in KEY_DATES),
+        ),
+        (
+            "Engineering route",
+            ("Stage", "With", "State", "Details"),
+            ((r["label"], r["owner"], r["state"], r.get("flag")) for r in data["route"] or []),
+        ),
+        (
+            "Data problems",
+            ("Code", "Field", "Details"),
+            ((i.code, i.field, i.message) for i in data["issues"]),
+        ),
+        (
+            "Workflow activity",
+            ("Date", "Action", "By", "Details", "Status", "Due", "Forecast"),
+            (
+                (
+                    r["at"],
+                    r["what"],
+                    names.get(r["by"], r["by"]),
+                    r.get("detail"),
+                    r.get("sub"),
+                    r.get("due"),
+                    r.get("forecast"),
+                )
+                for r in data["timeline"]
+            ),
+        ),
+        (
+            "Revisions",
+            ("Revision", "Date", "Action", "Field", "From", "To", "Object ID"),
+            (
+                (number, e.occurred_on, e.kind, e.field, e.old_value, e.new_value, e.objectid)
+                for number, e in data["revisions"]
+            ),
+        ),
+        (
+            "Related Light Plan rows",
+            ("Object ID", "Engineering status", "Permit status", "Date"),
+            (
+                (r["objectid"], r["status"], r["permit_status"], r["last_edited_date"])
+                for r in data["superseded"]
+            ),
+        ),
+        (
+            "Re-engineering",
+            ("Date", "Action", "By", "With", "Details"),
+            (
+                (
+                    r.taken_at,
+                    r.step,
+                    names.get(r.taken_by, r.taken_by),
+                    names.get(r.owner, r.owner),
+                    r.note,
+                )
+                for r in escalation.steps
+            )
+            if escalation
+            else (),
+        ),
+    )
+
+
+def _decision_previews(data: dict, cfg: AppConfig, today: date, workflow_owned: bool) -> dict:
+    item, work = data["effective"], data["work_item"]
+    previews = {}
+    people = {
+        "engineer": work.assignees or work.watchers,
+        "permitting": work.permitting_assignees,
+    }
+    for action, _, _ in data["actions"]:
+        result = decision_result(item, action, today, workflow_owned=workflow_owned)
+        next_work = cfg.rules.classify(result)
+        owners = people.get(next_work.court, ())
+        recipient = (
+            ", ".join(data["names"].get(person, person) for person in owners)
+            if owners
+            else waiting_on(next_work.court, result)
+        )
+        previews[action] = {
+            "court": next_work.court,
+            "owner": recipient if recipient != COURT_LABELS.get(next_work.court) else None,
+            "next_action": next_work.action,
+            "status": result.status if result.status != item.status else None,
+            "permit_status": result.permit_status
+            if result.permit_status != item.permit_status
+            else None,
+        }
+    return previews
+
 
 @router.get("/items/{job_key:path}")
 def item_page(
     request: Request, job_key: str, user: User = Depends(current_user), c: AppContext = Depends(ctx)
+):
+    return render_job_page(request, job_key, user, c)
+
+
+@dataclass(frozen=True)
+class JobFormError:
+    panel: str
+    message: str
+    reason_code: str = ""
+    reason_text: str = ""
+    forecast_on: str = ""
+
+
+def render_job_page(
+    request: Request,
+    job_key: str,
+    user: User,
+    c: AppContext,
+    *,
+    return_to: str = "",
+    form_error: JobFormError | None = None,
+    status: int = 200,
 ):
     view = c.view()
     with c.sessions() as s:
@@ -83,17 +323,48 @@ def item_page(
             raise AccessDenied(
                 "This job is in a market you are not assigned to. Ask a manager if you need access."
             ) from None
-    back = back_link(request)
-    steps = neighbours(user, view, c.cfg, job_key, back["query"]) if back["path"] == "/" else None
+    back = back_link(
+        request, "/queue" if c.settings.auth_mode == "demo" else "/", return_to=return_to
+    )
+    params = report_params(request, "q", "section", "start", "end")
+    d.update(_history_data(d, params))
+    if form_error and form_error.panel:
+        available = {action for action, _, _ in d["actions"]}
+        if d["can_forecast"]:
+            available.add("forecast")
+        if d["can_act"]:
+            available.add("note")
+        if form_error.panel not in available:
+            form_error = JobFormError("", form_error.message)
+    if form_error is None and wants_csv(request):
+        return light_plan_csv((d["effective"],), c.clock.now())
+    if form_error is None and wants_xlsx(request):
+        return _job_export(d, c.settings.import_mode == "initial")
+    steps = (
+        neighbours(user, view, c.cfg, job_key, back["query"])
+        if back["path"] in ("/", "/queue") and back["query"].get("tab") != "completed"
+        else None
+    )
     today = c.clock.today()
     extra = {
         "key_dates": KEY_DATES,
         "back": back,
         "steps": steps,
+        "decision_previews": _decision_previews(d, c.cfg, today, view.workflow_owned),
         "redline_due_preview": redline_due(c.cfg, d["effective"], today),
         "today": today,
+        "job_url": f"/items/{quote(job_key, safe='')}",
+        "form_error": form_error,
+        "report_fields": (
+            ("q", "Search job history", None),
+            ("section", "History section", JOB_HISTORY_SECTIONS),
+            ("start", "From", "date"),
+            ("end", "Through", "date"),
+        ),
+        "report_params": params,
+        "report_keep": {"from": back["url"]},
     }
-    return render(request, "item.html", d | extra)
+    return render(request, "item.html", d | extra, status)
 
 
 @router.get("/exceptions")
@@ -111,6 +382,46 @@ def exceptions_page(
     with c.sessions() as s:
         everything = list_exceptions(s, view)
         rows = list_exceptions(s, view, code=code, market=market)
+    params = report_params(request, "code", "market", "field", "q")
+    query, field = params.get("q"), params.get("field")
+    rows = [
+        r
+        for r in rows
+        if (not field or r["field"] == field)
+        and matches(
+            query, r["job_id"], r["objectid"], r["code"], r["market"], r["field"], r["message"]
+        )
+    ]
+    if wants_csv(request):
+        objectids = {r["objectid"] for r in rows}
+        records = [item for item in view.effective.values() if item.objectid in objectids]
+        unmatched = objectids - {item.objectid for item in records} - {None}
+        if unmatched and view.import_id is not None:
+            with c.sessions() as s:
+                snapshots = s.scalars(
+                    select(SnapshotRecord).where(
+                        SnapshotRecord.import_id == view.import_id,
+                        SnapshotRecord.objectid.in_(unmatched),
+                    )
+                )
+                records.extend(row_to_record(row) for row in snapshots)
+        return light_plan_csv(records, c.clock.now())
+    if wants_xlsx(request):
+        return xlsx_response(
+            "lp-workflow-exceptions.xlsx",
+            ("Code", "Job ID", "Object ID", "Market", "Field", "What happened"),
+            (
+                (
+                    r["code"],
+                    r["job_key"] or r["job_id"],
+                    r["objectid"],
+                    r["market"],
+                    r["field"],
+                    r["message"],
+                )
+                for r in rows
+            ),
+        )
     counts = Counter(r["code"] for r in everything)
     shown, page, pages = paginate(rows, page_number(page))
     return render(
@@ -124,6 +435,12 @@ def exceptions_page(
             "pages": pages,
             "code": code,
             "market": market,
-            "markets": sorted({r["market"] for r in everything if r["market"]}),
+            "report_params": params,
+            "report_fields": (
+                ("q", "Search exceptions", None),
+                ("code", "Code", choices(EXCEPTION_CODES)),
+                ("market", "Market", choices(r["market"] for r in everything)),
+                ("field", "Field", choices(r["field"] for r in everything)),
+            ),
         },
     )

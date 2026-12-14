@@ -24,6 +24,16 @@
   }
   applyDensity(readDensity());
 
+  // Keep the menu visible at desktop sizes and let the native disclosure handle narrow screens.
+  var navigation = document.querySelector("details.nav-disclosure");
+  if (navigation) {
+    var narrow = window.matchMedia("(max-width: 900px)");
+    function syncNavigation() { navigation.open = !narrow.matches; }
+    syncNavigation();
+    if (narrow.addEventListener) { narrow.addEventListener("change", syncNavigation); }
+    else { narrow.addListener(syncNavigation); }
+  }
+
   document.addEventListener("click", function (e) {
     var t = e.target.closest ? e.target.closest("button, a") : null;
     if (!t) { return; }
@@ -56,10 +66,17 @@
     }
   });
 
-  // On phones the filters start folded away unless some are already applied.
-  var fold = document.querySelector("details.filter-fold");
-  if (fold && window.matchMedia("(max-width: 720px)").matches && fold.getAttribute("data-filtered") !== "1") {
-    fold.removeAttribute("open");
+  var listOptions = document.querySelector("details.list-options");
+  if (listOptions) {
+    document.addEventListener("click", function (e) {
+      if (listOptions.open && !listOptions.contains(e.target)) { listOptions.open = false; }
+    });
+    listOptions.addEventListener("keydown", function (e) {
+      if (e.key === "Escape" && listOptions.open) {
+        listOptions.open = false;
+        listOptions.querySelector("summary").focus();
+      }
+    });
   }
 
   // Filters apply as soon as a menu changes (the Apply button still works without scripts).
@@ -68,6 +85,24 @@
       if (s.form.requestSubmit) { s.form.requestSubmit(); } else { s.form.submit(); }  // Safari before 16
     });
   });
+
+  document.querySelectorAll("form[data-custom-reason]").forEach(function (form) {
+    var reason = form.elements.reason_code;
+    if (!reason) { return; }
+    var note = form.elements.reason_text;
+    var label = form.querySelector("[data-custom-reason-label]");
+    function syncReason() {
+      var custom = reason.value === "other";
+      note.required = custom;
+      note.setCustomValidity(custom && note.value && !note.value.trim() ? "Enter the reason for this update." : "");
+      label.textContent = custom ? "Details (required)" : "Details (optional)";
+    }
+    reason.addEventListener("change", syncReason);
+    note.addEventListener("input", syncReason);
+    syncReason();
+  });
+  var formError = document.querySelector("[data-job-form-error]");
+  if (formError) { formError.focus(); }
 
   // Keyboard: j/k move through rows, Enter or o opens, / searches, ? shows help.
   var rows = Array.prototype.slice.call(document.querySelectorAll("table.grid[data-rows] tbody tr"));

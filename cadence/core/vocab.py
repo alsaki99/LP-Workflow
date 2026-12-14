@@ -42,7 +42,7 @@ COURT_LABELS = {
 }
 WAITING_COURTS = ("vendor", "permitting", "authority")
 QUEUE_HIDDEN_COURTS = ("excluded", "done")
-ROLES = ("engineer", "manager", "permitting", "admin")
+ROLES = ("engineer", "manager", "permitting", "vendor", "admin")
 
 MISSING_REQUIRED_FIELD = "MISSING_REQUIRED_FIELD"
 BAD_DATE = "BAD_DATE"

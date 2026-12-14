@@ -5,6 +5,7 @@ Content-Security-Policy stays `'self'` only and no visitor data leaves the netwo
 
 | Asset | Version | Licence | Source | File |
 |---|---|---|---|---|
+| IBM Plex Sans (variable, Latin) | 5.3.1 (`@fontsource-variable/ibm-plex-sans`) | SIL Open Font License 1.1 | https://github.com/IBM/plex | `fonts/ibm-plex-sans-latin-wght-normal.woff2`, `licenses/ibm-plex-sans-OFL.txt` |
 | Atkinson Hyperlegible Next (variable, Latin) | 5.3.0 (`@fontsource-variable/atkinson-hyperlegible-next`) | SIL Open Font License 1.1 | https://github.com/googlefonts/atkinson-hyperlegible-next | `fonts/atkinson-hyperlegible-next-latin-wght.woff2`, `licenses/atkinson-hyperlegible-next-OFL.txt` |
 | Lucide icons (29 of them, as one sprite) | 1.72.0 (`lucide-static`) | ISC | https://lucide.dev | `icons.svg`, `licenses/lucide-ISC.txt` |
 

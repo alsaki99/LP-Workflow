@@ -21,7 +21,7 @@ def item(job_key: str, user: User = Depends(current_user), c: AppContext = Depen
             raise HTTPException(404, "No such item") from None
         except Forbidden:
             raise HTTPException(403, "This item is outside your markets") from None
-    it = d["item"]
+    it = d["effective"] if view.workflow_owned else d["item"]
     return {
         "job_key": d["work_item"].job_key,
         "work_item": d["work_item"].model_dump(mode="json"),

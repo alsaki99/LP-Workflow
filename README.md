@@ -1,5 +1,7 @@
 # LP-Workflow
 
+For a hosted, synthetic director preview, see [the Vercel demo guide](docs/VERCEL_DEMO.md).
+
 (Formerly called Cadence. The Python package, the `cadence` command and the `CADENCE_*` settings keep that
 name so existing setups keep working; `lp-workflow` is the same command.)
 
@@ -32,9 +34,12 @@ It also keeps records Light Plan does not:
 as exported files (`.json`, `.csv` or `.xlsx`). Decisions go out as a **Light Plan update file**
 (`cadence lp-updates`) for a person, or a future bot (`docs/LP_BOT.md`), to apply.
 
-> **Status: built and tested on synthetic data only.** Not yet run against a real export, and has no real
-> sign-in (dev login only), so a decision does not yet prove who made it. Read `docs/RUNBOOK.md` section 1
+> **Status: built and tested on synthetic data only.** Not yet run against a real export, and has no company
+> sign-in (local dev and hosted demo role selection only), so a decision does not yet prove who made it. Read `docs/RUNBOOK.md` section 1
 > before letting anyone use it, `docs/PLAN.md` for what was built from the review, and `docs/NEXT_STEPS.md`.
+
+New to the project? Use the [reading map](docs/INDEX.md) for a guided tour of the application, code paths,
+operational limits and developer tools.
 
 ## Quick start
 
@@ -143,21 +148,24 @@ Dockerfile, docker-compose.yml   the container image and its scheduled jobs
 
 ## Security model
 
-* No real sign-in yet. The dev login has no passwords, and `CADENCE_ENV=production` refuses to start.
+* The hosted director demo uses a shared username and password with temporary synthetic data. Local development keeps its role picker, and production refuses development sign-in.
   Run locally only. See `docs/RUNBOOK.md`.
 * Access is checked on the server for every page and endpoint; engineers only ever get their own markets.
 * CSRF tokens on every form, a strict same-origin Content-Security-Policy (no inline script or style),
   security headers, no external assets (fonts and icons are vendored), no telemetry.
 * Logs contain job IDs and counts only, never note or reason text. Secrets come only from environment variables.
-* Everything LP-Workflow records itself (decisions, forecasts, notes, coverage, re-engineering) is append-only:
-  the database refuses changes and deletions, and `cadence decisions verify` checks the decision chain.
+* Workflow history (decisions, forecasts, notes, coverage, re-engineering and assignments) is append-only:
+  the database refuses changes and deletions. Saved views are editable personal preferences. The command
+  `cadence decisions verify` checks the decision chain.
 
 ## Documentation
 
 | File | Contents |
 |---|---|
+| `docs/INDEX.md` | Guided reading order and map of the main code paths |
 | `AGENTS.md` | Instructions for an AI (or new developer) continuing this work |
 | `docs/DEVELOPMENT.md` | Architecture, code map, development workflow and safety boundaries |
+| `docs/GRAPHIFY.md` | Local code graph setup and privacy-safe commands |
 | `docs/NEXT_STEPS.md` | Prioritized roadmap and what is known to be unfinished |
 | `docs/PROGRESS.md` | The 30 chunks of the original brief and where each lives |
 | `docs/RUNBOOK.md` | Setup, config, importing, reconcile, digests, backups, scheduling, limits |

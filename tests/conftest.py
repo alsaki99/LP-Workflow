@@ -71,6 +71,7 @@ def settings(tmp_path, database_url) -> Settings:
         _env_file=None,
         env="test",
         auth_mode="none",
+        import_mode="recurring",  # existing snapshot reconciliation tests exercise this mode
         secret_key="test-secret-key-0123456789",
         database_url=database_url,
         config_dir=ROOT / "config",

@@ -7,26 +7,55 @@ from datetime import date, datetime
 
 APPROVE, SEND_BACK, REOPEN = "approve", "send_back", "reopen"
 ACTIONS = (APPROVE, SEND_BACK, REOPEN)
+SUBMIT_DRAWINGS, RECEIVE_AS_BUILTS = "submit_drawings", "receive_as_builts"
+SUBMIT_PERMIT, APPROVE_PERMIT = "submit_permit", "approve_permit"
+REJECT_PERMIT, ISSUE_PERMIT = "reject_permit", "issue_permit"
 ACTION_LABELS = {
     APPROVE: "Approve",
     SEND_BACK: "Send back with a redline",
     REOPEN: "Reopen for re-engineering",
+    SUBMIT_DRAWINGS: "Submit drawings for engineering review",
+    SUBMIT_PERMIT: "Record permit submission",
+    APPROVE_PERMIT: "Record authority approval",
+    REJECT_PERMIT: "Record authority rejection",
+    ISSUE_PERMIT: "Record permit issuance",
+    RECEIVE_AS_BUILTS: "Record as-built receipt",
 }
-ACTION_PAST = {APPROVE: "Approved", SEND_BACK: "Sent back", REOPEN: "Reopened"}
+ACTION_PAST = {
+    APPROVE: "Approved",
+    SEND_BACK: "Sent back",
+    REOPEN: "Reopened",
+    SUBMIT_DRAWINGS: "Drawings submitted for review",
+    SUBMIT_PERMIT: "Permit submitted",
+    APPROVE_PERMIT: "Authority approved",
+    REJECT_PERMIT: "Authority rejected",
+    ISSUE_PERMIT: "Permit issued",
+    RECEIVE_AS_BUILTS: "As-builts received",
+}
 # What Light Plan should show once a decision is applied (docs/LP_BOT.md).
 TARGET_STATUS = {
     APPROVE: "Engineering Approved",
     SEND_BACK: "Engineering Redline",
     REOPEN: "Engineering in Progress",
+    SUBMIT_DRAWINGS: "Engineering Received",
 }
+TARGET_PERMIT_STATUS = {
+    SUBMIT_PERMIT: "Permit Submitted",
+    APPROVE_PERMIT: "Permit Approved",
+    REJECT_PERMIT: "Permit Rejected",
+    ISSUE_PERMIT: "Permit Issued",
+}
+UPDATES_WITH_REASON = (SEND_BACK, REOPEN, REJECT_PERMIT)
 OTHER = "other"  # the reason choice that takes the person's own words
 
 # Sync with Light Plan, worked out from the exports (never stored on the decision itself).
 PENDING, CONFIRMED, CONTRADICTED = "pending", "confirmed", "contradicted"
+RECORDED = "recorded"
 SYNC_LABELS = {
     PENDING: "Waiting for Light Plan",
     CONFIRMED: "Confirmed by a Light Plan export",
     CONTRADICTED: "Light Plan shows something else",
+    RECORDED: "Recorded in LP-Workflow",
 }
 
 # Re-engineering stages (docs/PLAN.md). Closed and re-approved end an escalation.
@@ -71,6 +100,8 @@ class Forecast:
     forecast_on: date
     entered_by: str
     entered_at: datetime
+    decision_id: int | None = None
+    vendor_assignment_id: int | None = None
 
 
 @dataclass(frozen=True)

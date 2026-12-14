@@ -450,6 +450,16 @@ def test_tabs_by_role_and_hidden_courts(cfg, clock):
     }
 
 
+def test_a_permitting_assignment_does_not_hide_actions_for_a_users_vendor_role(cfg, clock):
+    user = cfg.users.get(PERMITTING).model_copy(
+        update={"roles": ["permitting", "vendor"], "vendor": "Vendor A"}
+    )
+    work = next(w for w in _items(cfg, clock) if w.court == "vendor").model_copy(
+        update={"vendor": user.vendor, "permitting_assignees": [user.id]}
+    )
+    assert queue_for(user, [work], "actions") == [work]
+
+
 def test_items_without_age_sort_last():
     from cadence.core.models import WorkItem
 

@@ -18,4 +18,5 @@ venv/
 .idea/
 ui-report/
 .ui-cache/
+graphify-out/
 .claude/worktrees/

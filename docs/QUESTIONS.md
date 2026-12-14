@@ -3,10 +3,9 @@
 Nothing here blocks the build; each one changes config or one adapter, not the design. Items marked
 **(handover §12)** are the decisions the handover already left open.
 
-The user-stories workbook (`docs/Cadence_user_stories_review.xlsx`) holds a wider list of 27 decisions (D1 to D27)
-for the team review, covering scope, ownership, vendors, sign-in and rollout. Several restate the questions below
-(for example its D15 and D16 and questions 2 and 5 here). After the review, record each answer in this file or in
-`config/` so there is one list.
+The December user-stories review workbook (`docs/Cadence_user_stories_review.xlsx`) records 27 decisions (D1 to
+D27). Answers agreed in that review are summarized below; this file and `config/` are the current sources for
+remaining questions and rules.
 
 ## Answered in the December 2026 review
 
@@ -66,9 +65,8 @@ The plan that follows from these is `docs/PLAN.md`.
 
 ## Decisions for the team (handover §12)
 
-1. **Who owns "Permit Rejected while Engineering Approved" (rule R05)?** Currently the engineer
-   ("Respond to permit rejection"). In the demo data 17 of 400 items sit here. If permitting owns the
-   response, change `court` on R05 in `config/rules.yaml`; no code changes.
+1. ~~Who owns "Permit Rejected while Engineering Approved" (rule R05)?~~ Answered in the December manager
+   review: the job returns to engineering, and the engineer sends it back with a redline. See M4 above.
 2. **Real market codes and the market-to-engineer map** (`config/markets.yaml`, placeholders today).
    Also: how do the three "ZZZ" catch-all codes map to the 7 or 8 real markets? Who covers when an
    engineer is out? (Today every engineer listed for a market is assigned; first is primary.)
@@ -80,7 +78,8 @@ The plan that follows from these is `docs/PLAN.md`.
    Microsoft Graph? (The code ships a file backend and an SMTP backend; Graph is not built.)
 5. **Hosting and single sign-on.** `CADENCE_ENV=production` refuses to start until an SSO `AuthProvider`
    exists (see `docs/RUNBOOK.md`, "Before real users").
-6. **Calendar days or business days for ages?** `age_unit` in `rules.yaml` (holidays list included).
+6. ~~Calendar days or business days for ages?~~ Answered: each rule sets its own age unit; business-day ages
+   skip weekends only. The team chose not to maintain a holiday calendar (`rules.yaml` `holidays` stays empty).
 7. **The lesson reason tags** in `config/lesson_tags.yaml` are placeholders.
 
 ## From the swimlanes (for the workflow coordinator)
@@ -94,8 +93,8 @@ The plan that follows from these is `docs/PLAN.md`.
     rejection. Does a permit rejection use the same fields (internal redline date, IR notes)?
 12. Who writes the response letter today, and where is it stored? (The diagram says "we should".)
 13. "Vendor invoices us" sits in the GIS lane. Who provides GDBs, and who handles the invoice?
-14. Where does the 48-hour redline return target live? The diagram records an internal redline date and
-    an estimated approval date, but no vendor return due date.
+14. ~~Where does the 48-hour redline return target live?~~ Answered: the vendor redline clock is fixed at two
+    business days in `config/rules.yaml` R07.
 15. Is "Engineering in Progress" really one status for due diligence, PO and polygons? Do engineers
     need those split out?
 16. What does a cancelled row followed by a new row with the same job ID mean: a replacement?
@@ -103,16 +102,17 @@ The plan that follows from these is `docs/PLAN.md`.
 
 ## Things this build does not do (by design, from the handover)
 
-* No write-back to Light Plan, no approve/reject buttons, no redline due dates, no mailbox intake, no AI.
-* No SharePoint links or folder creation, no manager digest.
-* No SSO. No Microsoft Graph email.
+* No direct write-back to Light Plan, no LP login/API/browser automation, no mailbox intake, and no AI-based
+  analysis. Approve, send-back and reopen actions are recorded in LP-Workflow's local decision log; a person
+  can download an update file, but no bot applies it to Light Plan.
+* No SharePoint links or folder creation, and no manager digest.
+* No SSO. No Microsoft Graph email. The development login is not suitable for shared use.
 
-## Things I could not verify in this build environment
+## Checks that still need a real environment or data
 
-* **The Docker image was not built.** Docker is not available where this was built. The `Dockerfile`,
-  `docker-compose.yml` and `scripts/ci_docker.sh` are written and the compose file parses, and the app
-  was run from an `/app`-style copy of the source, but run `scripts/ci_docker.sh` on a machine with
-  Docker before relying on the image.
+* **Company hosting.** GitHub Actions built and smoke-tested the Docker image on 4 Dec 2026
+  ([run 47368322150](https://github.com/alsaki99/LP-Workflow/actions/runs/47368322150)); the approved host,
+  persistent storage, secrets and scheduled jobs have not been validated.
 * **Real data.** Everything was built and tested on synthetic data. The four review gates in
   `docs/PROGRESS.md` still need a person with the real export.
 * **Daily-report buckets.** `cadence reconcile` approximates the daily report's buckets from export fields. The

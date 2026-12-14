@@ -76,7 +76,7 @@ jobs:
       - name: Start the app on demo data
         run: |
           bash scripts/demo.sh
-          CADENCE_DATABASE_URL=sqlite:///data/demo.db nohup uvicorn cadence.web.app:create_app --factory --port 8000 > server.log 2>&1 &
+          CADENCE_IMPORT_MODE=recurring CADENCE_DATABASE_URL=sqlite:///data/demo.db nohup uvicorn cadence.web.app:create_app --factory --port 8000 > server.log 2>&1 &
           for i in $(seq 40); do curl -s localhost:8000/health && break; sleep 0.5; done
       - run: python scripts/user_journeys.py --browser ${{ matrix.browser }} --base-url http://127.0.0.1:8000
       - run: python scripts/ui_audit.py --browser ${{ matrix.browser }} --base-url http://127.0.0.1:8000

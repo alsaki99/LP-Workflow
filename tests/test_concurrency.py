@@ -26,6 +26,7 @@ def procenv(settings, sessions, tmp_path):
         **os.environ,
         "CADENCE_ENV": "test",
         "CADENCE_AUTH_MODE": "none",
+        "CADENCE_IMPORT_MODE": settings.import_mode,
         "CADENCE_SECRET_KEY": "x" * 32,
         "CADENCE_DATABASE_URL": settings.database_url,
         "CADENCE_CONFIG_DIR": str(ROOT / "config"),

@@ -4,22 +4,21 @@ How to set LP-Workflow up, feed it real exports, check its numbers and run it da
 
 ## 1. Before real users: the sign-in caveat
 
-LP-Workflow has **no real sign-in yet**. The only provider is the dev login: a page where anyone picks a
-user from `config/users.yaml`, with no password. That is on purpose for the MVP (single sign-on is a
-later `AuthProvider`), and it has two consequences:
+LP-Workflow has **no company sign-in yet**. Local development uses a no-password page where anyone picks
+a user from `config/users.yaml`; company single sign-on is still a later `AuthProvider`. A separate hosted
+director demo is available only with synthetic data:
 
-* `CADENCE_ENV=production` **refuses to start**, because production with dev login is unsafe. Nothing
-  can run in production mode until an SSO provider is added in `cadence/web/auth.py`.
-* Anyone who can reach the app can become any user, including an admin. So:
-  * run it **only on your own machine** (`127.0.0.1`), or on a private network you fully trust;
-  * do **not** put it on a shared server or share a link to it while real data is loaded;
-  * `docker-compose.yml` publishes the port on `127.0.0.1` only for this reason.
+* `CADENCE_ENV=production` refuses the local `dev` login. Hosted demo mode is a separate opt-in that
+  requires an in-memory SQLite database, disabled email, a long secret and an HTTPS base URL.
+* The shared demo login opens the Admin, Engineer, Manager, Permitting, and Vendor personas. Admin can
+  practice the opening import with a supplied sample file. The first success locks the exercise in that browser. Demo data is temporary, and actions never reach Light Plan.
+* Never load real exports or share this public demo link for real work. Use an approved identity provider
+  and persistent data store before a company deployment.
 
-* **Decisions name whoever is signed in.** With the dev login that proves nothing, so the decision log is
-  only an official record once real sign-in exists. Until then treat decisions as a trial.
+* **Decisions name whoever is signed in.** The shared demo login identifies a sample persona. Treat demo decisions as a trial until individual company sign-in is available.
 
-Treat the whole thing as a local tool until SSO exists. IT will also need to approve anything that
-stores or serves real Light Plan data.
+Treat the director preview as a synthetic demonstration, and the rest of the app as a local tool until SSO
+exists. IT will also need to approve anything that stores or serves real Light Plan data.
 
 ## 2. Setup
 
@@ -72,12 +71,13 @@ Every setting is an environment variable (or a line in `.env`) with the `CADENCE
 
 | Variable | Default | What it does |
 |---|---|---|
-| `ENV` | `dev` | `dev`, `test` or `production`. Production refuses to start while only the dev login exists |
+| `ENV` | `dev` | `dev`, `test` or `production`. Production refuses `AUTH_MODE=dev` |
 | `SECRET_KEY` | none | Signs sessions and form tokens. Required outside `test`; 16 or more characters in production. All workers must share it |
 | `DATABASE_URL` | `sqlite:///data/cadence.db` | SQLite file or `postgresql+psycopg://...` (section 11) |
 | `CONFIG_DIR`, `DATA_DIR`, `OUTBOX_DIR` | `config`, `data`, `outbox` | Where config files, imports (`data/incoming/`) and digest files live |
-| `AUTH_MODE` | `dev` | `dev` login; `none` is for tests only; `sso` is reserved and refuses to start |
+| `AUTH_MODE` | `dev` | `dev` login; `demo` is the synthetic hosted preview; `none` is for tests; `sso` is reserved |
 | `BASE_URL` | `http://localhost:8000` | Used for links in digests. An `https://` value also marks session cookies secure |
+| `AI_ANALYSIS_URL` | empty | Optional HTTPS URL for the separate AI Analysis app |
 | `STALE_DATA_HOURS` | `30` | Age of the latest import after which every page and digest warns |
 | `EMAIL_BACKEND` | `file` | `file`, `smtp` or `disabled` |
 | `EMAIL_FROM`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_STARTTLS` | `cadence@example.com`, empty, `587`, empty, empty, `true` | SMTP relay details (only with `EMAIL_BACKEND=smtp`) |
@@ -87,23 +87,20 @@ Every setting is an environment variable (or a line in `.env`) with the `CADENCE
 | `MAX_UPLOAD_MB` | `20` | Largest file the Imports page accepts |
 | `SESSION_HOURS` | `12` | Idle time before signing in again (section 11) |
 
-## 4. Importing real files
+## 4. Opening the workflow from Light Plan
 
-Real exports never go into the repository or into any AI tool. Do this on your own machine:
+Use the approved Light Plan export for the opening queue. Keep it in approved storage outside the repository and AI tools. On the workflow host, run:
 
 ```bash
 cadence import "path/to/engineering_editor-MM-DD-YYYY_HH_MM_SS.json"
 ```
 
-* Files must be imported **oldest first**. The date comes from the file name; otherwise from the file's
-  modified time. An older file is refused unless you pass `--force-backfill`.
-* The same file twice is skipped, not an error. Failed imports are rolled back and recorded.
+* Initial intake closes after the first successful import. Failed imports are recorded and may be corrected and retried.
 * `.csv` and `.xlsx` files with the same column names work too.
 * Or sign in as an admin and use the **Imports** page (up to 20 MB).
-* To import a folder: copy files to `data/incoming/` and run `cadence import-latest`.
+* After opening the queue, record job progress in LP-Workflow. **Download Light Plan CSV** exports the selected job records with the same columns and dates as the engineering-editor JSON, including the source engineering notes and redline summaries. On Team, the download follows the selected market. The admin **Light Plan update file** exports changed jobs for manual entry. Summary and history downloads use Excel.
 
-**Start archiving the daily export now.** History (how long an item has been in a state, what changed)
-only exists from the first import onward.
+Historical exports can still be replayed against a separate test database with `CADENCE_IMPORT_MODE=recurring`. In that mode, load exports oldest first or use `cadence import-latest`.
 
 ## 5. Check the numbers before anyone sees a screen
 
@@ -265,14 +262,11 @@ Each job is a separate command that exits when it finishes; there is no schedule
 Schedule them from outside:
 
 ```cron
-# crontab: import after the daily export lands, then send digests
-30 9 * * 1-5  cd /path/to/cadence && docker compose run --rm importer
+# crontab: send a digest once the workflow is running
 45 9 * * 1-5  cd /path/to/cadence && docker compose run --rm digest
 ```
 
-On a company container host, use its scheduled-job feature to run the same two commands
-(`cadence import-latest`, `cadence digest run`). Decide the time with the team: a digest sent before
-the day's export is imported shows yesterday's data and will carry the stale-data warning.
+On a company container host, use its scheduled-job feature to run `cadence digest run`. Decide the time with the team based on when people update the workflow.
 
 `scripts/ci_docker.sh` builds the image and runs `config check` and the full test suite inside it.
 **The real build has not been run** (no registry access where this was built). `make image-sim` rebuilds what the

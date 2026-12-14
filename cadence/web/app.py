@@ -2,18 +2,16 @@
 
 from __future__ import annotations
 
-import hashlib
 import logging
 import time
 from pathlib import Path
-from urllib.parse import quote, urlencode, urlparse
+from urllib.parse import urlencode, urlparse
 
 from fastapi import FastAPI, Request
 from fastapi.exception_handlers import http_exception_handler, request_validation_exception_handler
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
-from fastapi.templating import Jinja2Templates
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.middleware.gzip import GZipMiddleware
@@ -21,104 +19,48 @@ from starlette.middleware.sessions import SessionMiddleware
 
 from cadence import __version__
 from cadence.core.clock import Clock, SystemClock
-from cadence.core.vocab import COURT_LABELS, EXCEPTION_HELP
-from cadence.format import fmt_age, fmt_date, fmt_datetime
 from cadence.services import ConfigProvider, Reader
 from cadence.settings import Settings, get_settings
-from cadence.store.db import make_engine, make_session_factory
-from cadence.web.auth import DevAuthProvider, NoAuthProvider
+from cadence.store.db import create_all, make_engine, make_session_factory
+from cadence.web import rendering as _rendering
+from cadence.web.auth import DemoAuthProvider, DevAuthProvider, NoAuthProvider
+from cadence.web.demo_access import protect_demo
 from cadence.web.deps import (
     AccessDenied,
     AppContext,
     CsrfFailed,
     LoginRequired,
     RoleRequired,
-    csrf_token,
+)
+from cadence.web.reporting import (
+    choices,
+    light_plan_csv,
+    matches,
+    report_params,
+    wants_csv,
+    wants_xlsx,
+    xlsx_response,
 )
 
 HERE = Path(__file__).resolve().parent
 log = logging.getLogger("cadence.web")
 
+# Preserve the app module's existing helper names for callers and tests.
+STATIC_HASHES = _rendering.STATIC_HASHES
+_heat = _rendering._heat
+_jid = _rendering._job_id_parts
+_lower = _rendering._lower
+_meter = _rendering._meter
+_permit = _rendering._permit
+_sentence = _rendering._sentence
+_static_hashes = _rendering._static_hashes
+asset = _rendering.asset
+render = _rendering.render
+templates = _rendering.templates
+
 CSP = (
     "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; "
     "form-action 'self'; frame-ancestors 'none'; base-uri 'self'; object-src 'none'"
-)
-
-templates = Jinja2Templates(directory=str(HERE / "templates"))
-templates.env.filters.update(
-    date=fmt_date,
-    datetime=fmt_datetime,
-    age=fmt_age,
-    urlq=lambda s: quote(str(s), safe=""),
-    court=lambda c: COURT_LABELS.get(c, c),
-    dict_merge=lambda a, b: {**a, **b},
-    dict_clean=lambda d: {k: v for k, v in d.items() if v},
-)
-
-
-def _sentence(v) -> str:
-    t = str(v or "")
-    return t[:1].upper() + t[1:].lower()
-
-
-def _lower(v) -> str:
-    return str(v or "").lower()
-
-
-def _permit(v) -> str:
-    """'Permit Rejected' -> 'permit rejected'; 'Not Started' -> 'permit not started'."""
-    t = str(v or "").lower()
-    return t if t.startswith("permit") else f"permit {t}"
-
-
-def _jid(key: str) -> dict:
-    base, _, dup = str(key).partition("#")
-    head, _, rest = base.partition(".")
-    return {
-        "market": head,
-        "rest": ("." + rest) if rest else "",
-        "parts": rest.split(".") if rest else [],
-        "dup": dup,
-    }
-
-
-def _heat(n: int, biggest: int) -> str:
-    if not n:
-        return "zero"
-    ratio = n / max(biggest, 1)
-    return "h4" if ratio > 0.75 else "h3" if ratio > 0.5 else "h2" if ratio > 0.25 else "h1"
-
-
-def _meter(age, stale_days) -> float:
-    if age is None or not stale_days:
-        return 0.0
-    return round(min(age / stale_days, 1.0) * 100, 1)
-
-
-templates.env.filters.update(
-    sentence=_sentence, lower=_lower, jid=_jid, heat=_heat, meter=_meter, permit=_permit
-)
-
-
-def _static_hashes() -> dict[str, str]:
-    root = HERE / "static"
-    return {
-        p.relative_to(root).as_posix(): hashlib.sha1(p.read_bytes()).hexdigest()[:10]  # noqa: S324 - cache key only
-        for p in root.rglob("*")
-        if p.is_file()
-    }
-
-
-STATIC_HASHES = _static_hashes()
-
-
-def asset(name: str) -> str:
-    """A static file's address with its content hash, so it can be cached forever and still update."""
-    return f"/static/{name}?v={STATIC_HASHES.get(name, '0')}"
-
-
-templates.env.globals.update(
-    asset=asset, urlencode=urlencode, EXCEPTION_HELP=EXCEPTION_HELP, version=__version__
 )
 
 
@@ -176,35 +118,19 @@ def check_startup(settings: Settings) -> None:
         raise StartupError("Refusing to start: CADENCE_SECRET_KEY must be 16+ characters.")
     if settings.auth_mode == "sso":
         raise StartupError("CADENCE_AUTH_MODE=sso is reserved and not built yet.")
-
-
-def _todo_count(c, user, view) -> int | None:
-    """The number next to To-do in the menu (managers only)."""
-    if not user or not view or not user.has_role("manager", "admin"):
-        return None
-    from cadence.web.queries import todo_count  # imported here: queries imports nothing from app
-
-    return todo_count(view, c.cfg)
-
-
-def render(request: Request, name: str, context: dict | None = None, status: int = 200):
-    c: AppContext = request.app.state.ctx
-    user = c.auth.current_user(request)
-    view = c.view() if user else None
-    base = {
-        "request": request,
-        "user": user,
-        "csrf": csrf_token(request),
-        "data_as_of": view.data_as_of if view else None,
-        "data_is_stale": view.data_is_stale if view else False,
-        "has_data": bool(view and view.import_id),
-        "feature_lessons": c.settings.feature_lessons,
-        "stale_hours": c.settings.stale_data_hours,
-        "config_problem": (c.config.error if user and user.has_role("admin") else None),
-        "nav": request.url.path,
-        "todo_count": _todo_count(c, user, view),
-    }
-    return templates.TemplateResponse(request, name, base | (context or {}), status_code=status)
+    if settings.auth_mode == "demo":
+        if settings.database_url not in {"sqlite://", "sqlite:///:memory:"}:
+            raise StartupError("Demo mode requires a process-local SQLite database.")
+        if settings.email_backend != "disabled":
+            raise StartupError("Demo mode requires CADENCE_EMAIL_BACKEND=disabled.")
+        if settings.env == "production" and not settings.base_url.startswith("https://"):
+            raise StartupError("Hosted demo mode requires an https CADENCE_BASE_URL.")
+        if settings.env == "production" and not settings.demo_username.strip():
+            raise StartupError("Hosted demo mode requires CADENCE_DEMO_USERNAME.")
+        if settings.env == "production" and (
+            settings.demo_password is None or not settings.demo_password.get_secret_value().strip()
+        ):
+            raise StartupError("Hosted demo mode requires CADENCE_DEMO_PASSWORD.")
 
 
 def create_app(settings: Settings | None = None, clock: Clock | None = None) -> FastAPI:
@@ -215,9 +141,29 @@ def create_app(settings: Settings | None = None, clock: Clock | None = None) -> 
     sessions = make_session_factory(engine)
     config = ConfigProvider(settings.config_dir)
     config.get()  # fail fast on bad config
-    reader = Reader(sessions, config, clock, settings.stale_data_hours)
+    project_titles = None
+    if settings.auth_mode == "demo":
+        from cadence.demo import seed_demo_state
+        from cadence.demo_scenarios import scenario_titles
+
+        create_all(engine)
+        seed_demo_state(sessions, settings, clock)
+        project_titles = scenario_titles()
+    reader = Reader(
+        sessions,
+        config,
+        clock,
+        settings.stale_data_hours,
+        workflow_owned=settings.import_mode == "initial",
+        project_titles=project_titles,
+    )
     users_fn = lambda: config.get().users  # noqa: E731
-    auth = NoAuthProvider(users_fn) if settings.auth_mode == "none" else DevAuthProvider(users_fn)
+    if settings.auth_mode == "none":
+        auth = NoAuthProvider(users_fn)
+    elif settings.auth_mode == "demo":
+        auth = DemoAuthProvider(users_fn)
+    else:
+        auth = DevAuthProvider(users_fn)
 
     app = FastAPI(
         title="LP-Workflow",
@@ -232,8 +178,10 @@ def create_app(settings: Settings | None = None, clock: Clock | None = None) -> 
         reader.view()
     except Exception as e:  # an empty or not-yet-migrated database must not stop the app starting
         log.warning("could not warm the view at startup: %s", type(e).__name__)
-    app.add_middleware(SecurityHeaders)
     session_seconds = max(1, int(settings.session_hours * 3600))
+    if settings.auth_mode == "demo" and settings.demo_password:
+        protect_demo(app, settings, session_seconds)
+    app.add_middleware(SecurityHeaders)
     app.add_middleware(SlidingSession, max_age=session_seconds)
     app.add_middleware(
         SessionMiddleware,
@@ -289,6 +237,96 @@ def create_app(settings: Settings | None = None, clock: Clock | None = None) -> 
             "data_is_stale": view.data_is_stale,
             "config_ok": reader.config.error is None,
         }
+
+    if settings.auth_mode == "demo":
+        from cadence.demo_scenarios import SCENARIOS
+
+        @app.get("/demo-scenarios", include_in_schema=False)
+        def demo_scenarios(request: Request):
+            params = report_params(request, "q", "group", "persona")
+            groups = {
+                group: [
+                    case
+                    for case in cases
+                    if params.get("persona", case.persona) == case.persona
+                    and matches(params.get("q"), case.title, case.job_id, case.task, case.persona)
+                ]
+                for group, cases in SCENARIOS.items()
+                if params.get("group", group) == group
+            }
+            if wants_csv(request):
+                codes = {case.job_id for cases in groups.values() for case in cases}
+                records = (item for item in reader.view().items.values() if item.job_id in codes)
+                return light_plan_csv(records, clock.now())
+            if wants_xlsx(request):
+                return xlsx_response(
+                    "lp-workflow-test-scenarios.xlsx",
+                    ("Category", "Project", "Job ID", "Start as", "What to try"),
+                    (
+                        (group, case.title, case.job_id, case.persona, case.task)
+                        for group, cases in groups.items()
+                        for case in cases
+                    ),
+                )
+            return render(
+                request,
+                "demo_scenarios.html",
+                {
+                    "scenario_groups": {group: cases for group, cases in groups.items() if cases},
+                    "report_params": params,
+                    "report_fields": (
+                        ("q", "Search test scenarios", None),
+                        ("group", "Category", choices(SCENARIOS)),
+                        (
+                            "persona",
+                            "Start as",
+                            choices(case.persona for cases in SCENARIOS.values() for case in cases),
+                        ),
+                    ),
+                },
+            )
+
+    @app.get("/ai-analysis", include_in_schema=False)
+    def ai_analysis(request: Request):
+        projects = (
+            ("Cedar Ridge", "MKTA1", "Permit review", "ROW response is the next milestone"),
+            ("Pine Creek", "MKTB1", "Engineering review", "A vendor redline is in progress"),
+            ("Harbor Point", "MKTC1", "Vendor design", "Design package is being prepared"),
+            (
+                "Juniper Heights",
+                "MKTA1",
+                "GDBs and as-builts",
+                "Closeout documents are outstanding",
+            ),
+        )
+        params = report_params(request, "q", "market", "stage")
+        selected = [
+            r
+            for r in projects
+            if params.get("market", r[1]) == r[1]
+            and params.get("stage", r[2]) == r[2]
+            and matches(params.get("q"), *r)
+        ]
+        if wants_csv(request) or wants_xlsx(request):
+            return xlsx_response(
+                "lp-workflow-analysis-samples.xlsx",
+                ("Project", "Market", "Stage", "Finding"),
+                selected,
+            )
+        return render(
+            request,
+            "analysis.html",
+            {
+                "analysis_url": settings.ai_analysis_url,
+                "projects": selected,
+                "report_params": params,
+                "report_fields": (
+                    ("q", "Search sample projects", None),
+                    ("market", "Market", choices(r[1] for r in projects)),
+                    ("stage", "Stage", choices(r[2] for r in projects)),
+                ),
+            },
+        )
 
     def wants_json(request: Request) -> bool:
         return request.url.path.startswith("/api/")

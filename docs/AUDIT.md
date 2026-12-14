@@ -1,4 +1,31 @@
-# Repository audit: 2 December 2026
+# Repository audit
+
+## Follow-up audit (4 Dec 2026)
+
+The worktree is based on `main` commit `eed69fb`. The latest upstream Actions run passed all six jobs
+([run 47368322150](https://github.com/alsaki99/LP-Workflow/actions/runs/47368322150)); it covers that commit,
+and the follow-up branch commit `b9cd60b` also passed all six jobs ([run 47373137435](https://github.com/alsaki99/LP-Workflow/actions/runs/47373137435)).
+The branch run includes the readability changes described below.
+
+* Graphify's code-only scan covered 123 source files (1,740 nodes, 5,255 edges) and found no circular imports.
+  Generated files remain local under ignored `graphify-out/`.
+* A code review found that two concurrent coverage-end requests could both pass the existence check. The check
+  and append now use the store's cross-worker lock, with a concurrent regression test.
+* Shared template rendering moved out of the app factory, removing the app/views import cycle and making the
+  view dependency direction explicit.
+
+### Local verification after the follow-up changes
+
+* Ruff check and format: passed.
+* `pip-audit -r requirements-dev.txt`: no known vulnerabilities.
+* Full local test suite: passed after fixing a Windows-incompatible chart date format and preserving the
+  app module's existing filter aliases. The focused regressions and repository hygiene test also passed.
+* CI reported a non-blocking Node.js 20 deprecation notice for `actions/checkout@v4` and
+  `actions/setup-python@v5`; the runner forced Node.js 24 and all jobs passed.
+
+---
+
+## Historical audit (2 Dec 2026)
 
 A whole-repository check of the code, tooling, dependencies and documentation, done on synthetic data
 only. Use it as the starting list for the next hardening round. Fixed items are marked; everything else
@@ -34,8 +61,9 @@ is a finding for a person to decide.
    | `fastapi` | 0.104.1 | 0.109.1 (one advisory) |
 
    `python-multipart` parses the admin file upload (`/admin/imports`) and `jinja2` renders every page, so
-   these are on live code paths. Exposure today is limited because the app is local-only, but the dev login
-   lets anyone who can reach it become an admin, so do not skip this before any shared use. `pytest` 7.4.3
+   these are on live code paths. Local development remains local-only. The hosted director demo is public,
+   but exposes only four fixed roles over synthetic, in-memory data and has no admin login. Never load real
+   exports into it. `pytest` 7.4.3
    (development only) has two advisories. **Not changed in this audit**: moving `starlette` and `fastapi`
    past their pinned versions is a framework upgrade, and the Typer 0.9 and Click 8.1.7 constraint
    (`docs/DECISIONS.md`) must be re-checked with it. Upgrade in one dedicated change, pick releases at

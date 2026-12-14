@@ -3,9 +3,10 @@
 {%- endmacro %}
 
 {# A job ID with its structure visible: the market leads, the rest recedes. #}
-{% macro jid(key, link=false) -%}
+{% macro jid(key, link=false, title=none, href=none) -%}
 {% set p = key|jid -%}
-{% if link %}<a class="jid" href="/items/{{ key|urlq }}">{% else %}<span class="jid">{% endif -%}
+{% if link %}<a class="jid" href="{{ href or ('/items/' ~ (key|urlq)) }}">{% else %}<span class="jid">{% endif -%}
+{% if title %}<span class="job-name">{{ title }}</span>{% endif -%}
 <span class="jid-m">{{ p.market }}</span><span class="jid-r">{% for part in p.parts %}.<wbr>{{ part }}{% endfor %}</span>
 {%- if p.dup %} <span class="jid-dup">duplicate row {{ p.dup }}</span>{% endif -%}
 {% if link %}</a>{% else %}</span>{% endif %}
@@ -32,6 +33,54 @@
   {% if page < pages %}<a class="btn btn-sm" href="?{{ urlencode(params | dict_merge({'page': page + 1})) }}" rel="next">Next{{ icon('chevron-right') }}</a>{% else %}<span class="btn btn-sm is-disabled" aria-disabled="true">Next{{ icon('chevron-right') }}</span>{% endif %}
 </nav>
 {% endif %}
+{%- endmacro %}
+
+{% macro download_csv(params, label='Download Light Plan CSV', path='') -%}
+<a class="btn" href="{{ path }}?{{ urlencode(params | dict_merge({'format': 'csv'})) }}">{{ icon('download') }}{{ label }}</a>
+{%- endmacro %}
+
+{% macro download_workbook(params, label, path='') -%}
+<a class="btn" href="{{ path }}?{{ urlencode(params | dict_merge({'format': 'xlsx'})) }}">{{ icon('download') }}{{ label }}</a>
+{%- endmacro %}
+
+{% macro report_tools(fields, params, keep={}, show_csv=true, workbook_label=none, path='') -%}
+<form class="report-tools filters" method="get"{% if path %} action="{{ path }}"{% endif %} aria-label="Filter this report">
+  {% for name, value in keep.items() %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
+  {% for name, title, options in fields %}
+  <label for="report-{{ name }}">{{ title }}
+    {% if options is none %}<input id="report-{{ name }}" type="search" name="{{ name }}" value="{{ params.get(name, '') }}" maxlength="200">
+    {% elif options == 'date' %}<input id="report-{{ name }}" type="date" name="{{ name }}" value="{{ params.get(name, '') }}">
+    {% else %}<select id="report-{{ name }}" name="{{ name }}"><option value="">All</option>{% for value, text in options %}<option value="{{ value }}"{% if params.get(name) == value %} selected{% endif %}>{{ text }}</option>{% endfor %}</select>{% endif %}
+  </label>
+  {% endfor %}
+  <div class="filter-actions">
+    <button type="submit" class="btn btn-primary">Apply filters</button>
+    {% if params %}<a class="btn btn-ghost" href="{{ path }}?{{ urlencode(keep) }}">Clear filters</a>{% endif %}
+    {% if show_csv %}{{ download_csv(keep | dict_merge(params), path=path) }}{% endif %}
+    {% if workbook_label %}{{ download_workbook(keep | dict_merge(params), workbook_label, path=path) }}{% endif %}
+  </div>
+</form>
+{%- endmacro %}
+
+{% macro job_form_error(error) -%}
+<p class="alert alert-error job-form-error" role="alert" tabindex="-1" data-job-form-error>{{ icon('triangle-alert') }}<span>{{ error.message }}</span></p>
+{%- endmacro %}
+
+{% macro work_tabs(tab, params, counts, user) -%}
+<nav class="tabs" aria-label="Lists">
+  <a href="?{{ urlencode(params | dict_merge({'tab': 'actions', 'page': 1})) }}"{% if tab == 'actions' %} aria-current="page"{% endif %}>
+    {{ 'Permitting actions' if user.has_role('permitting') and not user.has_role('engineer') else 'My actions' }} <span class="count">{{ counts.actions }}</span></a>
+  <a href="?{{ urlencode(params | dict_merge({'tab': 'waiting', 'page': 1})) }}"{% if tab == 'waiting' %} aria-current="page"{% endif %}>
+    Waiting on others <span class="count">{{ counts.waiting }}</span></a>
+  {% if user.has_role('engineer') %}<a href="?tab=completed"{% if tab == 'completed' %} aria-current="page"{% endif %}>My Completed Work</a>{% endif %}
+</nav>
+{%- endmacro %}
+
+{% macro team_tabs(tab) -%}
+<nav class="tabs" aria-label="Team views">
+  <a href="/manager"{% if tab == 'overview' %} aria-current="page"{% endif %}>Overview</a>
+  <a href="/manager/completed"{% if tab == 'completed' %} aria-current="page"{% endif %}>Completed Work</a>
+</nav>
 {%- endmacro %}
 
 {# The engineering route: six stops, with the job's position marked. #}

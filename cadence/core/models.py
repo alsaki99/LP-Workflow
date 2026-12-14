@@ -145,6 +145,7 @@ class WorkItem(BaseModel):
     watchers: list[str] = Field(default_factory=list)
     stage: str | None = None
     stage_flag: str | None = None
+    project_title: str | None = None
     age_unit: str = "calendar_days"
     waiting_on: str | None = None  # who holds it, for vendor, permitting and authority items
     segment: str | None = None  # job ID parts (MARKET.PROJECT.SEGMENT.SECTION.LETTER)
@@ -180,6 +181,7 @@ class User(BaseModel):
     id: str
     name: str
     roles: list[str]
+    vendor: str | None = None
 
     def has_role(self, *roles: str) -> bool:
         return any(r in self.roles for r in roles)

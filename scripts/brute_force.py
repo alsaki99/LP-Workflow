@@ -142,8 +142,10 @@ def looks_broken(path: str, r: httpx.Response) -> list[str]:
         out.append(f"server error {r.status_code}")
     if "Traceback" in body or "jinja2." in body or "sqlalchemy." in body:
         out.append("stack trace or internals shown")
+    disposition = r.headers.get("content-disposition", "").split(";", 1)[0].strip().lower()
+    attachment = r.is_success and disposition == "attachment"
     if not path.startswith(("/api/", "/export", "/health")) and r.status_code < 500:
-        if "json" in ct and r.status_code != 303:
+        if "json" in ct and r.status_code != 303 and not attachment:
             out.append(f"raw JSON ({r.status_code}) on a web page")
     return out
 
