@@ -8,7 +8,7 @@
 </a>
 {% endmacro %}
 {% macro nav_link(href, label, glyph, active=false, count=none) %}
-<a href="{{ href }}"{% if active %} aria-current="page"{% endif %}>{{ icon(glyph) }}{{ label }}{% if count %} <span class="count">{{ count }}</span>{% endif %}</a>
+<a href="{{ href }}"{% if active %} aria-current="{{ 'page' if active is sameas true else active }}"{% endif %}>{{ icon(glyph) }}{{ label }}{% if count %} <span class="count">{{ count }}</span>{% endif %}</a>
 {% endmacro %}
 <!doctype html>
 <html lang="en"{% if density == 'compact' %} class="compact-rows"{% endif %}>
@@ -38,14 +38,17 @@
         <div class="nav-group">
           <span class="nav-label">Work</span>
           {% if user.has_role('engineer', 'permitting', 'vendor') %}{{ nav_link('/queue' if demo_mode else '/', 'My list', 'list-checks', nav == '/queue' or (nav == '/' and (not demo_mode or request.url.query))) }}{% endif %}
+          {% if workflow_owned and user.has_role('engineer') %}{{ nav_link('/recap', 'End-of-day recap', 'clock', nav == '/recap') }}{% endif %}
           {% if user.has_role('engineer', 'manager', 'admin') %}{{ nav_link('/reengineering', 'Re-engineering', 'pencil-ruler', nav == '/reengineering') }}{% endif %}
         </div>
         {% if user.sees_everything %}
         <div class="nav-group">
           <span class="nav-label">Team</span>
           {{ nav_link('/manager', 'Overview', 'users', nav == '/manager') }}
-          {{ nav_link('/board', 'Workload', 'rows-4', nav == '/board') }}
-          {% if todo_count is not none %}{{ nav_link('/todo', 'To-do', 'list-checks', nav == '/todo', todo_count) }}{% endif %}
+          {{ nav_link('/board', 'Workload', 'rows-4', 'location' if nav.startswith('/board/') else nav == '/board') }}
+          {{ nav_link('/manager/changes', 'Changes', 'rows-3', nav == '/manager/changes') }}
+          {% if workflow_owned %}{{ nav_link('/reconciliation', 'Light Plan verification', 'rows-3', nav == '/reconciliation') }}{% endif %}
+          {% if todo_count is not none %}{{ nav_link('/todo', 'To-do', 'list-checks', 'location' if nav.startswith(('/intake/cases', '/follow-ups')) else nav == '/todo', todo_count) }}{% endif %}
           {{ nav_link('/manager/completed', 'Completed Work', 'circle-check', nav == '/manager/completed') }}
         </div>
         {% endif %}
@@ -53,7 +56,7 @@
         <div class="nav-group">
           <span class="nav-label">Oversight</span>
           {{ nav_link('/exceptions', 'Exceptions', 'triangle-alert', nav == '/exceptions') }}
-          {{ nav_link('/performance', 'Performance', 'rows-4', nav == '/performance') }}
+          {{ nav_link('/performance', 'Performance', 'rows-4', 'location' if nav.startswith('/performance/') else nav == '/performance') }}
           {% if user.has_role('manager', 'admin') %}{{ nav_link('/markets', 'Markets', 'users', nav == '/markets') }}{% endif %}
           {% if user.has_role('admin') %}{{ nav_link('/admin/imports', 'Imports', 'upload', nav == '/admin/imports') }}{% endif %}
         </div>

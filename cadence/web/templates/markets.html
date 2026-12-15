@@ -34,10 +34,11 @@
           <li><span>{{ names.get(e, e) }}{% if loop.first %} <span class="tag">Primary</span>{% endif %}</span>
             <span class="people-actions">
             {% if not loop.first %}<form method="post" action="/markets/{{ r.code|urlq }}/people" class="inline"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="action" value="primary"><input type="hidden" name="role" value="engineer"><input type="hidden" name="person" value="{{ e }}"><button class="btn btn-sm" type="submit" aria-label="Make primary: {{ names.get(e, e) }}, {{ r.code }}">Make primary</button></form>{% endif %}
-            <form method="post" action="/markets/{{ r.code|urlq }}/people" class="inline"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="action" value="unlink"><input type="hidden" name="role" value="engineer"><input type="hidden" name="person" value="{{ e }}"><button class="btn btn-sm" type="submit" aria-label="Remove {{ names.get(e, e) }} from {{ r.code }}">Remove</button></form>
+            <a class="btn btn-sm" href="/markets/{{ r.code|urlq }}/removal?{{ urlencode({'role': 'engineer', 'person': e}) }}" aria-label="Review removal of {{ names.get(e, e) }} from {{ r.code }}">Review removal</a>
             </span></li>
         {% else %}<li class="muted">Nobody. Engineer jobs here are unassigned.</li>{% endfor %}
         </ul>
+        {% if r.engineers|length == 1 and r.open %}<p class="muted small">Removing the last roster engineer can strand work when cover ends. Assign a replacement or review open jobs before removing access.</p>{% endif %}
         <form method="post" action="/markets/{{ r.code|urlq }}/people" class="add-person">
           <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="action" value="link"><input type="hidden" name="role" value="engineer">
           <label for="ae-{{ r.code }}">Add an engineer
@@ -50,7 +51,7 @@
         <ul class="people">
         {% for p in r.permitting %}
           <li><span>{{ names.get(p, p) }}</span>
-            <form method="post" action="/markets/{{ r.code|urlq }}/people" class="inline"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="action" value="unlink"><input type="hidden" name="role" value="permitting"><input type="hidden" name="person" value="{{ p }}"><button class="btn btn-sm" type="submit" aria-label="Remove {{ names.get(p, p) }} from {{ r.code }}">Remove</button></form></li>
+            <a class="btn btn-sm" href="/markets/{{ r.code|urlq }}/removal?{{ urlencode({'role': 'permitting', 'person': p}) }}" aria-label="Review removal of {{ names.get(p, p) }} from {{ r.code }}">Review removal</a></li>
         {% else %}<li class="muted">Nobody. Permitting jobs here are unassigned.</li>{% endfor %}
         </ul>
         <form method="post" action="/markets/{{ r.code|urlq }}/people" class="add-person">
@@ -65,7 +66,7 @@
         <ul class="people">
         {% for item in r.covers %}{% set cv = item.c %}
           <li><span>{{ names.get(cv.engineer, cv.engineer) }}{% if cv.starts_on or cv.ends_on %}, {% if cv.starts_on %}from {{ cv.starts_on|date }}{% endif %}{% if cv.starts_on and cv.ends_on %} {% endif %}{% if cv.ends_on %}to {{ cv.ends_on|date }}{% endif %}{% endif %}{% if not item.active %} (not started){% endif %}</span>
-            <form method="post" action="/coverage/{{ cv.id }}/end" class="inline"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="btn btn-sm" type="submit" aria-label="End cover by {{ names.get(cv.engineer, cv.engineer) }} on {{ r.code }}">End cover</button></form></li>
+            <a class="btn btn-sm" href="/coverage/{{ cv.id }}/end" aria-label="Review end of cover by {{ names.get(cv.engineer, cv.engineer) }} on {{ r.code }}">Review end</a></li>
         {% else %}<li class="muted">None.</li>{% endfor %}
         </ul>
       </div>
@@ -82,16 +83,31 @@
   <p class="muted">For time away: the engineer joins the market for these days only. Leave the days empty for cover that lasts until you end it.</p>
   <form class="filters form-row" method="post" action="/coverage/add">
     <input type="hidden" name="csrf" value="{{ csrf }}">
-    <label for="cv-market">Market
-      <select id="cv-market" name="market" required>{% for r in all_rows %}<option value="{{ r.code }}">{{ r.code }}, {{ r.name }}</option>{% endfor %}</select></label>
-    <label for="cv-engineer">Engineer
-      <select id="cv-engineer" name="engineer" required>{% for u in engineers %}<option value="{{ u.id }}">{{ u.name }}</option>{% endfor %}</select></label>
+    <label for="cv-market"><span id="cv-market-label">Market</span>
+      <select id="cv-market" name="market" aria-labelledby="cv-market-label" required>{% for r in all_rows %}<option value="{{ r.code }}">{{ r.code }}, {{ r.name }}</option>{% endfor %}</select></label>
+    <label for="cv-engineer"><span id="cv-engineer-label">Engineer</span>
+      <select id="cv-engineer" name="engineer" aria-labelledby="cv-engineer-label" required>{% for u in engineers %}<option value="{{ u.id }}">{{ u.name }}</option>{% endfor %}</select></label>
     <label for="cv-start">First day (optional)
       <input id="cv-start" type="date" name="starts_on" min="{{ today.isoformat() }}"></label>
     <label for="cv-end">Last day (optional)
       <input id="cv-end" type="date" name="ends_on" min="{{ today.isoformat() }}"></label>
     <div class="filter-actions"><button class="btn btn-primary" type="submit">Add cover</button></div>
   </form>
+</section>
+
+<section class="section" aria-labelledby="cover-history-h">
+  <h2 id="cover-history-h">Coverage timeline</h2>
+  <p>Cover adds a watcher while a valid primary or job override keeps responsibility. The last day is inclusive.</p>
+  {% if coverage_timeline %}
+  <div class="table-wrap" tabindex="0" role="region" aria-label="Coverage history records"><table class="grid stack">
+    <thead><tr><th scope="col">Market</th><th scope="col">Engineer</th><th scope="col">First day</th><th scope="col">Last day</th><th scope="col">Status</th></tr></thead>
+    <tbody>{% for entry in coverage_timeline %}{% set cv = entry.cover %}<tr>
+      <td data-label="Market"><a href="#m-{{ cv.market }}">{{ cv.market }}</a></td><td data-label="Engineer">{{ names.get(cv.engineer, cv.engineer) }}</td>
+      <td data-label="First day">{{ cv.starts_on|date if cv.starts_on else 'Immediately' }}</td><td data-label="Last day">{{ cv.ends_on|date if cv.ends_on else 'Until ended' }}</td>
+      <td data-label="Status">{{ entry.status }}{% if entry.overlap %}, Overlaps other cover{% endif %}{% if cv.ended_at %} {{ cv.ended_at|datetime }}{% endif %}</td>
+    </tr>{% endfor %}</tbody>
+  </table></div>
+  {% else %}<p>No cover in these markets.</p>{% endif %}
 </section>
 
 <section class="section" aria-labelledby="add-h">

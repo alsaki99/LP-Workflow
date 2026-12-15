@@ -24,7 +24,13 @@ from cadence.services import ConfigProvider, Reader
 from cadence.settings import Settings, get_settings
 from cadence.store.db import create_all, make_engine, make_session_factory
 from cadence.web import rendering as _rendering
-from cadence.web.auth import DemoAuthProvider, DevAuthProvider, NoAuthProvider
+from cadence.web.auth import (
+    AuthProvider,
+    DemoAuthProvider,
+    DevAuthProvider,
+    DirectoryAuthProvider,
+    NoAuthProvider,
+)
 from cadence.web.demo_access import protect_demo
 from cadence.web.deps import (
     AccessDenied,
@@ -105,7 +111,7 @@ class StartupError(RuntimeError):
     pass
 
 
-def check_startup(settings: Settings) -> None:
+def check_startup(settings: Settings, *, auth_provider: AuthProvider | None = None) -> None:
     """Refuse unsafe combinations before serving anything."""
     if settings.env == "production" and settings.auth_mode == "dev":
         raise StartupError(
@@ -117,8 +123,8 @@ def check_startup(settings: Settings) -> None:
         raise StartupError("Refusing to start: CADENCE_SECRET_KEY is not set.")
     if settings.env == "production" and len(settings.secret_key or "") < 16:
         raise StartupError("Refusing to start: CADENCE_SECRET_KEY must be 16+ characters.")
-    if settings.auth_mode == "sso":
-        raise StartupError("CADENCE_AUTH_MODE=sso is reserved and not built yet.")
+    if (settings.auth_mode == "sso") != (auth_provider is not None):
+        raise StartupError("CADENCE_AUTH_MODE=sso requires a company identity provider.")
     if settings.auth_mode == "demo":
         if settings.database_url not in {"sqlite://", "sqlite:///:memory:"} and not (
             settings.hosted_seed_demo
@@ -136,9 +142,14 @@ def check_startup(settings: Settings) -> None:
             raise StartupError("Hosted demo mode requires CADENCE_DEMO_PASSWORD.")
 
 
-def create_app(settings: Settings | None = None, clock: Clock | None = None) -> FastAPI:
+def create_app(
+    settings: Settings | None = None,
+    clock: Clock | None = None,
+    *,
+    auth_provider: AuthProvider | None = None,
+) -> FastAPI:
     settings = settings or get_settings()
-    check_startup(settings)
+    check_startup(settings, auth_provider=auth_provider)
     clock = clock or SystemClock(settings.timezone)
     engine = make_engine(settings.database_url)
     sessions = make_session_factory(engine)
@@ -165,7 +176,9 @@ def create_app(settings: Settings | None = None, clock: Clock | None = None) -> 
         project_titles=project_titles,
     )
     users_fn = lambda: config.get().users  # noqa: E731
-    if settings.auth_mode == "none":
+    if auth_provider is not None:
+        auth = DirectoryAuthProvider(auth_provider, users_fn)
+    elif settings.auth_mode == "none":
         auth = NoAuthProvider(users_fn)
     elif settings.auth_mode == "demo":
         auth = DemoAuthProvider(users_fn)
@@ -215,10 +228,16 @@ def create_app(settings: Settings | None = None, clock: Clock | None = None) -> 
         changes,
         export,
         find,
+        followups,
+        intake_cases,
         items,
         lessons,
         manager,
         queue,
+        recap,
+        reconciliation,
+        transfers,
+        weekly,
         workflow,
     )
 
@@ -231,10 +250,16 @@ def create_app(settings: Settings | None = None, clock: Clock | None = None) -> 
         find.router,
         export.router,
         workflow.router,  # before items: /items/<job>/decide must not be read as a job ID
+        reconciliation.router,
+        recap.router,
+        intake_cases.router,
+        followups.router,
         items.router,
         manager.router,
         changes.router,
         board.router,
+        transfers.router,
+        weekly.router,
         admin.router,
         lessons.router,
     ):

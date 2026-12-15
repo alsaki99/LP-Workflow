@@ -17,6 +17,8 @@
     <div class="page-actions">
       <a class="btn btn-sm" href="#job-changes">{{ icon('rows-3') }}Changes</a>
       <a class="btn btn-sm" href="#job-data">{{ icon('rows-3') }}History and CSV</a>
+      <a class="btn btn-sm" href="/reconciliation?{{ urlencode({'job': w.job_key}) }}">Manual verification</a>
+      {% if user.has_role('engineer', 'manager', 'admin') %}<a class="btn btn-sm" href="/follow-ups?{{ urlencode({'job': w.job_key}) }}">Follow-ups</a>{% endif %}
       <button class="btn btn-sm" type="button" data-copy="{{ w.job_id }}">{{ icon('copy') }}<span data-label>Copy ID</span></button>
     </div>
   </header>

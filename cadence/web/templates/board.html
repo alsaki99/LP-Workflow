@@ -130,6 +130,7 @@
     </div>
     <div class="page-actions">
       {{ density_toggle(density, here, csrf) }}
+      <a class="btn" href="/board/transfer?{{ urlencode({'back': here}) }}">Transfer multiple jobs</a>
       {{ download_menu([('These ' ~ total ~ ' jobs, all pages', [('/board?' ~ urlencode(export_params | dict_merge({'format': 'csv'})), 'Light Plan CSV', 'download'), ('/board?' ~ urlencode(export_params | dict_merge({'format': 'xlsx'})), 'Excel with Priority One details', 'download')])]) }}
     </div>
   </div>

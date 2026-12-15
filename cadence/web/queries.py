@@ -28,6 +28,12 @@ from cadence.store.state import history
 from cadence.store.tables import DQIssueRow, ImportRow, SnapshotRecord
 from cadence.workflow import construction as wc
 from cadence.workflow.logic import add_business_days, allowed_actions, latest_assignments
+from cadence.workflow.management import (
+    event_history,
+    intake_market,
+    latest_events,
+    voided_decisions,
+)
 from cadence.workflow.model import (
     ACTION_LABELS,
     ACTION_PAST,
@@ -394,7 +400,9 @@ class ManagerSummary:
     attention: dict[str, int] = field(default_factory=dict)
 
 
-def manager_summary(view: DataView, cfg: AppConfig) -> ManagerSummary:
+def manager_summary(
+    view: DataView, cfg: AppConfig, today: date, *, market: str | None = None
+) -> ManagerSummary:
     rows = []
     for u in sorted(cfg.users.with_role("engineer"), key=lambda u: u.name):
         acts = queue_for(u, view.work_items, "actions")
@@ -462,15 +470,17 @@ def manager_summary(view: DataView, cfg: AppConfig) -> ManagerSummary:
         totals={c: courts.get(c, 0) for c in COURTS} | {"items": len(view.work_items)},
         pipeline=pipeline,
         vendors=vendor_rows(view.work_items),
-        attention=attention(view, cfg),
+        attention=attention(view, cfg, today, market=market),
     )
 
 
-def attention(view: DataView, cfg: AppConfig) -> dict[str, int]:
+def attention(
+    view: DataView, cfg: AppConfig, today: date, *, market: str | None = None
+) -> dict[str, int]:
     """The few numbers a manager acts on first, for the top of the Team page."""
     open_items = [w for w in view.work_items if w.court not in ("done", "excluded")]
     return {
-        "todo": todo_count(view, cfg),
+        "todo": todo_count(view, cfg, today, market=market),
         "late_engineer": sum(1 for w in open_items if w.court == "engineer" and w.is_stale),
         "late_vendor": sum(1 for w in open_items if w.court == "vendor" and w.is_stale),
         "waiting_light_plan": sum(
@@ -746,6 +756,7 @@ def workflow_detail(user: User, view: DataView, cfg: AppConfig, w: WorkItem, eff
     acting = can_act(user, w, markets)
     actions = job_actions(user, w, markets, eff, view.workflow_owned, cfg.rules.intake)
     history = list(reversed(view.decisions.get(w.job_key, [])))
+    voided = voided_decisions(view.records)
     escalation = next(
         (e for e in reversed(view.records.escalations) if e.job_key == w.job_key), None
     )
@@ -756,14 +767,14 @@ def workflow_detail(user: User, view: DataView, cfg: AppConfig, w: WorkItem, eff
     timeline = [
         {
             "at": d.decided_at,
-            "what": ACTION_PAST[d.action],
+            "what": ACTION_PAST[d.action] + (" (corrected)" if d.id in voided else ""),
             "by": d.decided_by,
             "detail": decision_detail(d, by_decision.get(d.id), w),
             "sub": " ".join(
                 x
                 for x in (
                     SYNC_LABELS.get(w.decision_sync or "")
-                    if history and d.id == history[0].id
+                    if d.id == w.decision_id
                     else ("Due back " + d.redline_due_on.isoformat() if d.redline_due_on else ""),
                     f"Recorded by the engineer for an outside event. Responsible: {outside_party(d.action, w)}."
                     if d.via
@@ -775,6 +786,19 @@ def workflow_detail(user: User, view: DataView, cfg: AppConfig, w: WorkItem, eff
             "decision": True,
         }
         for d in history
+    ]
+    timeline += [
+        {
+            "at": e.recorded_at,
+            "what": {
+                "void": "Decision corrected",
+                "review": "Correction requested",
+                "resolve": "Correction review resolved",
+            }[e.action],
+            "by": e.actor,
+            "detail": e.context.get("reason"),
+        }
+        for e in event_history(view.records, "correction", w.job_key)
     ]
     # A repeat of the revision already under review changes nothing, but it is part of the record.
     timeline += [
@@ -1089,6 +1113,38 @@ def market_rows(view: DataView, cfg: AppConfig, today: date) -> list[dict]:
     return out
 
 
+def coverage_timeline(view: DataView, today: date, markets: set[str]) -> list[dict]:
+    by_market = defaultdict(list)
+    for cover in view.records.covers:
+        if cover.market in markets:
+            by_market[cover.market].append(cover)
+    rows = []
+    for market in sorted(by_market):
+        covers = by_market[market]
+        active_or_planned = [
+            c for c in covers if not c.ended_at and (not c.ends_on or c.ends_on >= today)
+        ]
+        for cover in reversed(covers):
+            if cover.ended_at:
+                status = "Ended early"
+            elif cover not in active_or_planned:
+                status = "Expired"
+            elif cover.starts_on and cover.starts_on > today:
+                status = "Scheduled"
+            elif cover.ends_on and cover.ends_on <= today + timedelta(days=3):
+                status = "Ends soon"
+            else:
+                status = "Active"
+            overlap = cover in active_or_planned and any(
+                other.id != cover.id
+                and (cover.starts_on or date.min) <= (other.ends_on or date.max)
+                and (other.starts_on or date.min) <= (cover.ends_on or date.max)
+                for other in active_or_planned
+            )
+            rows.append(dict(cover=cover, status=status, overlap=overlap))
+    return rows
+
+
 def unlinked_markets(view: DataView, cfg: AppConfig) -> list[dict]:
     """Market codes in the export that are not on the Markets & people page, with their job counts."""
     base = base_markets_of(view, cfg)
@@ -1340,9 +1396,18 @@ def neighbours(
 # ---- manager to-do (D16) ---------------------------------------------------------------------
 
 TODO_LIMIT = 100
+TODO_ACTIONABLE = (
+    "unassigned_engineer",
+    "unassigned_permitting",
+    "unlinked",
+    "contradicted",
+    "no_owner",
+    "intake_unmatched",
+    "intake_check",
+)
 
 
-def manager_todo(view: DataView, cfg: AppConfig, today: date) -> dict:
+def manager_todo(view: DataView, cfg: AppConfig, today: date, *, market: str | None = None) -> dict:
     """Everything that needs a manager, in one place. Each list is complete; pages show the first
     TODO_LIMIT rows and say how many more there are."""
     open_items = [w for w in view.work_items if w.court not in ("done", "excluded")]
@@ -1376,7 +1441,16 @@ def manager_todo(view: DataView, cfg: AppConfig, today: date) -> dict:
         if c.ended_at is None and c.ends_on is not None and today <= c.ends_on <= soon
     ]
     vendor_waiting = [w for w in open_items if w.vendor_change == PENDING]
-    intake_unmatched = list(reversed(view.records.intake_cases))
+    resolved = {
+        key
+        for key, event in latest_events(view.records, "intake").items()
+        if event.action in ("duplicate", "match", "create")
+    }
+    intake_unmatched = [
+        case
+        for case in reversed(view.records.intake_cases)
+        if str(case.id) not in resolved and (not market or intake_market(case.job_text) == market)
+    ]
     by_key = view.by_key
     intake_check = [
         {"d": d, "w": by_key[d.job_key]}
@@ -1387,16 +1461,7 @@ def manager_todo(view: DataView, cfg: AppConfig, today: date) -> dict:
         and by_key[d.job_key].decision_id == d.decision_id  # self-clears once the job moves on
         and by_key[d.job_key].court not in ("done", "excluded")
     ]
-    actionable = (
-        len(unassigned_eng)
-        + len(unassigned_perm)
-        + len(unlinked_markets(view, cfg))
-        + len(contradicted)
-        + len(no_owner)
-        + len(intake_unmatched)
-        + len(intake_check)
-    )
-    return {
+    data = {
         "intake_unmatched": intake_unmatched,
         "intake_check": intake_check,
         "unassigned_engineer": unassigned_eng,
@@ -1407,27 +1472,15 @@ def manager_todo(view: DataView, cfg: AppConfig, today: date) -> dict:
         "late_no_note": late_no_note,
         "cover_ending": cover_ending,
         "vendor_waiting": vendor_waiting,
-        "actionable": actionable,
         "limit": TODO_LIMIT,
     }
+    return data | {"actionable": sum(len(data[key]) for key in TODO_ACTIONABLE)}
 
 
-def todo_count(view: DataView, cfg: AppConfig) -> int:
+def todo_count(view: DataView, cfg: AppConfig, today: date, *, market: str | None = None) -> int:
     """Things only a manager can sort out: unassigned jobs, unlinked markets, contradicted decisions
     and re-engineering with no owner. Shown next to To-do in the menu."""
-    n = sum(1 for w in view.work_items if w.court not in ("done", "excluded") and is_unassigned(w))
-    n += len(unlinked_markets(view, cfg))
-    n += len(view.records.intake_cases)
-    n += sum(1 for i in view.computed_issues if i.code == "DECISION_NOT_IN_EXPORT")
-    n += sum(
-        1
-        for e in view.records.escalations
-        if e.job_key in view.by_key
-        and view.by_key[e.job_key].escalation_id == e.id
-        and view.by_key[e.job_key].escalation_open
-        and not e.owner
-    )
-    return n
+    return manager_todo(view, cfg, today, market=market)["actionable"]
 
 
 # ---- team performance (M9) and weekly trends (M12) -------------------------------------------
@@ -1487,6 +1540,13 @@ def performance(s: Session, view: DataView, cfg: AppConfig, today: date, days: i
         for d in view.records.decisions
     ]
     revs = perf.reviews(changes, decisions, jobs)
+    recorded = None
+    if view.workflow_owned:
+        from cadence.workflow.weekly import pilot_activity
+
+        recorded = pilot_activity(view, cfg)
+        revs = recorded.reviews
+        changes = recorded.changes
     reeng: dict[int, list[date]] = defaultdict(list)
     for e in view.records.escalations:
         reeng[e.objectid].append(e.raised_at.date())
@@ -1525,8 +1585,13 @@ def performance(s: Session, view: DataView, cfg: AppConfig, today: date, days: i
         ),
         key=lambda r: (-r.get("reviews", 0), r["vendor"]),
     )
-    counts = snapshot_counts_since(s, datetime.combine(weeks[0], time.min, tzinfo=BUSINESS_TZ))
-    open_work = perf.weekly_open_work(counts, lambda p: cfg.rules.classify(p).court, weeks)
+    if recorded:
+        from cadence.workflow.weekly import weekly_open_work
+
+        open_work = weekly_open_work(recorded.movements, weeks, today)
+    else:
+        counts = snapshot_counts_since(s, datetime.combine(weeks[0], time.min, tzinfo=BUSINESS_TZ))
+        open_work = perf.weekly_open_work(counts, lambda p: cfg.rules.classify(p).court, weeks)
     first = s.scalar(select(func.min(ImportRow.taken_at)).where(ImportRow.status == "ok"))
     flow = perf.weekly_flow(revs, changes, weeks, first.date() if first else None)
     return {

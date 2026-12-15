@@ -17,6 +17,7 @@
 <div class="page-head">
   <div>
     <h1>To-do</h1>
+    <p><a href="/follow-ups{% if report_params.market %}?{{ urlencode({'market': report_params.market}) }}{% endif %}">Follow-ups and blockers</a></p>
     <p class="lead">{% if actionable %}<strong>{{ actionable }} thing{{ 's' if actionable != 1 }}</strong> need{{ 's' if actionable == 1 }} a manager: jobs nobody holds, markets nobody is linked to, decisions Light Plan disagrees with, and re-engineering with no owner.{% elif report_params %}No manager actions match these filters.{% else %}Nothing needs a manager right now.{% endif %}</p>
   </div>
 </div>
@@ -98,12 +99,13 @@
 
 {% if selected_section in (none, 'intake_unmatched') %}<section class="section" aria-labelledby="intake-h">
   <h2 id="intake-h">Deliveries without a matching job <span class="count">{{ intake_unmatched|length }}</span></h2>
+  <p><a href="/intake/cases{% if report_params.market %}?{{ urlencode({'market': report_params.market}) }}{% endif %}">Open intake cases</a></p>
   <p class="muted">An engineer entered a delivery whose job ID matched nothing. It is kept here until someone matches it to a job.</p>
   {% if intake_unmatched %}
   <div class="table-wrap" tabindex="0" role="region" aria-label="Deliveries without a matching job"><table class="grid stack">
     <thead><tr><th scope="col">Job ID entered</th><th scope="col">Vendor</th><th scope="col">Revision or reference</th><th scope="col">Arrived</th><th scope="col">Entered by</th><th scope="col">Why</th></tr></thead>
     <tbody>{% for case in intake_unmatched[:limit] %}
-    <tr><td data-label="Job ID entered">{{ case.job_text }}</td><td data-label="Vendor">{{ case.vendor or 'Not given' }}</td><td data-label="Reference">{{ case.reference }}</td><td class="nowrap" data-label="Arrived">{{ case.received_at|datetime }}</td><td data-label="Entered by">{{ names.get(case.recorded_by, case.recorded_by) }}</td><td data-label="Why">{{ 'Several jobs match this ID' if case.reason == 'ambiguous' else 'No job has this ID' }}</td></tr>
+      <tr><td data-label="Job ID entered"><a href="/intake/cases/{{ case.id }}">{{ case.job_text }}</a></td><td data-label="Vendor">{{ case.vendor or 'Not given' }}</td><td data-label="Reference">{{ case.reference }}</td><td class="nowrap" data-label="Arrived">{{ case.received_at|datetime }}</td><td data-label="Entered by">{{ names.get(case.recorded_by, case.recorded_by) }}</td><td data-label="Why">{{ 'Several jobs match this ID' if case.reason == 'ambiguous' else 'No job has this ID' }}</td></tr>
     {% endfor %}</tbody></table></div>
   {{ more(intake_unmatched|length, limit) }}
   {% else %}<p class="muted">None.</p>{% endif %}

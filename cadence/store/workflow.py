@@ -5,6 +5,7 @@ Decisions are written one at a time under a lock, each carrying the hash of the 
 
 from __future__ import annotations
 
+import json
 import logging
 from collections import defaultdict
 from collections.abc import Sequence
@@ -28,6 +29,7 @@ from cadence.store.tables import (
     IntakeCaseRow,
     ItemNoteRow,
     JobAssignmentRow,
+    ManagementEventRow,
     MarketChangeRow,
     PriorityEventRow,
     SavedViewRow,
@@ -45,6 +47,7 @@ from cadence.workflow.model import (
     PRIORITY_RESOLVED,
     PRIORITY_SET,
     RECEIVE_AS_BUILTS,
+    REJECT_PERMIT,
     REOPEN,
     RESOLVED_REOPENED,
     REVIEW_STARTED,
@@ -56,6 +59,7 @@ from cadence.workflow.model import (
     Escalation,
     Forecast,
     IntakeCase,
+    ManagementEvent,
     MarketChange,
     Note,
     PriorityEvent,
@@ -106,6 +110,7 @@ def signature(s: Session) -> tuple:
         DeliveryRow,
         IntakeCaseRow,
         ConstructionEventRow,
+        ManagementEventRow,
     )
     q = select(*[select(func.max(t.id)).scalar_subquery() for t in tables])
     return tuple(s.execute(q).one())
@@ -269,6 +274,12 @@ def load_records(s: Session) -> WorkflowRecords:
         _construction_event(r)
         for r in s.scalars(select(ConstructionEventRow).order_by(ConstructionEventRow.id))
     ]
+    out.management_events = [
+        ManagementEvent(
+            r.id, r.category, r.subject, r.action, json.loads(r.context), r.actor, r.recorded_at
+        )
+        for r in s.scalars(select(ManagementEventRow).order_by(ManagementEventRow.id))
+    ]
     if out.decisions:
         oids = {d.objectid for d in out.decisions}
         since = min(d.based_on_import_id for d in out.decisions)
@@ -406,6 +417,33 @@ def _append_decision(s: Session, new: NewDecision) -> DecisionRow:
                 raised_at=fields["decided_at"],
             )
         )
+    elif new.action == REJECT_PERMIT:
+        from cadence.store.management import append
+
+        day = (new.effective_at or new.decided_at).astimezone(BUSINESS_TZ).date()
+        append(
+            s,
+            "followup",
+            f"permit-{row.id}",
+            "create",
+            dict(
+                job=new.job_key,
+                objectid=new.objectid,
+                kind="permit",
+                owner=new.decided_by,
+                party="Permit authority",
+                outcome="Respond to permit rejection",
+                revision=new.reference,
+                promise=None,
+                next_check=day.isoformat(),
+                state="open",
+                misses=[],
+                note=new.reason_text,
+            ),
+            new.decided_by,
+            new.decided_at,
+            f"permit-followup-{row.id}",
+        )
     return row
 
 
@@ -497,53 +535,106 @@ def record_delivery(
     decision, so two people submitting at once produce one review period, not two."""
     with sessions.begin() as s:
         _lock(s)
-        again = s.scalar(select(DeliveryRow).where(DeliveryRow.request_id == delivery.request_id))
-        if again is not None:
-            return DeliveryResult(again.outcome, again.decision_id, again.id, repeated=True)
-        _check_unchanged(s, decision, seen_decision_id, assignment_id)
-        outcome = AS_BUILTS_LOGGED if delivery.kind == AS_BUILTS else REVIEW_STARTED
-        decision_id = None
-        if delivery.kind == DRAWINGS and decision.based_on_status == "Engineering Received":
-            previous = s.scalars(
-                select(DeliveryRow)
-                .where(
-                    DeliveryRow.job_key == delivery.job_key,
-                    DeliveryRow.kind == DRAWINGS,
-                    DeliveryRow.outcome == REVIEW_STARTED,
-                )
-                .order_by(DeliveryRow.id.desc())
-                .limit(1)
-            ).first()
-            if previous is not None and normal_reference(previous.reference) == normal_reference(
-                delivery.reference
-            ):
-                outcome = DUPLICATE  # the same revision again: the clock keeps running
-        if outcome != DUPLICATE:
-            decision_id = _append_decision(s, decision).id
-        row = DeliveryRow(
-            **{k: v for k, v in delivery.__dict__.items() if k != "flags"},
-            outcome=outcome,
-            decision_id=decision_id,
-            flags=",".join(delivery.flags),
-        )
-        s.add(row)
-        s.flush()
-        delivery_id = row.id
-        job_files.attach_files(
-            s,
-            files,
-            job_key=delivery.job_key,
-            objectid=delivery.objectid,
-            job_id=delivery.job_id,
-            direction=job_files.INCOMING,
-            by=delivery.recorded_by,
-            at=delivery.recorded_at,
-            decision_id=decision_id,
-            delivery_id=delivery_id,
-            revision=delivery.reference,
-        )
+        return append_delivery(s, delivery, decision, seen_decision_id, assignment_id, files)
+
+
+def append_delivery(
+    s: Session,
+    delivery: NewDelivery,
+    decision: NewDecision,
+    seen_decision_id: int | None,
+    assignment_id: int | None,
+    files: Sequence[job_files.NewFile] = (),
+) -> DeliveryResult:
+    """Append an already validated delivery inside the workflow lock."""
+    again = s.scalar(select(DeliveryRow).where(DeliveryRow.request_id == delivery.request_id))
+    if again is not None:
+        return DeliveryResult(again.outcome, again.decision_id, again.id, repeated=True)
+    _check_unchanged(s, decision, seen_decision_id, assignment_id)
+    outcome = AS_BUILTS_LOGGED if delivery.kind == AS_BUILTS else REVIEW_STARTED
+    decision_id = None
+    if delivery.kind == DRAWINGS and decision.based_on_status == "Engineering Received":
+        previous = s.scalars(
+            select(DeliveryRow)
+            .where(
+                DeliveryRow.job_key == delivery.job_key,
+                DeliveryRow.kind == DRAWINGS,
+                DeliveryRow.outcome == REVIEW_STARTED,
+            )
+            .order_by(DeliveryRow.id.desc())
+            .limit(1)
+        ).first()
+        if previous is not None and normal_reference(previous.reference) == normal_reference(
+            delivery.reference
+        ):
+            outcome = DUPLICATE  # the same revision again: the clock keeps running
+    if outcome != DUPLICATE:
+        decision_id = _append_decision(s, decision).id
+    row = DeliveryRow(
+        **{k: v for k, v in delivery.__dict__.items() if k != "flags"},
+        outcome=outcome,
+        decision_id=decision_id,
+        flags=",".join(delivery.flags),
+    )
+    s.add(row)
+    s.flush()
+    delivery_id = row.id
+    job_files.attach_files(
+        s,
+        files,
+        job_key=delivery.job_key,
+        objectid=delivery.objectid,
+        job_id=delivery.job_id,
+        direction=job_files.INCOMING,
+        by=delivery.recorded_by,
+        at=delivery.recorded_at,
+        decision_id=decision_id,
+        delivery_id=delivery_id,
+        revision=delivery.reference,
+    )
+    if outcome == REVIEW_STARTED:
+        _complete_return_followups(s, delivery, delivery_id)
     log.info("delivery recorded id=%s job=%s outcome=%s", delivery_id, delivery.job_id, outcome)
     return DeliveryResult(outcome, decision_id, delivery_id)
+
+
+def _complete_return_followups(s: Session, delivery: NewDelivery, delivery_id: int) -> None:
+    from cadence.store.management import append
+
+    latest = (
+        select(func.max(ManagementEventRow.id))
+        .where(ManagementEventRow.category == "followup")
+        .group_by(ManagementEventRow.subject)
+    )
+    for event in s.scalars(
+        select(ManagementEventRow).where(ManagementEventRow.id.in_(latest))
+    ).all():
+        data = json.loads(event.context)
+        if (
+            data.get("job") != delivery.job_key
+            or data.get("objectid") != delivery.objectid
+            or data.get("kind") != "return"
+            or data.get("state") == "closed"
+            or not data.get("revision")
+            or normal_reference(data["revision"]) != normal_reference(delivery.reference)
+        ):
+            continue
+        actual = delivery.received_at.astimezone(BUSINESS_TZ).date().isoformat()
+        if data.get("promise") and data["promise"] < actual:
+            data["misses"] = list(dict.fromkeys([*data["misses"], data["promise"]]))
+        data.update(
+            state="closed", note=f"Matching revision received on {actual}.", delivery_id=delivery_id
+        )
+        append(
+            s,
+            "followup",
+            event.subject,
+            "resolve",
+            data,
+            delivery.recorded_by,
+            delivery.recorded_at,
+            f"return-followup-{event.id}-{delivery_id}",
+        )
 
 
 def add_intake_case(sessions, **kw) -> int:
@@ -653,6 +744,7 @@ def add_note(sessions, **kw) -> None:
 
 def add_cover(sessions, **kw) -> None:
     with sessions.begin() as s:
+        _lock(s)
         s.add(CoverageChangeRow(action="add", **kw))
     log.info("coverage added market=%s", kw.get("market"))
 
@@ -661,16 +753,20 @@ def end_cover(sessions, cover_id: int, by: str, at: datetime) -> bool:
     with sessions.begin() as s:
         # Serialize the check and append across workers so repeated concurrent POSTs stay idempotent.
         _lock(s)
-        row = s.get(CoverageChangeRow, cover_id)
-        if row is None or row.action != "add":
-            return False
-        already = s.scalar(
-            select(func.count())
-            .select_from(CoverageChangeRow)
-            .where(CoverageChangeRow.action == "end", CoverageChangeRow.ends_change_id == cover_id)
-        )
-        if already:
-            return True
+        return append_cover_end(s, cover_id, by, at)
+
+
+def append_cover_end(s: Session, cover_id: int, by: str, at: datetime) -> bool:
+    """End cover inside the caller's workflow lock."""
+    row = s.get(CoverageChangeRow, cover_id)
+    if row is None or row.action != "add":
+        return False
+    already = s.scalar(
+        select(func.count())
+        .select_from(CoverageChangeRow)
+        .where(CoverageChangeRow.action == "end", CoverageChangeRow.ends_change_id == cover_id)
+    )
+    if not already:
         s.add(
             CoverageChangeRow(
                 action="end",
@@ -681,7 +777,7 @@ def end_cover(sessions, cover_id: int, by: str, at: datetime) -> bool:
                 changed_at=at,
             )
         )
-    log.info("coverage ended id=%s", cover_id)
+        log.info("coverage ended id=%s", cover_id)
     return True
 
 
@@ -696,35 +792,40 @@ def change_markets(sessions, base, changes: list[dict], by: str, at: datetime) -
     (markets.yaml) in as `seed` rows, so from then on this table is the only source (M3)."""
     with sessions.begin() as s:
         _lock(s)
-        seeded = s.scalar(select(func.count()).select_from(MarketChangeRow))
-        if not seeded:
-            for code, m in base.markets.items():
-                s.add(
-                    MarketChangeRow(
-                        kind="market",
-                        market=code,
-                        name=m.name,
-                        region=m.region,
-                        source="seed",
-                        changed_by=by,
-                        changed_at=at,
-                    )
+        append_market_changes(s, base, changes, by, at)
+
+
+def append_market_changes(s: Session, base, changes: list[dict], by: str, at: datetime) -> None:
+    """Save roster changes inside the caller's workflow lock."""
+    seeded = s.scalar(select(func.count()).select_from(MarketChangeRow))
+    if not seeded:
+        for code, m in base.markets.items():
+            s.add(
+                MarketChangeRow(
+                    kind="market",
+                    market=code,
+                    name=m.name,
+                    region=m.region,
+                    source="seed",
+                    changed_by=by,
+                    changed_at=at,
                 )
-                for role, people in (("engineer", m.engineers), ("permitting", m.permitting)):
-                    for p in people:
-                        s.add(
-                            MarketChangeRow(
-                                kind="link",
-                                market=code,
-                                person=p,
-                                role=role,
-                                source="seed",
-                                changed_by=by,
-                                changed_at=at,
-                            )
+            )
+            for role, people in (("engineer", m.engineers), ("permitting", m.permitting)):
+                for person in people:
+                    s.add(
+                        MarketChangeRow(
+                            kind="link",
+                            market=code,
+                            person=person,
+                            role=role,
+                            source="seed",
+                            changed_by=by,
+                            changed_at=at,
                         )
-        for ch in changes:
-            s.add(MarketChangeRow(source="manager", changed_by=by, changed_at=at, **ch))
+                    )
+    for ch in changes:
+        s.add(MarketChangeRow(source="manager", changed_by=by, changed_at=at, **ch))
     log.info("markets changed count=%s", len(changes))
 
 

@@ -95,7 +95,12 @@ def line_chart(title: str, labels: list[str], series: list[Series], percent: boo
                 continue
             cur.append((x(i), y(v)))
             points.append(
-                {"x": x(i), "y": y(v), "title": f"{labels[i]}: {s.name} {fmt(v, percent)}"}
+                {
+                    "index": i,
+                    "x": x(i),
+                    "y": y(v),
+                    "title": f"{labels[i]}: {s.name} {fmt(v, percent)}",
+                }
             )
         if cur:
             segs.append(cur)

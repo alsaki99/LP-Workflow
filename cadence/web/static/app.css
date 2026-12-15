@@ -49,9 +49,9 @@ p { margin: 0; }
 .nav-group { display: grid; gap: .16rem; }
 .nav-label { margin: 0 0 .22rem; padding-inline: .65rem; color: var(--rail-muted); font-size: var(--fs-xs); font-weight: 550; }
 .mainnav a { display: flex; align-items: center; gap: .62rem; padding: .58rem .65rem; border-radius: var(--r-control); color: var(--rail-muted); font-weight: 550; text-decoration: none; line-height: 1.3; min-height: 2.45rem; transition: background-color var(--duration) var(--ease), color var(--duration) var(--ease); }
-.mainnav a:hover, .mainnav a[aria-current="page"] { color: var(--rail-ink); background: var(--rail-current); }
-.mainnav a[aria-current="page"] { font-weight: 650; }
-.mainnav a[aria-current="page"] .icon { color: var(--rail-accent); }
+.mainnav a:hover, .mainnav a[aria-current] { color: var(--rail-ink); background: var(--rail-current); }
+.mainnav a[aria-current] { font-weight: 650; }
+.mainnav a[aria-current] .icon { color: var(--rail-accent); }
 .mainnav .count { margin-left: auto; padding: .12rem .4rem; border-radius: var(--r-control); color: var(--rail-ink); background: var(--rail-current); font-size: var(--fs-xs); }
 .rail-note { display: flex; gap: .52rem; align-items: center; margin-top: auto; padding: .9rem .65rem 0; color: var(--rail-muted); font-size: var(--fs-xs); }
 .rail-dot { width: .45rem; height: .45rem; background: var(--rail-accent); border-radius: 50%; }
@@ -182,6 +182,24 @@ textarea { resize: vertical; min-height: 3.5rem; width: 100%; }
 .attn.is-hot .attn-n, .attn.is-hot .icon { color: var(--redline); }
 .attn-primary { background: var(--select-bg); color: var(--select-ink); border-color: var(--rule); }
 .attn-primary .attn-l, .attn-primary .icon, .attn-primary.is-hot .attn-n, .attn-primary.is-hot .icon { color: var(--select-ink); }
+.team-tools { flex-wrap: wrap; align-items: center; }
+.team-tools .report-tools { margin: 0; padding: 0; border: 0; background: transparent; }
+.director-work { margin-bottom: 1.65rem; }
+.director-work h2 { margin-bottom: .7rem; }
+.director-links { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 13.5rem), 1fr)); gap: .75rem; }
+.director-links a { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: .75rem; padding: .8rem 1rem; background: var(--sheet); border: 1px solid var(--rule); border-radius: var(--r-data); color: var(--ink); text-decoration: none; transition: background-color var(--duration) var(--ease), border-color var(--duration) var(--ease); }
+.director-links a:hover { background: var(--sheet-2); border-color: var(--rule-strong); }
+.director-links .icon { color: var(--link); }
+.director-links strong, .director-links small { display: block; }
+.director-links small { color: var(--pencil); font-size: var(--fs-xs); }
+.weekly-rollup { margin-top: .65rem; }
+.team-tools .download-menu > summary .icon:first-child { rotate: none; }
+.transfer-selection { padding: 1rem; background: var(--sheet); border: 1px solid var(--rule); border-radius: var(--r-data); }
+.transfer-selection > details { flex: 1 1 100%; }
+.transfer-selection summary { cursor: pointer; font-weight: 650; }
+.transfer-selection fieldset { display: grid; gap: .35rem; margin: .6rem 0 0; padding: .65rem; border: 1px solid var(--rule); border-radius: var(--r-control); }
+.transfer-selection fieldset label { display: flex; flex-direction: row; gap: .45rem; align-items: center; min-height: 32px; }
+.transfer-selection > label { flex: 1 1 13rem; }
 a.stop-sub { display: block; min-height: 24px; line-height: 24px; }
 .reassign { margin-top: 1rem; }
 .reassign > summary { cursor: pointer; font-weight: 600; color: var(--link); }
@@ -531,6 +549,12 @@ kbd { font: 600 var(--fs-sm) var(--font); border: 1px solid var(--rule-strong); 
   .topbar-inner { min-height: 3.9rem; }
 }
 @media (max-width: 720px) {
+  .attention:has(> .attn:nth-child(4)) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .attention .attn { padding: .75rem; }
+  .attention .attn > .icon { position: static; align-self: flex-end; margin-top: -.9rem; }
+  .team-tools { width: 100%; justify-content: space-between; }
+  .team-tools .report-tools { flex: 1; }
+  .team-tools .report-tools select { min-width: 6rem; }
   .completed-totals { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .access-layout { grid-template-columns: 1fr; min-height: 0; }
   .access-form { padding: 1.6rem 1.35rem 1.45rem; }

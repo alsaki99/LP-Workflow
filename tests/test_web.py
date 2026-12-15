@@ -49,8 +49,8 @@ def test_no_auth_is_for_tests_only():
         check_startup(Settings(_env_file=None, env="dev", auth_mode="none", secret_key="x" * 32))
 
 
-def test_sso_is_reserved():
-    with pytest.raises(StartupError, match="reserved"):
+def test_sso_requires_a_company_provider():
+    with pytest.raises(StartupError, match="requires a company identity provider"):
         check_startup(Settings(_env_file=None, env="dev", auth_mode="sso", secret_key="x" * 32))
 
 

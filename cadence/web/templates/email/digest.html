@@ -7,7 +7,8 @@
 <table role="presentation" width="640" cellpadding="0" cellspacing="0" style="max-width:640px;width:100%;background:#ffffff;border:1px solid #e3e6ea;border-radius:8px;">
 <tr><td style="padding:20px 24px;border-bottom:1px solid #e3e6ea;">
   <div style="font-size:13px;color:#59636e;">LP Flow, {{ digest_date|date }}</div>
-  <div style="font-size:20px;font-weight:600;margin-top:4px;">Good morning, {{ user.name }}</div>
+  <div style="font-size:20px;font-weight:600;margin-top:4px;">{% if window %}End-of-day recap for {{ user.name }}{% else %}Good morning, {{ user.name }}{% endif %}</div>
+  {% if window %}<p>{{ window[0]|datetime }} to {{ window[1]|datetime }} Eastern time</p>{% endif %}
 </td></tr>
 {% if data_is_stale %}
 <tr><td style="padding:12px 24px;background:#fff4e5;color:#7a4b00;font-size:14px;border-bottom:1px solid #f0d9b5;">
@@ -37,14 +38,31 @@
   </table>
 </td></tr>
 {% endif %}
+{% if window %}
+<tr><td style="padding:0 24px 16px;">
+  <h2 style="font-size:16px;">Receipts and handoffs</h2>
+  {% for row in activity %}
+  <p><a href="{{ base_url }}/items/{{ row.job.job_key|urlq }}">{{ row.job.project_title or row.job.job_key }}</a>, {{ row.label }}{% if row.reference %} ({{ row.reference }}){% endif %}<br>
+  {% if row.received_at %}Received {{ row.received_at|datetime }}. {% endif %}Recorded {{ row.recorded_at|datetime }}.
+  With {{ row.job.waiting_on or row.job.court }}{% if row.job.due_on %}, due {{ row.job.due_on|date }}{% endif %}.</p>
+  {% else %}
+  <p>No deliveries or handoffs were recorded in this period.</p>
+  {% endfor %}
+  {% if activity_more %}<p>And {{ activity_more }} more. <a href="{{ base_url }}/recap?day={{ digest_date.isoformat() }}">Open this period's activity</a>.</p>{% endif %}
+  {% if followups %}<h2 style="font-size:16px;">Your follow-ups</h2>
+  {% for row in followups %}<p><a href="{{ base_url }}/follow-ups/{{ row.key|urlq }}">{{ row.job }}</a>, {{ row.outcome }}{% if row.next_date %}, check {{ row.next_date|date }}{% endif %}.</p>{% endfor %}
+  {% if followups_more %}<p><a href="{{ base_url }}/follow-ups?owner={{ user.id|urlq }}">{{ followups_more }} more follow-ups</a>.</p>{% endif %}
+  {% endif %}
+</td></tr>
+{% endif %}
 {% if actions %}
-<tr><td style="padding:0 24px 8px;"><div style="font-size:13px;font-weight:600;text-transform:uppercase;letter-spacing:.04em;color:#59636e;">Oldest first</div></td></tr>
+<tr><td style="padding:0 24px 8px;"><div style="font-size:13px;font-weight:600;text-transform:uppercase;letter-spacing:.04em;color:#59636e;">{% if window %}Outstanding work{% else %}Oldest first{% endif %}</div></td></tr>
 <tr><td style="padding:0 24px 16px;">
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:14px;border-collapse:collapse;">
   {% for w in actions %}
     <tr>
       <td style="padding:6px 8px 6px 0;border-bottom:1px solid #eef0f2;"><a href="{{ base_url }}/items/{{ w.job_key|urlq }}" style="color:#0b57d0;font-family:Consolas,Menlo,monospace;">{{ w.job_key }}</a></td>
-      <td style="padding:6px 8px;border-bottom:1px solid #eef0f2;">{{ w.action }}</td>
+      <td style="padding:6px 8px;border-bottom:1px solid #eef0f2;">{{ w.action }}{% if w.priority_one %}, Priority One{% endif %}{% if window and w.due_on %}, Due {{ w.due_on|date }}{% endif %}</td>
       <td style="padding:6px 0;border-bottom:1px solid #eef0f2;text-align:right;white-space:nowrap;">{{ w.age_days|age(w.age_is_at_least, w.age_unit == 'business_days') }}{% if w.is_stale %} <span style="background:#fde7e9;color:#b42318;border-radius:10px;padding:1px 8px;font-size:12px;">late</span>{% endif %}</td>
     </tr>
   {% endfor %}

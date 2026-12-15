@@ -45,6 +45,14 @@ class Review:
     on: date
     by: str | None
     received_on: date | None
+    vendor: str | None = None
+    job_key: str | None = None
+    market: str | None = None
+    priority: bool = False
+    reference: str | None = None
+    reason: str | None = None
+    permit_outcome: str | None = None
+    repeat_return: bool = False
 
 
 @dataclass
@@ -157,10 +165,14 @@ def engineer_kpis(
             k["sent_back"] += 1
             continue
         k["approved"] += 1
-        later = [c for c in permit_after.get(r.objectid, []) if c.on >= r.on]
-        if any(c.new in PERMIT_DECIDED for c in later):
-            k["permit_decided"] += 1
-            k["permit_rejected"] += any(c.new == REJECTED for c in later)
+        if r.job_key is not None:
+            k["permit_decided"] += r.permit_outcome is not None
+            k["permit_rejected"] += r.permit_outcome == REJECTED
+        else:
+            later = [c for c in permit_after.get(r.objectid, []) if c.on >= r.on]
+            if any(c.new in PERMIT_DECIDED for c in later):
+                k["permit_decided"] += 1
+                k["permit_rejected"] += any(c.new == REJECTED for c in later)
         k["reengineered"] += any(d >= r.on for d in reengineered.get(r.objectid, []))
     for k in out.values():
         days = k.pop("days")
@@ -194,7 +206,11 @@ def vendor_kpis(
         }
     )
     for r in all_reviews:
-        v = jobs[r.objectid].vendor if r.objectid in jobs else None
+        v = (
+            r.vendor
+            if r.job_key is not None
+            else (jobs[r.objectid].vendor if r.objectid in jobs else None)
+        )
         if v and start <= r.on <= end:
             out[v]["reviews"] += 1
             out[v]["sent_back"] += r.kind == "send_back"

@@ -70,10 +70,10 @@
 <form class="report-tools filters" method="get"{% if path %} action="{{ path }}"{% endif %} aria-label="Filter this report">
   {% for name, value in keep.items() %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
   {% for name, title, options in fields %}
-  <label for="report-{{ name }}">{{ title }}
+  <label for="report-{{ name }}"><span id="report-label-{{ name }}">{{ title }}</span>
     {% if options is none %}<input id="report-{{ name }}" type="search" name="{{ name }}" value="{{ params.get(name, '') }}" maxlength="200">
     {% elif options == 'date' %}<input id="report-{{ name }}" type="date" name="{{ name }}" value="{{ params.get(name, '') }}">
-    {% else %}<select id="report-{{ name }}" name="{{ name }}"><option value="">All</option>{% for value, text in options %}<option value="{{ value }}"{% if params.get(name) == value %} selected{% endif %}>{{ text }}</option>{% endfor %}</select>{% endif %}
+    {% else %}<select id="report-{{ name }}" name="{{ name }}" aria-labelledby="report-label-{{ name }}"><option value="">All</option>{% for value, text in options %}<option value="{{ value }}"{% if params.get(name) == value %} selected{% endif %}>{{ text }}</option>{% endfor %}</select>{% endif %}
   </label>
   {% endfor %}
   <div class="filter-actions">

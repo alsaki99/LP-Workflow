@@ -48,7 +48,9 @@ def test_vercel_neon_variables_are_used_when_ours_is_not_set(monkeypatch):
     assert Settings(_env_file=None).database_url == "sqlite:///data/mine.db"
 
 
-def test_hosted_postgres_demo_defaults_to_the_seed_team_and_daily_imports():
+def test_hosted_postgres_demo_defaults_to_the_seed_team_and_daily_imports(monkeypatch):
+    monkeypatch.delenv("CADENCE_CONFIG_DIR", raising=False)
+    monkeypatch.delenv("CADENCE_IMPORT_MODE", raising=False)
     s = hosted()
     assert s.hosted_seed_demo
     assert s.database_url.startswith("postgresql+psycopg://")

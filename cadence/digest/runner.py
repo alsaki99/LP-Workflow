@@ -3,13 +3,13 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, sessionmaker
 
-from cadence.core.clock import Clock
+from cadence.core.clock import BUSINESS_TZ, Clock
 from cadence.core.models import Event
 from cadence.digest.backends import EmailBackend, FileBackend
 from cadence.digest.builder import build_digest
@@ -24,6 +24,31 @@ class DigestOutcome:
     skipped: list[str] = field(default_factory=list)
     failed: list[str] = field(default_factory=list)
     files: list[str] = field(default_factory=list)
+
+
+def _previous_weekday(day: date) -> date:
+    day -= timedelta(days=1)
+    while day.weekday() >= 5:
+        day -= timedelta(days=1)
+    return day
+
+
+def completed_period(now: datetime, hour: int) -> date:
+    eastern = now.astimezone(BUSINESS_TZ)
+    day = eastern.date()
+    if day.weekday() < 5 and eastern.hour >= hour:
+        return day
+    return _previous_weekday(day)
+
+
+def recap_window(day: date, hour: int) -> tuple[datetime, datetime]:
+    if day.weekday() >= 5:
+        day = _previous_weekday(day)
+
+    def at_cutoff(on: date) -> datetime:
+        return datetime(on.year, on.month, on.day, hour, tzinfo=BUSINESS_TZ)
+
+    return at_cutoff(_previous_weekday(day)), at_cutoff(day)
 
 
 def _events_for(s: Session, import_id: int | None) -> list[Event]:
@@ -60,13 +85,20 @@ def run_digests(
     preview: bool = False,
     force: bool = False,
     outbox_dir=None,
+    cutoff_hour: int = 16,
 ) -> DigestOutcome:
     out = DigestOutcome()
     if preview:
         backend = FileBackend(outbox_dir) if outbox_dir else backend
     engineers = [u for u in cfg.users.with_role("engineer") if not only_user or u.id == only_user]
+    if getattr(backend, "name", None) == "disabled":
+        out.skipped.extend(sorted(user.id for user in engineers))
+        return out
+    window = recap_window(digest_date, cutoff_hour) if view.workflow_owned else None
+    if window:
+        digest_date = window[1].date()
     with sessions() as s:
-        events = _events_for(s, view.import_id)
+        events = [] if window else _events_for(s, view.import_id)
         for user in sorted(engineers, key=lambda u: u.id):
             claim = None
             if not preview:
@@ -109,6 +141,7 @@ def run_digests(
                 base_url=base_url,
                 max_items=max_items,
                 sender=sender,
+                window=window,
             )
             result = backend.send(msg)
             if result.detail and result.backend == "file":

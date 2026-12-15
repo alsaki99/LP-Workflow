@@ -199,7 +199,11 @@ def sync_state(d: Decision, current: ItemState | None, latest_import_id: int, ch
 
 
 def owned_overlay(
-    items: list[ItemState], decisions: list[Decision], latest_import_id: int, changes: set
+    items: list[ItemState],
+    decisions: list[Decision],
+    latest_import_id: int,
+    changes: set,
+    voided: frozenset[int] | set[int] = frozenset(),
 ) -> Overlay:
     """Replay local updates in order, starting from the last snapshot at cutover."""
     history: dict[str, list[Decision]] = defaultdict(list)
@@ -209,7 +213,7 @@ def owned_overlay(
     for baseline in items:
         item = baseline
         for d in history[baseline.job_key]:
-            if d.objectid != item.objectid:
+            if d.objectid != item.objectid or d.id in voided:
                 continue
             if d.based_on_import_id != latest_import_id and (
                 sync_state(d, baseline, latest_import_id, changes) != PENDING

@@ -250,7 +250,9 @@ def test_single_user(reader, loaded, clock, tmp_path):
 
 def test_disabled_backend_logs_only(reader, loaded, clock, tmp_path):
     out = run(reader, loaded, clock, DisabledBackend())
-    assert len(out.sent) == 3 and not list(tmp_path.glob("**/*.eml"))
+    assert len(out.skipped) == 3 and not out.sent and not list(tmp_path.glob("**/*.eml"))
+    with loaded() as session:
+        assert not session.scalars(select(DigestRun)).all()
 
 
 def test_failed_send_is_not_recorded_so_it_can_retry(reader, loaded, clock):

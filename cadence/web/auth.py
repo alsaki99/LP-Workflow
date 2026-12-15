@@ -18,6 +18,18 @@ class AuthProvider(Protocol):
         ...
 
 
+class DirectoryAuthProvider:
+    """Use a verified identity from the configured provider and roles from the local directory."""
+
+    def __init__(self, provider: AuthProvider, users_fn):
+        self._provider = provider
+        self._users = users_fn
+
+    def current_user(self, request: Request) -> User | None:
+        identity = self._provider.current_user(request)
+        return self._users().get(identity.id) if identity else None
+
+
 class DevAuthProvider:
     """Pick a user from users.yaml on a login page. Refused in production."""
 

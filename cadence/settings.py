@@ -49,6 +49,7 @@ class Settings(BaseSettings):
     smtp_password: str = ""
     smtp_starttls: bool = True
     digest_max_items: int = 25
+    digest_cutoff_hour: int = Field(default=16, ge=0, le=23)
     timezone: str = "America/New_York"
     feature_lessons: bool = True
     max_upload_mb: int = 20

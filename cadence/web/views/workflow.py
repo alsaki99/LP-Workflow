@@ -14,6 +14,7 @@ from urllib.parse import parse_qsl, quote, urlencode
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import RedirectResponse, Response
+from itsdangerous import BadData, URLSafeTimedSerializer
 
 from cadence.core.clock import BUSINESS_TZ
 from cadence.core.models import User
@@ -23,6 +24,7 @@ from cadence.store import workflow as store
 from cadence.web import attachments
 from cadence.web.deps import AccessDenied, AppContext, check_csrf, ctx, current_user, require_role
 from cadence.web.queries import (
+    TODO_ACTIONABLE,
     QueueFilters,
     base_markets_of,
     can_act,
@@ -32,6 +34,7 @@ from cadence.web.queries import (
     clean_job_query,
     construction_engineer,
     construction_rows,
+    coverage_timeline,
     find_job_matches,
     job_actions,
     known_vendors,
@@ -69,6 +72,7 @@ from cadence.workflow.logic import (
     parse_received,
     receipt_flags,
 )
+from cadence.workflow.management import intake_market
 from cadence.workflow.model import (
     ACTION_PAST,
     AS_BUILTS,
@@ -1317,6 +1321,7 @@ def markets_page(
         if (not params.get("region") and assignment in (None, "unlinked"))
         else []
     )
+    timeline = coverage_timeline(view, today, {r["code"] for r in rows})
     if wants_csv(request) or wants_xlsx(request):
         return xlsx_sections(
             "lp-workflow-markets.xlsx",
@@ -1364,6 +1369,21 @@ def markets_page(
                 ("Market", "Open jobs"),
                 ((r["code"], r["jobs"]) for r in unlinked),
             ),
+            (
+                "Coverage history",
+                ("Market", "Engineer", "First day", "Last day (inclusive)", "Status", "Overlap"),
+                (
+                    (
+                        r["cover"].market,
+                        names.get(r["cover"].engineer, r["cover"].engineer),
+                        r["cover"].starts_on,
+                        r["cover"].ends_on,
+                        r["status"],
+                        r["overlap"],
+                    )
+                    for r in timeline
+                ),
+            ),
         )
     return render(
         request,
@@ -1371,6 +1391,7 @@ def markets_page(
         {
             "rows": rows,
             "all_rows": all_rows,
+            "coverage_timeline": timeline,
             "unlinked": unlinked,
             "engineers": sorted(c.cfg.users.with_role("engineer"), key=lambda u: u.name),
             "permitting": sorted(c.cfg.users.with_role("permitting"), key=lambda u: u.name),
@@ -1444,6 +1465,87 @@ def markets_add(
     return RedirectResponse(f"/markets#m-{code}", status_code=303)
 
 
+def _staffing_impact(before, after, code, role, person):
+    next_jobs = after.by_key
+
+    def members(job):
+        return (job.assignees or job.watchers) if role == "engineer" else job.permitting_assignees
+
+    rows = []
+    for job in sorted(before.work_items, key=lambda w: w.job_key):
+        if job.market != code or job.court in ("done", "excluded"):
+            continue
+        next_job = next_jobs[job.job_key]
+        prior, following = members(job), members(next_job)
+        lost_access = bool(
+            person
+            and can_view_item(person, job, before.markets)
+            and not can_view_item(person, next_job, after.markets)
+        )
+        if prior != following or job.court != next_job.court or lost_access:
+            rows.append(
+                {
+                    "key": job.job_key,
+                    "before": prior,
+                    "after": following,
+                    "before_court": job.court,
+                    "after_court": next_job.court,
+                    "lost_access": lost_access,
+                }
+            )
+    return rows
+
+
+def _roster_removal(c, session, code, role, person, actor):
+    before = c.reader.transaction_view(session)
+    base = base_markets_of(before, c.cfg)
+    market = base.markets.get(code)
+    if market is None:
+        raise HTTPException(404)
+    if role not in ("engineer", "permitting"):
+        raise HTTPException(400, "Choose an engineer or a permitting member.")
+    roster = market.engineers if role == "engineer" else market.permitting
+    if person not in roster:
+        raise HTTPException(409, "This person is no longer on the market roster.")
+    after = c.reader.transaction_view(session, roster_removal=(code, role, person))
+    return base, {
+        "market": code,
+        "role": role,
+        "person": person,
+        "actor": actor,
+        "roster": list(roster),
+        "rows": _staffing_impact(before, after, code, role, c.cfg.users.get(person)),
+    }
+
+
+def _roster_token(c):
+    return URLSafeTimedSerializer(c.settings.secret_key, salt="lp-flow-roster-removal")
+
+
+@router.get("/markets/{code}/removal")
+def preview_roster_removal(
+    request: Request,
+    code: str,
+    role: str,
+    person: str,
+    user: User = Depends(require_role("manager", "admin")),
+    c: AppContext = Depends(ctx),
+):
+    with c.sessions() as session:
+        _, preview = _roster_removal(c, session, code, role, person, user.id)
+    return render(
+        request,
+        "staffing_preview.html",
+        {
+            "preview": preview,
+            "token": _roster_token(c).dumps(preview),
+            "title": "Review roster removal",
+            "confirm": "Confirm removal",
+            "names": {u.id: u.name for u in c.cfg.users.users.values()},
+        },
+    )
+
+
 @router.post("/markets/{code}/people")
 def markets_people(
     request: Request,
@@ -1451,12 +1553,41 @@ def markets_people(
     action: str = Form(""),
     person: str = Form(""),
     role: str = Form(""),
+    preview_token: str = Form(""),
     csrf: str = Form(""),
     user: User = Depends(require_role("manager", "admin")),
     c: AppContext = Depends(ctx),
 ):
     """Link or unlink an engineer or permitting member, or make an engineer the primary."""
     check_csrf(request, csrf)
+    if preview_token:
+        try:
+            preview = _roster_token(c).loads(preview_token, max_age=3600)
+        except BadData as exc:
+            raise HTTPException(400, "Open a fresh roster removal preview.") from exc
+        if action != "unlink" or (
+            preview["market"],
+            preview["role"],
+            preview["person"],
+            preview["actor"],
+        ) != (code, role, person, user.id):
+            raise HTTPException(400, "Confirm your own roster removal preview.")
+        with c.sessions.begin() as session:
+            store._lock(session)
+            base, current = _roster_removal(c, session, code, role, person, user.id)
+            if current != preview:
+                raise HTTPException(
+                    409,
+                    "Roster or assignment details changed. Open a new preview before removing this person.",
+                )
+            store.append_market_changes(
+                session,
+                base,
+                [{"kind": action, "market": code, "person": person, "role": role}],
+                user.id,
+                c.clock.now(),
+            )
+        return RedirectResponse(f"/markets#m-{code}", status_code=303)
     base = base_markets_of(c.view(), c.cfg)
     m = base.markets.get(code)
     if m is None:
@@ -1640,13 +1771,76 @@ def coverage_end(
     request: Request,
     cover_id: int,
     csrf: str = Form(""),
+    preview_token: str = Form(""),
     user: User = Depends(require_role("manager", "admin")),
     c: AppContext = Depends(ctx),
 ):
     check_csrf(request, csrf)
+    if preview_token:
+        serializer = URLSafeTimedSerializer(c.settings.secret_key, salt="lp-flow-coverage-end")
+        try:
+            preview = serializer.loads(preview_token, max_age=3600)
+        except BadData as exc:
+            raise HTTPException(400, "Open a fresh coverage preview.") from exc
+        if (preview["cover_id"], preview["actor"]) != (cover_id, user.id):
+            raise HTTPException(400, "Confirm your own coverage preview.")
+        with c.sessions.begin() as session:
+            store._lock(session)
+            current = _cover_end_preview(c, session, cover_id, user.id)
+            if current != preview:
+                raise HTTPException(
+                    409,
+                    "Coverage or assignment details changed. Open a new preview before ending cover.",
+                )
+            store.append_cover_end(session, cover_id, user.id, c.clock.now())
+        return RedirectResponse(f"/markets#m-{current['market']}", status_code=303)
     if not store.end_cover(c.sessions, cover_id, user.id, c.clock.now()):
         raise HTTPException(404)
     return RedirectResponse("/markets#cover", status_code=303)
+
+
+def _cover_end_preview(c, session, cover_id, actor):
+    before = c.reader.transaction_view(session)
+    cover = next((item for item in before.records.covers if item.id == cover_id), None)
+    if cover is None:
+        raise HTTPException(404)
+    if cover.ended_at or (cover.ends_on and cover.ends_on < c.clock.today()):
+        raise HTTPException(409, "This coverage has already ended.")
+    after = c.reader.transaction_view(session, ending_cover=cover_id)
+    return {
+        "cover_id": cover_id,
+        "actor": actor,
+        "market": cover.market,
+        "role": "engineer",
+        "person": cover.engineer,
+        "active": cover.active_on(c.clock.today()),
+        "rows": _staffing_impact(
+            before, after, cover.market, "engineer", c.cfg.users.get(cover.engineer)
+        ),
+    }
+
+
+@router.get("/coverage/{cover_id}/end")
+def preview_coverage_end(
+    request: Request,
+    cover_id: int,
+    user: User = Depends(require_role("manager", "admin")),
+    c: AppContext = Depends(ctx),
+):
+    with c.sessions() as session:
+        preview = _cover_end_preview(c, session, cover_id, user.id)
+    serializer = URLSafeTimedSerializer(c.settings.secret_key, salt="lp-flow-coverage-end")
+    return render(
+        request,
+        "staffing_preview.html",
+        {
+            "preview": preview,
+            "token": serializer.dumps(preview),
+            "title": "Review end of cover",
+            "confirm": "Confirm end of cover",
+            "names": {u.id: u.name for u in c.cfg.users.users.values()},
+        },
+    )
 
 
 # ---- the Light Plan update file --------------------------------------------------------------
@@ -1785,7 +1979,7 @@ def _todo_entries(data, market_by_object, names):
             "intake_unmatched",
             case,
             (
-                None,
+                intake_market(case.job_text),
                 case.job_text,
                 None,
                 names.get(case.recorded_by, case.recorded_by),
@@ -1854,7 +2048,7 @@ def todo_page(
             notes=[r for r in records.notes if r.job_key in keys],
         )
     names = {u.id: u.name for u in c.cfg.users.users.values()}
-    data = manager_todo(view, c.cfg, today) | {
+    data = manager_todo(view, c.cfg, today, market=market) | {
         "custom_reasons": custom_reason_counts(records, c.clock.now() - timedelta(days=90))
     }
     market_by_object = {i.objectid: i.market for i in view.items.values()}
@@ -1880,6 +2074,7 @@ def todo_page(
             for w in groups[key]
         }
         objectids.update(row["w"].objectid for row in groups["no_owner"])
+        objectids.update(row["w"].objectid for row in groups["intake_check"])
         objectids.update(row["objectid"] for row in groups["contradicted"])
         return light_plan_csv(
             (item for item in view.effective.values() if item.objectid in objectids), c.clock.now()
@@ -1907,10 +2102,7 @@ def todo_page(
         groups
         | {
             "limit": data["limit"],
-            "actionable": sum(
-                len(groups[key])
-                for key in (*list(TODO_SECTIONS)[:5], "intake_unmatched", "intake_check")
-            ),
+            "actionable": sum(len(groups[key]) for key in TODO_ACTIONABLE),
             "selected_section": params.get("section"),
             "report_params": params,
             "report_fields": (
@@ -2136,6 +2328,15 @@ def performance_page(
         d
         | {
             "charts": _performance_charts(d) if show_trends else [],
+            "review_weeks": [
+                {
+                    "start": r["week"].isoformat(),
+                    "end": min(r["week"] + timedelta(days=6), d["end"]).isoformat(),
+                }
+                for r in d["open_work"]
+            ]
+            if view.workflow_owned
+            else [],
             "show_trends": show_trends,
             "report_params": params,
             "performance_section": section,
