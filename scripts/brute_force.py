@@ -295,6 +295,10 @@ def run(base: str, max_pages: int, quick: bool = False) -> list[str]:
                 (f"/items/{key}/decide", {"action": "approve", "reason_code": bad, "seen_decision": "x"}),
                 (f"/items/{key}/forecast", {"forecast_on": bad}),
                 (f"/items/{key}/note", {"reason_code": bad}),
+                (f"/items/{key}/delivery", {"action": bad, "reference": bad, "received_at": bad, "vendor": bad}),
+                (f"/items/{key}/delivery", {"action": "submit_drawings", "reference": bad, "received_at": bad}),
+                (f"/items/{key}/outside", {"action": bad, "reference": bad, "effective_on": bad, "reason_code": bad}),
+                ("/intake/unmatched", {"job_id": bad, "reference": bad, "received_at": bad, "vendor": bad, "note": bad}),
                 ("/coverage/add", {"market": bad, "engineer": bad, "starts_on": bad}),
                 (f"/coverage/{quote(bad, safe='') or '0'}/end", {}),
                 (f"/reengineering/{quote(bad, safe='') or '0'}/triage", {"owner": bad}),
@@ -324,6 +328,11 @@ def run(base: str, max_pages: int, quick: bool = False) -> list[str]:
                     report(f"[manager] POST {path[:40]} {bad[:12]!r}: {p}")
                 if r.status_code >= 500:
                     report(f"[manager] POST {path[:40]} {bad[:12]!r}: server error {r.status_code}")
+        for bad in odd:
+            for path in ("/intake?job_id=" + quote(bad, safe=""), "/intake?kept=" + quote(bad, safe="")):
+                r = mgr.get(path)
+                if r.status_code >= 500:
+                    report(f"[manager] GET {path[:50]}: server error {r.status_code}")
         for path in ("/performance?days=abc", "/performance?days=-1", "/performance?days=99999"):
             r = mgr.get(path)
             if r.status_code >= 500:
