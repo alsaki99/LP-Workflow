@@ -14,6 +14,10 @@ status (which is what `cadence fixtures make` does, and why it shows 400-day wai
 * Approved jobs are submitted for permit in 2-10 days; the authority decides in 15-60 days.
 * About 15% of permits are rejected: back to engineering, redline, vendor revises, review, approve, resubmit.
 * Approved permits are issued in 3-15 days; as-builts arrive 20-90 days later; about half then close.
+* About 40% of permit numbers stay blank after approval and issuance. The others keep the same number
+  through closeout.
+* Engineering notes include dated review entries and vendor replies. Redline summaries describe the
+  markup and the revision requested on separate lines.
 * Side states: cancelled, engineering on hold, permit on hold, Pending Executed SOW, re-engineered.
 * Dates are consistent and weekday-only, and nothing is dated after the "as of" day (except the
   `estimated_issued` forecast).
@@ -26,9 +30,10 @@ director (Dana Whitfield, manager and admin), a second manager, 3 permitting mem
 markets (`MKNTH` ... `MKHLL`). `rules.yaml`, `reasons.yaml`, `kpis.yaml` and `lesson_tags.yaml` are
 byte-identical copies of `config/` (a test enforces this); change the rules in `config/` and copy them over.
 
-Planted on purpose, so the Exceptions page is small but not empty: one Received job with no
-`engineering_received` date, one job whose `related_section` disagrees with its job ID, and two
-Pending Executed SOW rows (no rule covers that status).
+The 600 distinct jobs yield 624 source rows on the final day. Eighteen job IDs have a cancelled
+predecessor and six have two active rows. Those active duplicates appear under separate object IDs in
+Exceptions. The seed also includes one Received job with no `engineering_received` date, one job whose
+`related_section` disagrees with its job ID, and two Pending Executed SOW rows.
 
 ## Regenerate and load
 
@@ -47,8 +52,8 @@ To generate files only:
 cadence seed make --as-of 2026-12-14 --out data/seed --projects 600 --days 30 --seed 7
 ```
 
-That writes `engineering_editor-MM-DD-YYYY_06_00_00.json` per business day and `projects.csv` (one readable
-row per project as of the last day). The command's own default is 120 projects; with only 120 an engineer's
+That writes `engineering_editor-MM-DD-YYYY_06_00_00.json` per business day and `projects.csv` (a readable
+summary of source rows including duplicates as of the last day). The command's own default is 120 projects; with only 120 an engineer's
 review queue is often empty, so the script uses 600. `seed/projects.csv` is a reviewable snapshot of
 `--as-of 2026-12-14 --seed 7 --projects 600`; a test checks that the generator still reproduces it. The
 daily JSON files and databases are never committed.

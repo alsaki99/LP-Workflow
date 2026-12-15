@@ -135,7 +135,13 @@ def normalize(batch: RawBatch, clock: Clock) -> NormalizeResult:
                 dst = "as_builts_received"
             if dst in Record.model_fields:
                 data[dst] = value
-        data["route_colors"] = [str(row[c]) for c in ROUTE_COLOR_COLUMNS if row.get(c) is not None]
+        colors = [
+            str(value) if (value := row.get(c)) is not None else None for c in ROUTE_COLOR_COLUMNS
+        ]
+        # Keep empty slots before any populated color so exports can restore the original columns.
+        while colors and colors[-1] is None:
+            colors.pop()
+        data["route_colors"] = colors
 
         objectid = _to_int(data.get("objectid"))
         job_id = data.get("job_id")

@@ -8,7 +8,7 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import func, select
 
-from cadence import demo
+from cadence import demo, seed
 from cadence.settings import Settings
 from cadence.store.db import make_engine, make_session_factory
 from cadence.store.tables import ImportRow
@@ -75,7 +75,16 @@ def test_seed_loads_once_resumes_after_a_cut_and_leaves_other_data_alone(
     sessions = make_session_factory(make_engine(s.database_url))
 
     real_import = demo.import_file
+    real_write = seed.write_exports
     calls = {"n": 0}
+
+    def write_old_files(by_day, out):
+        paths = real_write(by_day, out)
+        for path in paths:
+            # Simulate an earlier seed version with different bytes on the same export day.
+            with path.open("a", encoding="utf-8") as file:
+                file.write("\n")
+        return paths
 
     def cut_after_two(*args, **kwargs):  # a serverless time limit in the middle of the load
         calls["n"] += 1
@@ -84,9 +93,11 @@ def test_seed_loads_once_resumes_after_a_cut_and_leaves_other_data_alone(
         return real_import(*args, **kwargs)
 
     monkeypatch.setattr(demo, "import_file", cut_after_two)
+    monkeypatch.setattr(seed, "write_exports", write_old_files)
     with pytest.raises(TimeoutError):
         demo.prepare_hosted_seed(sessions, s, clock)
     monkeypatch.setattr(demo, "import_file", real_import)
+    monkeypatch.setattr(seed, "write_exports", real_write)
 
     assert demo.prepare_hosted_seed(sessions, s, clock) == 2  # carries on with the missing days
     assert demo.prepare_hosted_seed(sessions, s, clock) == 0  # complete: nothing more to do

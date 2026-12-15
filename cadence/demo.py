@@ -81,9 +81,13 @@ def prepare_hosted_seed(sessions, settings: Settings, clock: Clock) -> int:
 
     _migrate(settings.database_url)
     with sessions() as session:
-        tags = list(session.scalars(select(ImportRow.imported_by).where(ImportRow.status == "ok")))
-    seeded = sorted(t for t in tags if t and t.startswith(SEED_TAG))
-    if len(seeded) != len(tags) or len(seeded) >= SEED_DAYS:
+        imports = list(
+            session.execute(
+                select(ImportRow.imported_by, ImportRow.source_name).where(ImportRow.status == "ok")
+            )
+        )
+    seeded = sorted(tag for tag, _ in imports if tag and tag.startswith(SEED_TAG))
+    if len(seeded) != len(imports) or len(seeded) >= SEED_DAYS:
         return 0  # someone else's data, or the backlog is already complete
     as_of = date.fromisoformat(seeded[0].removeprefix(SEED_TAG)) if seeded else clock.today()
     config = load_config(settings.config_dir)
@@ -92,11 +96,15 @@ def prepare_hosted_seed(sessions, settings: Settings, clock: Clock) -> int:
     )
     loaded, last_loaded = 0, False
     with tempfile.TemporaryDirectory(prefix="lp-workflow-seed-") as folder:
-        seeder.write_exports(by_day, Path(folder))
         last = max(by_day)
-        for day in sorted(by_day):
+        # An interrupted load can resume after the generator changes the bytes of older files.
+        loaded_names = {name for _, name in imports}
+        pending = {
+            day: rows for day, rows in by_day.items() if seeder.export_name(day) not in loaded_names
+        }
+        for path in seeder.write_exports(pending, Path(folder)):
             outcome = import_file(
-                Path(folder) / seeder.export_name(day),
+                path,
                 sessions,
                 clock,
                 emit_removed=config.rules.emit_removed_events,
@@ -107,7 +115,7 @@ def prepare_hosted_seed(sessions, settings: Settings, clock: Clock) -> int:
                 raise RuntimeError(f"Could not load the invented backlog: {outcome.message}")
             if outcome.status == "ok":
                 loaded += 1
-                last_loaded = day == last
+                last_loaded = path.name == seeder.export_name(last)
     if last_loaded:  # only the instance that finished the load adds the sample forecasts and notes
         provider = ConfigProvider(settings.config_dir)
         reader = Reader(sessions, provider, clock, settings.stale_data_hours, workflow_owned=False)

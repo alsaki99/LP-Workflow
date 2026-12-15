@@ -239,6 +239,8 @@ def test_manager_light_plan_export_downloads_current_rows_in_source_format(
         1,
         permitnumber="SAMPLE-ROW-20",
         first_route_color="Orange",
+        third_route_color="Blue",
+        fifth_route_color="Green",
         engineering_notes='Verify curb cuts, restoration limits, and the "no bore" zone.\nConfirm with the inspector.',
         redline_summary="C-04: move HH-06 away from the driveway.",
         section="0001",
@@ -265,12 +267,20 @@ def test_manager_light_plan_export_downloads_current_rows_in_source_format(
     assert row_data["as_builts_recieved"] is None
     assert row_data["permitnumber"] == original["permitnumber"]
     assert row_data["engineering_notes"] == original["engineering_notes"]
+    assert row_data["second_route_color"] is None
+    assert row_data["third_route_color"] == "Blue"
+    assert row_data["fourth_route_color"] is None
+    assert row_data["fifth_route_color"] == "Green"
     csv_download = manager.get("/manager", params={"market": "MKTA1", "format": "csv"})
     (csv_row,) = csv.DictReader(io.StringIO(csv_download.text.lstrip("\ufeff"), newline=""))
     assert tuple(csv_row) == SOURCE_COLUMNS
     assert csv_row["engineering_approved"] == "11/24/2026"
     assert csv_row["engineering_notes"] == original["engineering_notes"]
     assert csv_row["redline_summary"] == original["redline_summary"]
+    assert csv_row["second_route_color"] == ""
+    assert csv_row["third_route_color"] == "Blue"
+    assert csv_row["fourth_route_color"] == ""
+    assert csv_row["fifth_route_color"] == "Green"
     csv_filename = csv_download.headers["content-disposition"].split('"')[1]
     exported_csv = tmp_path / csv_filename
     exported_csv.write_bytes(csv_download.content)
@@ -286,7 +296,7 @@ def test_manager_light_plan_export_downloads_current_rows_in_source_format(
     decoded = normalize(JsonAdapter().read(exported), clock)
     assert not decoded.issues
     (record_data,) = decoded.records
-    assert record_data.route_colors == ["Orange"]
+    assert record_data.route_colors == ["Orange", None, "Blue", None, "Green"]
     assert record_data.engineering_approved == clock.today()
 
 

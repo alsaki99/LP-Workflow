@@ -215,7 +215,7 @@ Keep source names in the raw layer. The `Record` model uses the names below, wit
 | permitnumber | permit_number | str | Often blank, even on issued permits. Never use it as a key. |
 | permit_identifier | permit_letter | str | |
 | related_section | related_section | str | |
-| first_route_color to fifth_route_color | route_colors | list[str] | Drop blanks |
+| first_route_color to fifth_route_color | route_colors | list[str or None] | Preserve empty leading and interior slots. Omit trailing blanks in storage. |
 | creator | creator | str | |
 | created_date | created_date | date | |
 | editor | editor | str | Last editor, not the owner |
