@@ -1,5 +1,7 @@
 """The shared demo kept in a hosted Postgres database (Neon connected to Vercel). Synthetic data only."""
 
+import csv
+import io
 import re
 import secrets
 from pathlib import Path
@@ -108,12 +110,13 @@ def test_seed_loads_once_resumes_after_a_cut_and_leaves_other_data_alone(
 
 
 @NEEDS_POSTGRES
-def test_hosted_demo_on_postgres_signs_in_the_seed_team_and_shows_the_board(
-    monkeypatch, database_url
+@pytest.mark.parametrize("mode", ["recurring", "initial"])
+def test_hosted_demo_on_postgres_supports_every_role_and_the_selected_workflow(
+    monkeypatch, database_url, mode
 ):
     monkeypatch.setattr(demo, "SEED_PROJECTS", 60)
     monkeypatch.setattr(demo, "SEED_DAYS", 3)
-    app = create_app(hosted(database_url=database_url))
+    app = create_app(hosted(database_url=database_url, import_mode=mode))
     with TestClient(app, base_url="https://demo.example.com") as client:
         unlock = client.get(ACCESS_PATH)
         token = re.search(r'name="csrf" value="([^"]+)"', unlock.text).group(1)
@@ -124,8 +127,24 @@ def test_hosted_demo_on_postgres_signs_in_the_seed_team_and_shows_the_board(
         login = client.get("/login")
         assert "Dana Whitfield" in login.text and "Maya Okafor" in login.text
         assert "/demo-scenarios" not in login.text
-        token = re.search(r'name="csrf" value="([^"]+)"', login.text).group(1)
-        client.post("/login", data={"user_id": "dana.whitfield@example.com", "csrf": token})
-        board = client.get("/board")
-        assert board.status_code == 200 and "Maya Okafor" in board.text
+        for user_id, route, expected in (
+            ("kai.anderssen@example.com", "/admin/imports", "Imports"),
+            ("maya.okafor@example.com", "/queue", "My list"),
+            ("nora.pelletier@example.com", "/queue", "My list"),
+            ("alderbrook.vendor@example.com", "/queue", "My list"),
+            ("dana.whitfield@example.com", "/board", "Maya Okafor"),
+        ):
+            login = client.get("/login")
+            token = re.search(r'name="csrf" value="([^"]+)"', login.text).group(1)
+            assert client.post("/login", data={"user_id": user_id, "csrf": token}).is_success
+            page = client.get(route)
+            assert page.is_success and expected in page.text
+            if route != "/board":
+                token = re.search(r'name="csrf" value="([^"]+)"', page.text).group(1)
+                logout = client.post("/logout", data={"csrf": token})
+                assert logout.is_success and "Choose a role" in logout.text
+
+        rows = list(csv.reader(io.StringIO(client.get("/manager?format=csv").text)))
+        assert len(rows[0]) == 46 and len(rows) >= 61
+        assert client.get("/performance/weekly").status_code == (200 if mode == "initial" else 409)
         assert client.get("/demo-scenarios").status_code == 404

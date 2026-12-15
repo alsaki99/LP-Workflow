@@ -40,6 +40,10 @@ users:
   - id: ivy.kowalczyk@example.com
     name: Ivy Kowalczyk
     roles: [permitting]
+  - id: alderbrook.vendor@example.com
+    name: Alderbrook Design Group
+    roles: [vendor]
+    vendor: Alderbrook Design Group
   - id: kai.anderssen@example.com
     name: Kai Anderssen
     roles: [admin]

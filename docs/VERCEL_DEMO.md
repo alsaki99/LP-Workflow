@@ -1,7 +1,7 @@
 # Hosted director demo
 
-The Vercel entry point is the root `app.py`. It runs only when configured for the isolated synthetic
-demo, so the hosted URL cannot fall back to the passwordless development login or a persistent database.
+The Vercel entry point is the root `app.py`. It requires the synthetic demo sign-in. The demo can use
+temporary SQLite or a dedicated PostgreSQL database for the invented backlog.
 
 ## Vercel environment variables
 
@@ -31,17 +31,16 @@ Connect Neon to the Vercel project (Vercel, Storage or Integrations, Neon). The 
 `DATABASE_URL` and `DATABASE_URL_UNPOOLED`; LP-Workflow reads them when `CADENCE_DATABASE_URL` is not
 set. So, in the Vercel project:
 
-1. **Delete `CADENCE_DATABASE_URL`** (the `sqlite:///:memory:` value above wins over Neon's variables).
-2. Keep the other variables above. Nothing else is needed: a demo on Postgres uses the invented team in
-   `seed/config` and daily imports by itself (`CADENCE_CONFIG_DIR` and `CADENCE_IMPORT_MODE` still win if set).
+1. In the **Production** environment of `lp-workflow-demo`, clear any SQLite value for `CADENCE_DATABASE_URL` so the app can use the Neon integration's credentials.
+2. Set `CADENCE_IMPORT_MODE=initial` to keep Weekly review, engineering recaps, and Light Plan verification available. Use `CADENCE_CONFIG_DIR=seed/config` or leave it unset so the demo picks the invented team automatically.
 3. Redeploy and open the site once. The first start creates the tables and loads 600 invented projects
    with 30 business days of history (a few seconds; if a time limit cuts it short, the next start carries
    on). Later starts only check that it is complete.
 
-Sign in with the shared username and password, then pick anyone from the invented team, for example
-Dana Whitfield (director) for the Board. The test-scenarios page is hidden in this mode, because those
-jobs belong to the in-memory demo. Decisions and notes now persist in Neon and everyone sees the same
-data. A database that already holds other imports is never seeded or changed by this step.
+Sign in with the shared username and password and pick a member of the invented team. Dana Whitfield
+opens the manager workspace. Alderbrook Design Group opens the vendor's assigned jobs. The 21-job
+Test scenarios page belongs to the temporary SQLite demo. On Neon, job decisions and notes persist
+and the team sees the same seeded backlog. The seeder leaves a database with other imports alone.
 Use invented data only: never import a real Light Plan export into the hosted demo.
 
 ## What the demo contains

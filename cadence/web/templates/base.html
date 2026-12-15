@@ -127,7 +127,7 @@
 {% block content %}{% endblock %}
 </main>
 <footer class="foot">
-  <span>LP Flow {{ version }}{% if demo_mode %}. Sample data. Changes are temporary.{% endif %}</span>
+  <span>LP Flow {{ version }}{% if demo_mode %}. Sample data.{% if demo_scenarios %} Changes are temporary.{% endif %}{% endif %}</span>
   {% if user %}<div class="foot-links"><a href="/api/docs">API documentation</a> <button class="btn btn-ghost btn-sm" type="button" data-open-dialog="shortcuts">{{ icon('keyboard') }}Keyboard shortcuts</button></div>{% endif %}
 </footer>
 {% if user %}
