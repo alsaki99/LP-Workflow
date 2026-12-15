@@ -119,8 +119,10 @@ def check_startup(settings: Settings) -> None:
     if settings.auth_mode == "sso":
         raise StartupError("CADENCE_AUTH_MODE=sso is reserved and not built yet.")
     if settings.auth_mode == "demo":
-        if settings.database_url not in {"sqlite://", "sqlite:///:memory:"}:
-            raise StartupError("Demo mode requires a process-local SQLite database.")
+        if settings.database_url not in {"sqlite://", "sqlite:///:memory:"} and not (
+            settings.hosted_seed_demo
+        ):
+            raise StartupError("Demo mode requires in-memory SQLite or a hosted Postgres database.")
         if settings.email_backend != "disabled":
             raise StartupError("Demo mode requires CADENCE_EMAIL_BACKEND=disabled.")
         if settings.env == "production" and not settings.base_url.startswith("https://"):
@@ -142,7 +144,11 @@ def create_app(settings: Settings | None = None, clock: Clock | None = None) -> 
     config = ConfigProvider(settings.config_dir)
     config.get()  # fail fast on bad config
     project_titles = None
-    if settings.auth_mode == "demo":
+    if settings.hosted_seed_demo:
+        from cadence.demo import prepare_hosted_seed
+
+        prepare_hosted_seed(sessions, settings, clock)
+    elif settings.auth_mode == "demo":
         from cadence.demo import seed_demo_state
         from cadence.demo_scenarios import scenario_titles
 
@@ -240,7 +246,7 @@ def create_app(settings: Settings | None = None, clock: Clock | None = None) -> 
             "config_ok": reader.config.error is None,
         }
 
-    if settings.auth_mode == "demo":
+    if settings.auth_mode == "demo" and not settings.hosted_seed_demo:
         from cadence.demo_scenarios import SCENARIOS
 
         @app.get("/demo-scenarios", include_in_schema=False)

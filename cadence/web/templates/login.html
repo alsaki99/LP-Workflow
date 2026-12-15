@@ -15,8 +15,10 @@
   <h1>Choose a role</h1>
   {% if job %}
   <p class="lead">Choose a role to continue with {{ job }}. Each role can open only the jobs available to it.</p>
-  {% elif demo_mode %}
+  {% elif demo_scenarios %}
   <p class="lead">Choose a role to explore the sample data, or <a href="/demo-scenarios">browse the test scenarios</a>.</p>
+  {% elif demo_mode %}
+  <p class="lead">Choose someone from the invented team to explore the sample data.</p>
   {% else %}
   <p class="lead">This is the development sign-in: choose a test user. Company single sign-on replaces this page before go-live.</p>
   {% endif %}

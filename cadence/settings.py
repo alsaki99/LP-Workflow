@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import Literal
 from urllib.parse import urlsplit
 
-from pydantic import SecretStr, field_validator
+from pydantic import AliasChoices, Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -15,12 +15,22 @@ class Settings(BaseSettings):
     """Settings read from environment variables with the CADENCE_ prefix."""
 
     model_config = SettingsConfigDict(
-        env_prefix="CADENCE_", env_file=".env", env_file_encoding="utf-8", extra="ignore"
+        env_prefix="CADENCE_",
+        env_file=".env",
+        env_file_encoding="utf-8",
+        extra="ignore",
+        populate_by_name=True,
     )
 
     env: Literal["dev", "test", "production"] = "dev"
     secret_key: str | None = None
-    database_url: str = "sqlite:///data/cadence.db"
+    # CADENCE_DATABASE_URL wins. Otherwise the names a Vercel + Neon integration sets, direct first.
+    database_url: str = Field(
+        "sqlite:///data/cadence.db",
+        validation_alias=AliasChoices(
+            "CADENCE_DATABASE_URL", "DATABASE_URL_UNPOOLED", "DATABASE_URL", "POSTGRES_URL"
+        ),
+    )
     config_dir: Path = Path("config")
     data_dir: Path = Path("data")
     outbox_dir: Path = Path("outbox")
@@ -49,6 +59,26 @@ class Settings(BaseSettings):
     def _strip_slash(cls, v: str) -> str:
         return v.rstrip("/")
 
+    @field_validator("database_url")
+    @classmethod
+    def _psycopg_driver(cls, v: str) -> str:
+        """Hosted Postgres hands out postgres:// or postgresql://; SQLAlchemy needs the driver named."""
+        for prefix in ("postgres://", "postgresql://"):
+            if v.startswith(prefix):
+                return "postgresql+psycopg://" + v.removeprefix(prefix)
+        return v
+
+    @model_validator(mode="after")
+    def _hosted_seed_defaults(self) -> Settings:
+        """A hosted demo on Postgres shows the invented 600-project backlog (seed/): it needs the
+        seed team and daily imports, unless those were set on purpose."""
+        if self.hosted_seed_demo:
+            if "config_dir" not in self.model_fields_set:
+                self.config_dir = Path("seed/config")
+            if "import_mode" not in self.model_fields_set:
+                self.import_mode = "recurring"
+        return self
+
     @field_validator("ai_analysis_url")
     @classmethod
     def _safe_analysis_url(cls, value: str) -> str:
@@ -59,6 +89,11 @@ class Settings(BaseSettings):
         if parsed.scheme != "https" or not parsed.netloc:
             raise ValueError("AI_ANALYSIS_URL must be an https URL")
         return value
+
+    @property
+    def hosted_seed_demo(self) -> bool:
+        """The shared demo kept in a hosted Postgres database (for example Neon through Vercel)."""
+        return self.auth_mode == "demo" and self.database_url.startswith("postgresql")
 
     @property
     def is_production(self) -> bool:
