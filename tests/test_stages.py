@@ -50,14 +50,23 @@ def test_stage_for(status, permit, extra, stage, flag):
     assert stage_for(rec(status=status, permit=permit, **extra)) == StageInfo(stage, flag)
 
 
-def test_the_six_stops_in_swimlane_order():
-    assert STAGE_IDS == ("design", "review", "ready", "authority", "issued", "gdbs")
+def test_the_seven_stops_in_swimlane_order():
+    assert STAGE_IDS == (
+        "design",
+        "review",
+        "ready",
+        "authority",
+        "issued",
+        "construction",
+        "gdbs",
+    )
     assert [s.owner for s in STAGES] == [
         "Vendor",
         "Engineering",
         "Permitting",
         "Permit authority",
         "Permitting",
+        "Engineering",
         "Vendor",
     ]
 
@@ -67,6 +76,7 @@ def test_route_marks_done_current_and_upcoming():
     assert [s["state"] for s in r] == [
         "done",
         "current",
+        "upcoming",
         "upcoming",
         "upcoming",
         "upcoming",
@@ -136,7 +146,11 @@ def test_route_and_rules_agree_for_every_status_pair():
 
 def test_the_stages_document_matches_the_rules():
     """docs/STAGES.md carries the generated table; regenerate it with `cadence stages`."""
-    from cadence.reports.stages_table import exceptions_markdown, stages_markdown
+    from cadence.reports.stages_table import (
+        construction_markdown,
+        exceptions_markdown,
+        stages_markdown,
+    )
     from tests.conftest import ROOT
     from tests.test_rules import RULES
 
@@ -145,4 +159,5 @@ def test_the_stages_document_matches_the_rules():
         pytest.skip("docs/ is not in this checkout")
     doc = path.read_text()
     assert stages_markdown(RULES) in doc, "docs/STAGES.md is out of date: paste `cadence stages`"
+    assert construction_markdown(RULES) in doc, "docs/STAGES.md: paste the construction table"
     assert exceptions_markdown() in doc

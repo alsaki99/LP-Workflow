@@ -1,7 +1,9 @@
-"""Where an item sits on the engineering route (the swimlane, as six stops).
+"""Where an item sits on the engineering route (the swimlane, as seven stops).
 
 This is a pure view of the data, not a business rule: it reads the two Light Plan statuses and says
-which stop the job is at. Whose move it is stays in rules.yaml. Stops follow docs/SWIMLANE_MAPPING.md.
+which stop the job is at. Whose move it is stays in rules.yaml. Stops follow docs/SWIMLANE_MAPPING.md,
+with one addition: Construction, which only a job with an LP Flow construction record reaches (the stop
+is set from that record in workflow/construction.py, never from the two Light Plan statuses).
 """
 
 from __future__ import annotations
@@ -24,6 +26,7 @@ STAGES: tuple[Stage, ...] = (
     Stage("ready", "Ready to permit", "Permitting"),
     Stage("authority", "Authority review", "Permit authority"),
     Stage("issued", "Permit issued", "Permitting"),
+    Stage("construction", "Construction", "Engineering"),
     Stage("gdbs", "GDBs and as-builts", "Vendor"),
 )
 STAGE_IDS = tuple(s.id for s in STAGES)
@@ -32,6 +35,9 @@ FLAG_TEXT = {
     "redline": "Redline with the vendor",
     "permit_rejected": "Permit rejected, back with engineering",
     "awaiting_issue": "Approved, awaiting issue",
+    "field_change": "Field change in engineering review",
+    "supplement": "Supplement for an issued permit",
+    "closeout_ready": "As-builts received, ready to close out",
 }
 
 
@@ -78,7 +84,7 @@ def stage_for(it: Record) -> StageInfo:
 
 
 def route_for(info: StageInfo) -> list[dict] | None:
-    """The six stops with done / current / upcoming state, or None if the job is off the route."""
+    """The seven stops with done / current / upcoming state, or None if the job is off the route."""
     if info.stage is None:
         return None
     current = len(STAGES) if info.stage == COMPLETE else STAGE_IDS.index(info.stage)

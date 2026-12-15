@@ -32,7 +32,32 @@
 </table>
 </div>
 <p class="muted small">{{ rows|length }} escalation{{ 's' if rows|length != 1 }}. Open a job to name an owner or close it.</p>
-{% else %}
+{% elif not field_changes %}
 <div class="empty"><h2>{% if show == 'open' %}No open re-engineering{% else %}No re-engineering yet{% endif %}</h2><p>Reopen an approved job from its page when it needs more engineering. It will show here until it is approved again or a manager closes it.</p></div>
+{% endif %}
+{% if field_changes %}
+<section class="section" aria-labelledby="fc-h">
+<h2 id="fc-h">Field changes after issuance</h2>
+<p class="muted">Rework cycles recorded on issued jobs. Light Plan still shows the permit issued; LP Flow tracks the review, any refiling and the closeout.</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Field change cycles">
+<table class="grid stack">
+  <caption class="sr-only">{{ field_changes|length }} field change cycles, newest first</caption>
+  <thead><tr><th scope="col">Job ID</th><th scope="col">Cycle</th><th scope="col">State</th><th scope="col">Owner</th><th scope="col">Started</th><th scope="col">Reason</th></tr></thead>
+  <tbody>
+  {% for r in field_changes %}
+  <tr>
+    <td data-label="Job ID">{{ jid(r.w.job_key, true) }}{% if r.w.municipality %}<div class="sub">{{ r.w.municipality }}</div>{% endif %}</td>
+    <td data-label="Cycle">Field change {{ r.cycle.number }}{% if r.cycle.revision %}<div class="sub">Revision {{ r.cycle.revision }}</div>{% endif %}</td>
+    <td data-label="State"><span><strong>{{ r.label }}</strong>{% if r.stage == r.rec.state %}<span class="sub waiting-on">{{ r.w.action }}</span>{% endif %}{% if r.paused %}<span class="sub waiting-on">Paused: Light Plan does not show this job as issued</span>{% endif %}{% if r.route %}<span class="sub waiting-on">{{ r.route }}</span>{% endif %}</span></td>
+    <td data-label="Owner">{{ r.owner }}</td>
+    <td data-label="Started" class="nowrap">{{ r.cycle.started_on|date }}{% if r.cycle.source %}<div class="sub">From {{ r.cycle.source }}</div>{% endif %}</td>
+    <td data-label="Reason">{{ r.reason or 'Not given' }}{% if r.cycle.detail %}<div class="sub">{{ r.cycle.detail }}</div>{% endif %}</td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+<p class="muted small">{{ field_changes|length }} field change cycle{{ 's' if field_changes|length != 1 }}. Open a job to review, route or close out its cycle.</p>
+</section>
 {% endif %}
 {% endblock %}

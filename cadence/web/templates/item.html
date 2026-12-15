@@ -41,6 +41,7 @@
   {% if done %}<div class="decision-state">{% include "_review_done.html" %}</div>{% endif %}
   {% include "_review_summary.html" %}
   {% if actions %}{% include "_stage_actions.html" %}{% endif %}
+  {% include "_construction.html" %}
   <dl class="titleblock">
   <div class="tb-cell"><dt class="tb-label">Market</dt><dd class="tb-value">{{ w.market }}</dd></div>
   <div class="tb-cell"><dt class="tb-label">Vendor</dt><dd class="tb-value">{{ w.vendor or 'No vendor' }}</dd></div>
@@ -69,7 +70,7 @@
 <section class="section route-panel" aria-labelledby="route-h">
   <h2 id="route-h">Where it is on the route</h2>
   {% if route %}
-    <p class="muted">{% if w.stage == 'complete' %}This job has completed every stop.{% else %}The six stops of the engineering process. Whoever owns the current stop has the next move.{% endif %}</p>
+    <p class="muted">{% if w.stage == 'complete' %}This job has completed every stop.{% else %}The stops of the engineering process. Whoever owns the current stop has the next move.{% endif %}</p>
     {% import "_macros.html" as m %}{{ m.route(route) }}
   {% else %}
     <p class="muted">This job is not on the route right now (cancelled, on hold, or waiting for a status LP Flow does not know).</p>

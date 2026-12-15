@@ -26,12 +26,18 @@ from cadence.rules.workitems import (
 from cadence.services import DataView
 from cadence.store.state import history
 from cadence.store.tables import DQIssueRow, ImportRow, SnapshotRecord
+from cadence.workflow import construction as wc
 from cadence.workflow.logic import add_business_days, allowed_actions, latest_assignments
 from cadence.workflow.model import (
     ACTION_LABELS,
     ACTION_PAST,
     APPROVE,
     APPROVE_PERMIT,
+    C_FIELD_CHANGE,
+    CONSTRUCTION_LABELS,
+    CONSTRUCTION_PAST,
+    CONSTRUCTION_STATE_LABELS,
+    CS_CLOSED,
     DELIVERY_ACTIONS,
     ESC_STAGE_LABELS,
     ESC_STAGES,
@@ -45,6 +51,7 @@ from cadence.workflow.model import (
     REJECT_PERMIT,
     REOPEN,
     ROLE_LABELS,
+    ROUTE_LABELS,
     SEND_BACK,
     SUBMIT_DRAWINGS,
     SUBMIT_PERMIT,
@@ -513,12 +520,15 @@ def item_detail(s: Session, user: User, view: DataView, cfg: AppConfig, job_key:
     basis_text = {
         "none": "No age for this state",
         "first_seen_in_state": "Time in current state",
+        "construction": "Time in the current construction state",
     }.get(w.age_basis, f"Since {w.age_basis.removeprefix('field:').replace('_', ' ')}")
     issues = [i for i in view.all_issues if i.objectid == it.objectid]
     return {
         "work_item": w,
         "item": it,
-        "why": cfg.rules.explain(eff, cls),
+        "why": wc.explain(view.construction[job_key])
+        if w.rule_id and w.rule_id.startswith("C-") and job_key in view.construction
+        else cfg.rules.explain(eff, cls),
         "age_basis_text": basis_text,
         "assignees": [(uid, _name(cfg, uid)) for uid in w.assignees],
         "watchers": [(uid, _name(cfg, uid)) for uid in w.watchers],
@@ -662,7 +672,7 @@ def job_actions(
     # The engineer (or a manager) recording a delivery or a permit event for the party it belongs to.
     if can_record_outside(user, w, intake, permit=False):
         extra = []
-        if w.stage == "gdbs":
+        if w.stage in ("gdbs", "construction"):  # an open construction record awaits as-builts too
             extra.append(RECEIVE_AS_BUILTS)
         elif eff.status in DELIVERY_FROM:
             extra.append(SUBMIT_DRAWINGS)
@@ -811,6 +821,18 @@ def workflow_detail(user: User, view: DataView, cfg: AppConfig, w: WorkItem, eff
         for e in view.records.priority_events
         if e.job_key == w.job_key
     ]
+    timeline += [
+        {
+            "at": e.recorded_at,
+            "what": CONSTRUCTION_PAST[e.kind]
+            + (f" (field change {e.cycle})" if e.cycle and e.kind != C_FIELD_CHANGE else ""),
+            "by": e.actor,
+            "detail": construction_event_text(e, cfg),
+            "sub": "Recorded by the engineer for someone else." if e.via else "",
+        }
+        for e in view.records.construction_events
+        if e.job_key == w.job_key
+    ]
     timeline.sort(key=lambda r: r["at"], reverse=True)
     manager = user.has_role("manager", "admin")
     return {
@@ -847,12 +869,170 @@ def workflow_detail(user: User, view: DataView, cfg: AppConfig, w: WorkItem, eff
         "delivery_flags": FLAG_LABELS,
         "block_reason": record_block_reason(w, eff),
         "escalation": escalation,
+        "construction": construction_panel(user, view, cfg, w, eff),
         "esc_stages": ESC_STAGES,
         "esc_labels": ESC_STAGE_LABELS,
         "can_manage": user.has_role("manager", "admin"),
         "market_engineers": list(market.engineers) if market else [],
         "names": {u.id: u.name for u in cfg.users.users.values()},
     }
+
+
+# ---- construction and post-issuance rework -------------------------------------------------------
+
+
+def construction_engineer(view: DataView, cfg: AppConfig, w: WorkItem) -> str | None:
+    """The engineer answerable for a job's construction record: whoever holds the job now, else the
+    engineer a manager gave it to, else the market's first engineer."""
+    people = w.assignees or w.watchers
+    if people:
+        return people[0]
+    chosen = latest_assignments(view.records.assignments).get((w.job_key, "engineer"))
+    if chosen is not None and chosen.person:
+        return chosen.person
+    market = markets_of(view, cfg).engineers_for(w.market)
+    return market[0] if market else None
+
+
+def can_record_construction(user: User, view: DataView, cfg: AppConfig, w: WorkItem) -> bool:
+    """Managers, and the assigned engineer while config allows it. Viewing a job grants nothing."""
+    rules = cfg.rules.construction
+    if not rules.enabled:
+        return False
+    if user.has_role("manager", "admin"):
+        return True
+    return (
+        rules.engineer_records
+        and user.has_role("engineer")
+        and construction_engineer(view, cfg, w) == user.id
+    )
+
+
+def construction_event_text(e, cfg: AppConfig) -> str:
+    """One line for a construction event in the job's record."""
+    rules = cfg.rules.construction
+    reason = rules.reason(e.reason_category)
+    bits = []
+    if reason or e.reason_category:
+        bits.append(reason.label if reason else e.reason_category)
+    if e.routing:
+        bits.append(ROUTE_LABELS.get(e.routing, e.routing))
+    if e.revision:
+        bits.append(f"revision {e.revision}")
+    if e.source:
+        bits.append(f"from {e.source}")
+    if e.owner:
+        user = cfg.users.get(e.owner)
+        bits.append(f"owner {user.name if user else e.owner}")
+    if e.reference:
+        bits.append(f"reference {e.reference}")
+    text = ", ".join(bits)
+    if e.detail:
+        text = (text + ". " if text else "") + e.detail
+    if e.effective_at:
+        text += f" Happened {stamp(e.effective_at)}."
+    return text.strip()
+
+
+def construction_panel(user: User, view: DataView, cfg: AppConfig, w: WorkItem, eff) -> dict:
+    """What the job page shows and offers for the construction record. `shown` is false for the
+    ordinary job that is not issued and has no record."""
+    rules = cfg.rules.construction
+    rec = view.construction.get(w.job_key)
+    eligible = wc.eligible_for_construction(eff)
+    can = can_record_construction(user, view, cfg, w)
+    block = record_block_reason(w, eff)
+    if block is None and w.construction_paused:
+        block = (
+            "The construction record is kept but paused: Light Plan no longer shows this job as "
+            "issued. Recording resumes when it does."
+        )
+    kinds = (
+        wc.allowed_kinds(rec, rules, eligible=eligible)
+        if rules.enabled and can and block is None
+        else []
+    )
+    names = {u.id: u.name for u in cfg.users.users.values()}
+    events = [e for e in view.records.construction_events if e.job_key == w.job_key]
+    seen = max((e.id for e in events), default="")
+    cycle_reason = rec.reason_category if rec else None
+    state = rec.state if rec else None
+    return {
+        "shown": rules.enabled and (rec is not None or eligible),
+        "record": rec,
+        "state": state,
+        "state_label": CONSTRUCTION_STATE_LABELS.get(state or ""),
+        "kinds": [(k, CONSTRUCTION_LABELS[k]) for k in kinds],
+        "block": block,
+        "can": can,
+        "reasons": [(r.id, r.label) for r in rules.reasons],
+        "reason_labels": {r.id: r.label for r in rules.reasons},
+        "routes": [(r, ROUTE_LABELS[r]) for r in wc.routing_choices(cycle_reason, rules)],
+        "route_fixed": rules.route_for(cycle_reason) != "ask",
+        "engineers": [
+            (uid, names.get(uid, uid)) for uid in markets_of(view, cfg).engineers_for(w.market)
+        ],
+        "default_owner": construction_engineer(view, cfg, w),
+        "seen": seen,
+        "cycles": list(reversed(rec.cycles)) if rec else [],
+        "past": CONSTRUCTION_PAST,
+        "closeout_hint": (
+            "To close out, record the as-built receipt first. A receipt dated or entered before "
+            "this cycle began does not count."
+            if rec is not None
+            and state in ("in_construction", "closeout_ready")
+            and not wc.closeout_allowed(rec, rules)
+            and can
+            else ""
+        ),
+        "event_text": {e.id: construction_event_text(e, cfg) for e in events},
+        "names": names,
+    }
+
+
+def construction_rows(user: User, view: DataView, cfg: AppConfig, show: str = "open") -> list:
+    """Field-change cycles on issued jobs the person may see, newest first. The current cycle of a
+    job with open construction work is `open`; earlier or closed-out cycles show under `all`."""
+    markets = markets_of(view, cfg)
+    names = {u.id: u.name for u in cfg.users.users.values()}
+    out = []
+    for key, rec in view.construction.items():
+        w = view.by_key.get(key)
+        if w is None or not can_view_item(user, w, markets):
+            continue
+        for cycle in rec.cycles:
+            if cycle.number == 0:
+                continue
+            latest = cycle.number == rec.cycle
+            if latest and rec.state != CS_CLOSED:
+                stage, label = rec.state, CONSTRUCTION_STATE_LABELS[rec.state]
+            else:
+                stage, label = CS_CLOSED, "Cycle finished" if not cycle.closed else "Closed out"
+            if show == "open" and not (latest and rec.open):
+                continue
+            owner = cycle.owner or w.construction_owner
+            out.append(
+                {
+                    "w": w,
+                    "rec": rec,
+                    "cycle": cycle,
+                    "stage": stage,
+                    "label": label,
+                    "owner": names.get(owner, owner) if owner else "Unassigned",
+                    "reason": next(
+                        (
+                            r.label
+                            for r in cfg.rules.construction.reasons
+                            if r.id == cycle.reason_category
+                        ),
+                        cycle.reason_category,
+                    ),
+                    "route": ROUTE_LABELS.get(cycle.routing or "", ""),
+                    "paused": w.construction_paused,
+                }
+            )
+    out.sort(key=lambda r: (r["cycle"].started_on or date.min, r["w"].job_key), reverse=True)
+    return out
 
 
 def reengineering_rows(user: User, view: DataView, cfg: AppConfig, show: str = "open") -> list:

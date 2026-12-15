@@ -415,6 +415,35 @@ class IntakeCaseRow(Base):
     request_id: Mapped[str] = mapped_column(String(64), unique=True)
 
 
+class ConstructionEventRow(Base):
+    """One step of a job's construction record (docs/implementation/07-construction.md). Append-only.
+    `reference` is a free reference string (a revision, permit or file reference); task 06's file
+    attachments can link to an event by its id later."""
+
+    __tablename__ = "construction_events"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    job_key: Mapped[str] = mapped_column(Text, index=True)
+    objectid: Mapped[int] = mapped_column(BigInteger)
+    job_id: Mapped[str] = mapped_column(Text)
+    market: Mapped[str] = mapped_column(Text)
+    kind: Mapped[str] = mapped_column(String(24))
+    cycle: Mapped[int] = mapped_column(Integer)
+    reason_category: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    detail: Mapped[str | None] = mapped_column(Text, nullable=True)
+    revision: Mapped[str | None] = mapped_column(Text, nullable=True)
+    source: Mapped[str | None] = mapped_column(Text, nullable=True)
+    owner: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    reference: Mapped[str | None] = mapped_column(Text, nullable=True)
+    routing: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    effective_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+    recorded_at: Mapped[datetime] = mapped_column(UTCDateTime())
+    actor: Mapped[str] = mapped_column(String(255))
+    source_kind: Mapped[str] = mapped_column(String(16))
+    request_id: Mapped[str] = mapped_column(String(64), unique=True)
+    based_on_import_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    via: Mapped[str | None] = mapped_column(String(16), nullable=True)
+
+
 class SavedViewRow(Base):
     """A person's saved list filters (M2). A preference, not a record: people may delete their own."""
 
@@ -440,6 +469,7 @@ APPEND_ONLY_TABLES = (
     "intake_cases",
     "job_files",
     "job_file_removals",
+    "construction_events",
 )
 
 

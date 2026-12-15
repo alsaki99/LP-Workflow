@@ -79,6 +79,130 @@ class IntakeRules(BaseModel):
         return v
 
 
+CONSTRUCTION_STATES = (
+    "in_construction",
+    "closeout_ready",
+    "field_review",
+    "refile_ready",
+    "refile_submitted",
+)
+CONSTRUCTION_ROUTES = ("resume", "refile", "ask")
+
+
+class ConstructionReason(BaseModel):
+    """A reason category for a field change, and how its engineering review may be routed: `resume`
+    (straight back to construction), `refile` (a supplement goes back to permitting) or `ask` (the
+    engineer must choose, because the category does not settle it)."""
+
+    model_config = ConfigDict(extra="forbid")
+    id: str
+    label: str
+    route: Literal["resume", "refile", "ask"] = "ask"
+
+    @field_validator("id")
+    @classmethod
+    def _id(cls, v: str) -> str:
+        if not re.fullmatch(r"[a-z][a-z0-9_]{0,31}", v):
+            raise ValueError("a reason id is lower-case letters, digits and underscores")
+        return v
+
+
+class ConstructionState(BaseModel):
+    """Who holds a construction state and what is needed next (shown on lists, board and workload)."""
+
+    model_config = ConfigDict(extra="forbid")
+    court: str
+    action: str
+    stale_days: int | None = None  # None: no clock, the job is never late in this state
+    age_unit: Literal["calendar_days", "business_days"] = "calendar_days"
+
+    @field_validator("court")
+    @classmethod
+    def _court(cls, v: str) -> str:
+        if v not in COURTS:
+            raise ValueError(f"unknown court '{v}'")
+        return v
+
+
+def _default_reasons() -> list[ConstructionReason]:
+    return [
+        ConstructionReason(id="redesign", label="Redesign", route="ask"),
+        ConstructionReason(id="supplement", label="Supplement", route="refile"),
+        ConstructionReason(id="addendum", label="Addendum", route="resume"),
+        ConstructionReason(id="other", label="Other", route="ask"),
+    ]
+
+
+def _default_states() -> dict[str, ConstructionState]:
+    return {
+        "in_construction": ConstructionState(
+            court="engineer",
+            action="Construction in progress: record a field change or the as-built receipt",
+            stale_days=180,
+        ),
+        "closeout_ready": ConstructionState(
+            court="engineer",
+            action="As-builts received: confirm closeout",
+            stale_days=5,
+            age_unit="business_days",
+        ),
+        "field_review": ConstructionState(
+            court="engineer",
+            action="Review the field change",
+            stale_days=2,
+            age_unit="business_days",
+        ),
+        "refile_ready": ConstructionState(
+            court="permitting", action="Submit the supplement for permitting", stale_days=7
+        ),
+        "refile_submitted": ConstructionState(
+            court="authority", action="Awaiting authority decision on the supplement", stale_days=45
+        ),
+    }
+
+
+class ConstructionRules(BaseModel):
+    """Construction and post-issuance rework (docs/implementation/07-construction.md). Business
+    choices that are still open live here, never in code (docs/QUESTIONS.md)."""
+
+    model_config = ConfigDict(extra="forbid")
+    enabled: bool = True
+    engineer_records: bool = True  # the job's responsible engineer may record construction events
+    reasons: list[ConstructionReason] = _default_reasons()
+    states: dict[str, ConstructionState] = _default_states()
+    # What counts as evidence to close out a cycle: `receipt_in_cycle` needs an as-built receipt
+    # entered and dated after the cycle began (an older receipt never closes a new cycle);
+    # `explicit` needs nothing more than the explicit closeout action.
+    closeout_evidence: Literal["receipt_in_cycle", "explicit"] = "receipt_in_cycle"
+    # Where a rejected supplement goes: back to engineering review, or straight back to construction.
+    supplement_rejected_goes_to: Literal["field_review", "resume"] = "field_review"
+
+    @field_validator("reasons")
+    @classmethod
+    def _reasons(cls, v: list[ConstructionReason]) -> list[ConstructionReason]:
+        ids = [r.id for r in v]
+        if not ids:
+            raise ValueError("list at least one reason category")
+        if len(set(ids)) != len(ids):
+            raise ValueError("a reason category is listed twice")
+        return v
+
+    @field_validator("states")
+    @classmethod
+    def _states(cls, v: dict[str, ConstructionState]) -> dict[str, ConstructionState]:
+        unknown = sorted(set(v) - set(CONSTRUCTION_STATES))
+        if unknown:
+            raise ValueError(f"unknown construction state(s) {unknown}")
+        return _default_states() | v
+
+    def reason(self, reason_id: str | None) -> ConstructionReason | None:
+        return next((r for r in self.reasons if r.id == reason_id), None)
+
+    def route_for(self, reason_id: str | None) -> str:
+        r = self.reason(reason_id)
+        return r.route if r else "ask"
+
+
 class RulesHeader(BaseModel):
     model_config = ConfigDict(extra="forbid")
     version: int
@@ -87,6 +211,7 @@ class RulesHeader(BaseModel):
     holidays: list[date] = []
     emit_removed_events: bool = True
     intake: IntakeRules = IntakeRules()
+    construction: ConstructionRules = ConstructionRules()
     rules: list[dict]
 
 

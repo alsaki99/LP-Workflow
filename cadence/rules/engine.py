@@ -45,6 +45,10 @@ class RuleSet:
         return self.header.intake
 
     @property
+    def construction(self):
+        return self.header.construction
+
+    @property
     def emit_removed_events(self) -> bool:
         return self.header.emit_removed_events
 

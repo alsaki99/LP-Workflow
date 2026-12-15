@@ -180,6 +180,11 @@ class WorkItem(BaseModel):
     vendor_change: str | None = (
         None  # a vendor change made here: pending | confirmed | contradicted
     )
+    # LP Flow's construction record for an issued job (docs/implementation/07-construction.md).
+    construction_state: str | None = None  # a CS_* value, or None when nothing is recorded
+    construction_cycle: int = 0  # field changes so far
+    construction_owner: str | None = None
+    construction_paused: bool = False  # recorded, but the job is on hold or cancelled
 
 
 class User(BaseModel):

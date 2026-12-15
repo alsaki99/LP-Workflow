@@ -47,7 +47,7 @@ from cadence.web.reporting import (
     xlsx_sections,
 )
 from cadence.workflow.logic import decision_result, group_files
-from cadence.workflow.model import FLAG_LABELS
+from cadence.workflow.model import CONSTRUCTION_KINDS, FLAG_LABELS
 
 router = APIRouter(include_in_schema=False)
 
@@ -305,6 +305,7 @@ DONE_ACTIONS = {
     "reject_permit",
     "issue_permit",
     "duplicate",  # a delivery that repeats the revision already under review
+    *(f"construction_{kind}" for kind in CONSTRUCTION_KINDS),
 }
 
 
@@ -395,6 +396,7 @@ def render_job_page(
             available.add("forecast")
         if d["can_act"]:
             available.add("note")
+        available |= {f"construction_{k}" for k, _ in d["construction"]["kinds"]}
         if form_error.panel not in available:
             form_error = JobFormError("", form_error.message)
     if form_error is None and not pane and wants_csv(request):

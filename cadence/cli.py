@@ -288,11 +288,13 @@ def lp_updates_cmd(
 @app.command("stages")
 def stages_cmd():
     """Every stage a job can be in, from the live rules (the table in docs/STAGES.md)."""
-    from cadence.reports.stages_table import stages_markdown
+    from cadence.reports.stages_table import construction_markdown, stages_markdown
     from cadence.services import ConfigProvider
 
     cfg = ConfigProvider(get_settings().config_dir).get()
     typer.echo(stages_markdown(cfg.rules), nl=False)
+    typer.echo("\nConstruction states (an issued job with an LP Flow construction record):\n")
+    typer.echo(construction_markdown(cfg.rules), nl=False)
 
 
 seed_app = typer.Typer(help="A realistic invented backlog for demos.", no_args_is_help=True)

@@ -23,8 +23,14 @@ from cadence.rules.workitems import build_work_items
 from cadence.store import workflow as wf_store
 from cadence.store.state import latest_import, load_current_items
 from cadence.store.tables import DQIssueRow, ImportRow
+from cadence.workflow import construction as wc
 from cadence.workflow import logic as wf
-from cadence.workflow.model import Decision, PriorityState, WorkflowRecords
+from cadence.workflow.model import (
+    ConstructionRecord,
+    Decision,
+    PriorityState,
+    WorkflowRecords,
+)
 
 log = logging.getLogger("cadence.config")
 
@@ -55,6 +61,8 @@ class DataView:
     priority: dict[str, PriorityState] = field(default_factory=dict)  # Priority One, per job
     # flagged jobs that have finished and still need a "resolved" event written
     priority_unresolved: list[tuple[str, int, str, str]] = field(default_factory=list)
+    # LP Flow's construction record for each issued job that has one (docs/implementation/07)
+    construction: dict[str, ConstructionRecord] = field(default_factory=dict)
 
     @property
     def by_key(self) -> dict[str, WorkItem]:
@@ -202,6 +210,7 @@ class Reader:
                 work_item.project_title = self.project_titles[work_item.job_id]
         effective = {i.job_key: i for i in vo.items}
         priority = wf.priority_states(records.priority_events)
+        construction = wc.derive_all(records, cfg.rules.construction)
         work_items = wf.finish(
             built.items,
             effective,
@@ -213,6 +222,9 @@ class Reader:
             vo.states,
             eligible=eligible,
             priority=priority,
+            construction=construction,
+            construction_rules=cfg.rules.construction,
+            holidays=cfg.rules.holidays,
         )
         # a job a manager has given to someone is no longer "no engineer for this market"
         placed = {w.objectid for w in work_items if w.court == "engineer" and w.assignees}
@@ -246,6 +258,7 @@ class Reader:
             coverers=coverers,
             base_markets=base_markets,
             priority=priority,
+            construction=construction,
             priority_unresolved=[
                 (key, w.objectid, w.job_id, why)
                 for key, (w, why) in wf.priority_to_resolve(priority, work_items).items()

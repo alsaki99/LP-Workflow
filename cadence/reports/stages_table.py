@@ -18,8 +18,14 @@ from cadence.core.vocab import (
     PERMIT_STATUSES,
 )
 from cadence.rules.stages import COMPLETE, FLAG_TEXT, STAGES, stage_for
+from cadence.workflow.construction import STAGE_OF, STEPS_BY_STATE
 from cadence.workflow.logic import allowed_actions
-from cadence.workflow.model import ACTION_LABELS
+from cadence.workflow.model import (
+    ACTION_LABELS,
+    CONSTRUCTION_LABELS,
+    CONSTRUCTION_OPEN,
+    CONSTRUCTION_STATE_LABELS,
+)
 
 STOP_LABELS = {s.id: s.label for s in STAGES} | {COMPLETE: "Complete"}
 BASIS_TEXT = {"first_seen_in_state": "time in this state"}
@@ -87,3 +93,38 @@ def stages_markdown(rules) -> str:
 def exceptions_markdown() -> str:
     rows = "".join(f"| `{code}` | {EXCEPTION_HELP[code]} |\n" for code in EXCEPTION_CODES)
     return "| Code | What it means |\n|---|---|\n" + rows
+
+
+def construction_markdown(rules) -> str:
+    """The construction states of an issued job (docs/implementation/07-construction.md): whose move,
+    what is needed, the route stop, the clock and the steps each state offers. Light Plan's own
+    statuses do not change; these come from LP Flow's construction record."""
+    cons = rules.construction
+    stop_label = {s.id: s.label for s in STAGES}
+    head = (
+        "| Construction state | Whose move | What is needed | Route stop | Clock | Steps offered |\n"
+        "|---|---|---|---|---|---|\n"
+    )
+    body = ""
+    for state in CONSTRUCTION_OPEN:
+        spec = cons.states[state]
+        stop, flag = STAGE_OF[state]
+        stop_text = stop_label[stop] + (f" ({FLAG_TEXT[flag].lower()})" if flag else "")
+        clock = (
+            "No clock"
+            if spec.stale_days is None
+            else f"Late after {spec.stale_days} "
+            + ("business days" if spec.age_unit == "business_days" else "days")
+        )
+        steps = ", ".join(CONSTRUCTION_LABELS[k] for k in STEPS_BY_STATE[state])
+        body += (
+            f"| {CONSTRUCTION_STATE_LABELS[state]} | {COURT_LABELS.get(spec.court, spec.court)} "
+            f"| {spec.action} | {stop_text} | {clock} | {steps} |\n"
+        )
+    routes = "".join(f"| {r.label} | {r.route} |\n" for r in cons.reasons)
+    return (
+        head
+        + body
+        + "\n| Field change reason | Routing after engineering review |\n|---|---|\n"
+        + routes
+    )

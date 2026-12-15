@@ -292,7 +292,7 @@ def test_manager_page(client):
     assert page(client, PERMITTING, "/manager").status_code == 403
     html = page(client, MANAGER, "/manager").text
     assert "Engineer One" in html and "without an engineer" in html and "Where work sits" in html
-    assert html.count('class="stop-count"') == 6  # the six stops of the route
+    assert html.count('class="stop-count"') == 7  # the seven stops of the route
     assert 'href="/?court=on_hold"' in html and 'href="/?stage=review"' in html
     assert re.search(r'href="/\?court=\w+&amp;market=MKTA1"', html)
 
@@ -314,6 +314,7 @@ def test_manager_route_counts_match_the_api(client):
         "ready",
         "authority",
         "issued",
+        "construction",
         "gdbs",
     ]
     for p in api["pipeline"]:
