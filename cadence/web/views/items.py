@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
+import uuid
 from collections import Counter
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date, datetime
 from urllib.parse import parse_qsl, quote, urlencode, urlparse
 
@@ -14,6 +15,7 @@ from sqlalchemy import select
 from cadence.core.clock import BUSINESS_TZ
 from cadence.core.models import User
 from cadence.core.vocab import COURT_LABELS, EXCEPTION_CODES
+from cadence.rules.aging import due_date
 from cadence.rules.config import AppConfig
 from cadence.rules.workitems import waiting_on
 from cadence.store.convert import row_to_record
@@ -43,6 +45,7 @@ from cadence.web.reporting import (
     xlsx_sections,
 )
 from cadence.workflow.logic import decision_result
+from cadence.workflow.model import FLAG_LABELS
 
 router = APIRouter(include_in_schema=False)
 
@@ -289,7 +292,18 @@ def _decision_previews(data: dict, cfg: AppConfig, today: date, workflow_owned: 
     return previews
 
 
-DONE_ACTIONS = {"approve", "send_back", "reopen"}
+DONE_ACTIONS = {
+    "approve",
+    "send_back",
+    "reopen",
+    "submit_drawings",
+    "receive_as_builts",
+    "submit_permit",
+    "approve_permit",
+    "reject_permit",
+    "issue_permit",
+    "duplicate",  # a delivery that repeats the revision already under review
+}
 
 
 def list_steps(user: User, view, cfg: AppConfig, job_key: str, back: dict) -> dict | None:
@@ -299,6 +313,21 @@ def list_steps(user: User, view, cfg: AppConfig, job_key: str, back: dict) -> di
     if back["path"] == "/board" and user.sees_everything:
         return board_neighbours(view, cfg, job_key, back["query"])
     return None
+
+
+def record_defaults(c: AppContext, d: dict, today: date) -> dict:
+    """What the delivery and outside-event forms start with. `request_id` is new on every render and
+    rides in the form, so a double click or a retry after a lost reply saves once."""
+    now = c.clock.now()
+    work = d["work_item"]
+    return {
+        "now_local": now.strftime("%Y-%m-%dT%H:%M"),
+        "today": today.isoformat(),
+        "request_id": uuid.uuid4().hex,
+        "vendor": work.vendor or "",
+        "has_reviewer": bool(work.assignees or work.watchers),
+        "review_due": review_due(c.cfg, d["effective"], today),
+    }
 
 
 @router.get("/items/{job_key:path}")
@@ -315,6 +344,19 @@ class JobFormError:
     reason_code: str = ""
     reason_text: str = ""
     forecast_on: str = ""
+    values: dict = field(default_factory=dict)  # what the person typed in a record form
+
+
+def review_due(cfg: AppConfig, eff, received_on: date) -> date | None:
+    """When a review that started on `received_on` is due: rule R04's threshold from that day."""
+    probe = eff.model_copy(
+        update={"status": "Engineering Received", "engineering_received": received_on}
+    )
+    c = cfg.rules.classify(probe)
+    if c.stale_days is None:
+        return None
+    unit = c.age_unit or cfg.rules.age_unit
+    return due_date(received_on, c.stale_days, age_unit=unit, holidays=cfg.rules.holidays)
 
 
 def render_job_page(
@@ -371,6 +413,10 @@ def render_job_page(
         "decision_previews": _decision_previews(d, c.cfg, today, view.workflow_owned),
         "redline_due_preview": redline_due(c.cfg, d["effective"], today),
         "today": today,
+        "record": record_defaults(c, d, today),
+        "flagged": [f for f in request.query_params.get("flag", "").split(",") if f in FLAG_LABELS]
+        if done in DONE_ACTIONS
+        else [],
         "job_url": f"/items/{quote(job_key, safe='')}",
         "form_error": form_error,
         "report_fields": (

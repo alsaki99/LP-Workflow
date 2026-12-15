@@ -5,7 +5,10 @@
 <div class="alert alert-ok review-done" role="status" data-review-done>
   {{ icon('circle-check') }}
   <div>
-    <strong>Saved. This job is now with {{ w.court|court }}{% if w.court == 'engineer' and assignees %} ({% for uid, name in assignees %}{{ name }}{% if not loop.last %}, {% endif %}{% endfor %}){% elif w.waiting_on %} ({{ w.waiting_on }}){% endif %}.</strong>
+    {% if done == 'duplicate' %}<strong>Already under review. This is the same revision, so the review period and due date did not change.</strong>
+    <p class="muted small">The repeat is kept in the job's record. This job is with {{ w.court|court }}{% if w.court == 'engineer' and assignees %} ({% for uid, name in assignees %}{{ name }}{% if not loop.last %}, {% endif %}{% endfor %}){% endif %}.</p>
+    {% else %}<strong>Saved. This job is now with {{ w.court|court }}{% if w.court == 'engineer' and assignees %} ({% for uid, name in assignees %}{{ name }}{% if not loop.last %}, {% endif %}{% endfor %}){% elif w.waiting_on %} ({{ w.waiting_on }}){% endif %}.</strong>{% endif %}
+    {% for f in flagged|default([]) %}<p class="muted small">Flagged for a manager: {{ delivery_flags[f] }}.</p>{% endfor %}
     <p class="review-done-actions">
       {% if after %}<a class="btn btn-primary" href="/items/{{ after|urlq }}?from={{ back.url|urlq }}" data-pane-link data-review-next>Review next{{ icon('chevron-right') }}</a>
       {% else %}<span>That was the last job in this list.</span>

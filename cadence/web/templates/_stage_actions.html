@@ -3,8 +3,10 @@
 {% set confirm_labels = {'approve': 'Confirm approval', 'send_back': 'Send redline', 'reopen': 'Reopen job'} %}
 {# Approval and redline stay in view. Reopening, and anything else uncommon, sits behind More actions
    (unless it is the only thing this person can do). #}
-{% set rare_actions = ['reopen'] if actions|length > 1 else [] %}
-{% set rare = actions|selectattr(0, 'in', rare_actions)|list %}
+{% set decision_actions = actions|rejectattr(0, 'in', outside_actions)|list %}
+{% set record_actions = actions|selectattr(0, 'in', outside_actions)|list %}
+{% set rare_actions = ['reopen'] if decision_actions|length > 1 else [] %}
+{% set rare = decision_actions|selectattr(0, 'in', rare_actions)|list %}
 {% set more_open = form_error and form_error.panel in rare_actions %}
 {% macro stage_option(action, label, reason_required) %}
     {% set next = decision_previews[action] %}
@@ -51,10 +53,69 @@
       </form>
     </details>
 {% endmacro %}
+{% macro record_option(action, label) %}
+    {% set next = decision_previews[action] %}
+    {% set draft = form_error if form_error and form_error.panel == action else none %}
+    {% set typed = draft.values if draft else {} %}
+    {% set is_delivery = action in ['submit_drawings', 'receive_as_builts'] %}
+    <details class="stage-option" name="job-stage-action" data-stage-action="{{ action }}"{% if draft %} open{% endif %}>
+      <summary>
+        <span class="stage-option-icon">{{ icon('list-checks') }}</span>
+        <span class="stage-option-label">
+          <strong>{{ 'Record delivery' if action == 'submit_drawings' else ('Record as-builts received' if action == 'receive_as_builts' else label) }}</strong>
+          <span>{% if action == 'submit_drawings' %}{{ 'Starts a review period' if w.status != 'Engineering Received' else 'A new revision restarts the review' }}{% else %}Happened outside LP Flow{% endif %}</span>
+        </span>
+        <span class="stage-option-chevron">{{ icon('chevron-right') }}</span>
+      </summary>
+      <form class="act-card stage-form" method="post" action="/items/{{ w.job_key|urlq }}/{{ 'delivery' if is_delivery else 'outside' }}">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <input type="hidden" name="action" value="{{ action }}">
+        <input type="hidden" name="request_id" value="{{ record.request_id }}">
+        <input type="hidden" name="seen_decision" value="{{ seen_decision }}">
+        <input type="hidden" name="back" value="{{ back.url }}">
+        {% if pane %}<input type="hidden" name="pane" value="1">{% endif %}
+        {% if draft %}{{ job_form_error(draft) }}{% endif %}
+        <div class="stage-handoff">
+          <span class="stage-handoff-label">Recorded as an outside event</span>
+          <p>{{ user.name }} records this for <strong>{{ outside_party[action] }}</strong>. The history shows both.</p>
+          {% if action == 'submit_drawings' %}
+          <span class="stage-handoff-label">Reviewing engineer</span>
+          {% if record.has_reviewer %}<div class="stage-handoff-owner">{{ court(next.court) }}<strong>{{ next.owner or 'Assigned engineer' }}</strong></div>
+          <p>Due {{ record.review_due|date if record.review_due else 'with no limit' }} if it arrived now. The due date counts two business days from the arrival time you enter, not from today.</p>
+          {% else %}<p><strong>No engineer holds this job.</strong> It is recorded now and a manager is asked to assign someone.</p>{% endif %}
+          {% elif is_delivery %}<p>The as-built date is the arrival date you enter.</p>
+          {% elif next.status or next.permit_status %}<p>{% if next.permit_status %}{{ next.permit_status|permit|sentence }}{% endif %}{% if next.owner %}. Next with {{ next.owner }}{% endif %}</p>{% endif %}
+        </div>
+        {% if is_delivery %}
+        <label for="rv-{{ action }}">Vendor
+          <input id="rv-{{ action }}" type="text" name="vendor" value="{{ typed.get('vendor', record.vendor) }}" maxlength="120" required></label>
+        {% endif %}
+        <label for="rr-{{ action }}">{{ 'Revision or reference' if is_delivery else 'Permit or authority reference' }}
+          <input id="rr-{{ action }}" type="text" name="reference" value="{{ typed.get('reference', '') }}" maxlength="120" required></label>
+        {% if is_delivery %}
+        <label for="ra-{{ action }}">Arrived
+          <input id="ra-{{ action }}" type="datetime-local" name="received_at" value="{{ typed.get('received_at') or record.now_local }}" max="{{ record.now_local }}" required></label>
+        <p class="muted small">When it actually arrived, Eastern time. An earlier time is fine; a time that has not happened yet is not.</p>
+        {% else %}
+        <label for="re-{{ action }}">Date it happened
+          <input id="re-{{ action }}" type="date" name="effective_on" value="{{ typed.get('effective_on') or record.today }}" max="{{ record.today }}" required></label>
+        {% endif %}
+        {% if action == 'reject_permit' %}
+        <label for="rn-{{ action }}">Reason
+          <textarea id="rn-{{ action }}" name="reason_text" rows="2" maxlength="1000" required>{{ typed.get('reason_text', '') }}</textarea></label>
+        {% else %}
+        <label for="rn-{{ action }}">Note (optional)
+          <textarea id="rn-{{ action }}" name="{{ 'note' if is_delivery else 'reason_text' }}" rows="2" maxlength="1000">{{ typed.get('note', typed.get('reason_text', '')) }}</textarea></label>
+        {% endif %}
+        <button class="btn btn-primary" type="submit" data-once>{{ 'Record delivery' if action == 'submit_drawings' else ('Record as-builts' if action == 'receive_as_builts' else label) }} {{ icon('chevron-right') }}</button>
+      </form>
+    </details>
+{% endmacro %}
+{% if decision_actions %}
 <section class="stage-actions" aria-labelledby="act-h">
   <h2 id="act-h" tabindex="-1">Move this job</h2>
   <div class="stage-options">
-  {% for action, label, reason_required in actions if not (action in rare_actions) %}{{ stage_option(action, label, reason_required) }}{% endfor %}
+  {% for action, label, reason_required in decision_actions if not (action in rare_actions) %}{{ stage_option(action, label, reason_required) }}{% endfor %}
   </div>
   {% if rare %}
   <details class="more-actions"{% if more_open %} open{% endif %}>
@@ -65,3 +126,12 @@
   </details>
   {% endif %}
 </section>
+{% endif %}
+{% if record_actions %}
+<section class="stage-actions" aria-labelledby="{{ 'rec-act-h' if decision_actions else 'act-h' }}">
+  <h2 id="{{ 'rec-act-h' if decision_actions else 'act-h' }}" tabindex="-1">Record something that happened outside LP Flow</h2>
+  <div class="stage-options">
+  {% for action, label, reason_required in record_actions %}{{ record_option(action, label) }}{% endfor %}
+  </div>
+</section>
+{% endif %}

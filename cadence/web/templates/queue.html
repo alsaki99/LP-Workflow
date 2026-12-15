@@ -24,6 +24,9 @@
       {% endif %}
     </p>
   </div>
+  {% if workflow_owned and (own or user.has_role('manager', 'admin')) and not manager_view %}
+  <div class="page-actions"><a class="btn btn-sm" href="/intake">{{ icon('list-checks') }}Record delivery</a></div>
+  {% endif %}
   {% if summary.n %}
   <div class="queue-metrics" role="group" aria-label="Queue summary">
     {% if summary.stale and f.stale != 'only' %}
