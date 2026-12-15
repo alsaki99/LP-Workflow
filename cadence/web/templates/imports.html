@@ -16,7 +16,7 @@
   <p>This exercise uses a separate set of sample data. The first successful upload locks the exercise in this browser.</p>
   {% if practice_receipt %}
   <p class="alert alert-ok" role="status"><strong>Practice import locked.</strong> {{ practice_receipt.records }} records accepted, {{ practice_receipt.issues }} issues reported.</p>
-  <div class="page-actions"><a class="btn btn-primary" href="/demo-scenarios">Open workflow test scenarios {{ icon('chevron-right') }}</a></div>
+  {% if demo_scenarios %}<div class="page-actions"><a class="btn btn-primary" href="/demo-scenarios">Open workflow test scenarios {{ icon('chevron-right') }}</a></div>{% endif %}
   {% else %}
   <form method="post" action="/admin/imports/sample/valid" class="page-actions">
     <input type="hidden" name="csrf" value="{{ csrf }}">

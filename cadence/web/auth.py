@@ -47,13 +47,13 @@ class DemoAuthProvider(DevAuthProvider):
 
     def users(self) -> UserDirectory:
         configured = self._users()
-        return UserDirectory(
-            users={
-                uid: user
-                for uid, role in self.PERSONAS
-                if (user := configured.get(uid)) is not None and user.has_role(role)
-            }
-        )
+        personas = {
+            uid: user
+            for uid, role in self.PERSONAS
+            if (user := configured.get(uid)) is not None and user.has_role(role)
+        }
+        # the invented seed team (seed/config) has no fixed personas: offer every member
+        return UserDirectory(users=personas or dict(configured.users))
 
     def current_user(self, request: Request) -> User | None:
         uid = request.session.get(SESSION_USER)

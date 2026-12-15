@@ -57,7 +57,7 @@
           <span class="nav-label">Resources</span>
           {% if feature_lessons %}{{ nav_link('/lessons', 'Lessons', 'notebook-text', nav == '/lessons') }}{% endif %}
           {% if demo_mode %}
-          {{ nav_link('/demo-scenarios', 'Test scenarios', 'notebook-text', nav == '/demo-scenarios') }}
+          {% if demo_scenarios %}{{ nav_link('/demo-scenarios', 'Test scenarios', 'notebook-text', nav == '/demo-scenarios') }}{% endif %}
           {{ nav_link('/', 'Workspaces', 'rows-3', nav == '/' and not request.url.query) }}
           {% endif %}
         </div>

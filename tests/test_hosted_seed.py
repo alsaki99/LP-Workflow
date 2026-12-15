@@ -1,0 +1,118 @@
+"""The shared demo kept in a hosted Postgres database (Neon connected to Vercel). Synthetic data only."""
+
+import re
+import secrets
+from pathlib import Path
+
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import func, select
+
+from cadence import demo
+from cadence.settings import Settings
+from cadence.store.db import make_engine, make_session_factory
+from cadence.store.tables import ImportRow
+from cadence.web.app import StartupError, check_startup, create_app
+from cadence.web.demo_access import ACCESS_PATH
+
+from .conftest import POSTGRES
+
+PASSWORD = secrets.token_urlsafe(24)
+NEEDS_POSTGRES = pytest.mark.skipif(not POSTGRES, reason="set CADENCE_TEST_POSTGRES_URL")
+
+
+def hosted(**overrides):
+    values = {
+        "env": "production",
+        "auth_mode": "demo",
+        "base_url": "https://demo.example.com",
+        "database_url": "postgresql://user:pw@example.com/neondb?sslmode=require",
+        "email_backend": "disabled",
+        "secret_key": "test-signing-key-for-demo",
+        "demo_username": "sample-user",
+        "demo_password": PASSWORD,
+    }
+    return Settings(_env_file=None, **(values | overrides))
+
+
+def test_vercel_neon_variables_are_used_when_ours_is_not_set(monkeypatch):
+    for name in ("CADENCE_DATABASE_URL", "DATABASE_URL_UNPOOLED", "DATABASE_URL", "POSTGRES_URL"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv("DATABASE_URL", "postgres://u:p@example.com/pooled?sslmode=require")
+    assert Settings(_env_file=None).database_url == (
+        "postgresql+psycopg://u:p@example.com/pooled?sslmode=require"
+    )
+    monkeypatch.setenv("DATABASE_URL_UNPOOLED", "postgresql://u:p@example.com/direct")
+    assert Settings(_env_file=None).database_url == "postgresql+psycopg://u:p@example.com/direct"
+    monkeypatch.setenv("CADENCE_DATABASE_URL", "sqlite:///data/mine.db")
+    assert Settings(_env_file=None).database_url == "sqlite:///data/mine.db"
+
+
+def test_hosted_postgres_demo_defaults_to_the_seed_team_and_daily_imports():
+    s = hosted()
+    assert s.hosted_seed_demo
+    assert s.database_url.startswith("postgresql+psycopg://")
+    assert s.config_dir == Path("seed/config") and s.import_mode == "recurring"
+    chosen = hosted(config_dir=Path("config"), import_mode="initial")
+    assert chosen.config_dir == Path("config") and chosen.import_mode == "initial"
+    memory = hosted(database_url="sqlite:///:memory:")
+    assert not memory.hosted_seed_demo and memory.config_dir == Path("config")
+
+
+def test_demo_mode_still_refuses_a_database_file():
+    check_startup(hosted())
+    with pytest.raises(StartupError, match="hosted Postgres"):
+        check_startup(hosted(database_url="sqlite:///data/demo.db"))
+
+
+@NEEDS_POSTGRES
+def test_seed_loads_once_resumes_after_a_cut_and_leaves_other_data_alone(
+    monkeypatch, database_url, clock
+):
+    monkeypatch.setattr(demo, "SEED_PROJECTS", 60)
+    monkeypatch.setattr(demo, "SEED_DAYS", 4)
+    s = hosted(database_url=database_url)
+    sessions = make_session_factory(make_engine(s.database_url))
+
+    real_import = demo.import_file
+    calls = {"n": 0}
+
+    def cut_after_two(*args, **kwargs):  # a serverless time limit in the middle of the load
+        calls["n"] += 1
+        if calls["n"] > 2:
+            raise TimeoutError("function timed out")
+        return real_import(*args, **kwargs)
+
+    monkeypatch.setattr(demo, "import_file", cut_after_two)
+    with pytest.raises(TimeoutError):
+        demo.prepare_hosted_seed(sessions, s, clock)
+    monkeypatch.setattr(demo, "import_file", real_import)
+
+    assert demo.prepare_hosted_seed(sessions, s, clock) == 2  # carries on with the missing days
+    assert demo.prepare_hosted_seed(sessions, s, clock) == 0  # complete: nothing more to do
+    with sessions() as session:
+        assert session.scalar(select(func.count()).select_from(ImportRow)) == 4
+
+
+@NEEDS_POSTGRES
+def test_hosted_demo_on_postgres_signs_in_the_seed_team_and_shows_the_board(
+    monkeypatch, database_url
+):
+    monkeypatch.setattr(demo, "SEED_PROJECTS", 60)
+    monkeypatch.setattr(demo, "SEED_DAYS", 3)
+    app = create_app(hosted(database_url=database_url))
+    with TestClient(app, base_url="https://demo.example.com") as client:
+        unlock = client.get(ACCESS_PATH)
+        token = re.search(r'name="csrf" value="([^"]+)"', unlock.text).group(1)
+        client.post(
+            ACCESS_PATH,
+            data={"username": "sample-user", "password": PASSWORD, "csrf": token},
+        )
+        login = client.get("/login")
+        assert "Dana Whitfield" in login.text and "Maya Okafor" in login.text
+        assert "/demo-scenarios" not in login.text
+        token = re.search(r'name="csrf" value="([^"]+)"', login.text).group(1)
+        client.post("/login", data={"user_id": "dana.whitfield@example.com", "csrf": token})
+        board = client.get("/board")
+        assert board.status_code == 200 and "Maya Okafor" in board.text
+        assert client.get("/demo-scenarios").status_code == 404
