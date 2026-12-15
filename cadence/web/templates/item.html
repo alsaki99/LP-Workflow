@@ -15,6 +15,7 @@
     <div>{% if w.project_title %}<h1>{{ w.project_title }}</h1><p class="job-code">{{ jid(w.job_key) }}</p>
          {% else %}<h1>{{ jid(w.job_key) }}</h1>{% endif %}</div>
     <div class="page-actions">
+      <a class="btn btn-sm" href="#job-changes">{{ icon('rows-3') }}Changes</a>
       <a class="btn btn-sm" href="#job-data">{{ icon('rows-3') }}History and CSV</a>
       <button class="btn btn-sm" type="button" data-copy="{{ w.job_id }}">{{ icon('copy') }}<span data-label>Copy ID</span></button>
     </div>
@@ -235,6 +236,7 @@
 </section>
 
 {% include "_job_files.html" %}
+{% include "_job_changes.html" %}
 {% include "_job_history.html" %}
 
 {% if superseded %}

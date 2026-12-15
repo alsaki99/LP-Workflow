@@ -22,6 +22,7 @@ from cadence.rules.workitems import waiting_on
 from cadence.store import job_files
 from cadence.store.convert import row_to_record
 from cadence.store.tables import SnapshotRecord
+from cadence.web.changes import SAVED_LABEL, build_job_changes, workbook_sections
 from cadence.web.deps import AccessDenied, AppContext, ctx, current_user, require_role
 from cadence.web.queries import (
     Forbidden,
@@ -155,6 +156,21 @@ def _history_data(data: dict, params: dict) -> dict:
             )
         ],
     }
+
+
+def _changes_export(job_changes, view, c: AppContext):
+    def who(uid):
+        person = c.cfg.users.get(uid) if uid else None
+        return person.name if person else (uid or "")
+
+    decisions = list(view.decisions.get(job_changes.job_key, []))
+    scope = f"One job, {job_changes.job_key}, with every decision recorded on it."
+    return xlsx_sections(
+        "lp-flow-job-changes.xlsx",
+        *workbook_sections(
+            [job_changes], decisions, scope, c.settings.base_url, who, c.clock.now()
+        ),
+    )
 
 
 def _job_export(data: dict, workflow_owned: bool):
@@ -401,6 +417,15 @@ def render_job_page(
             form_error = JobFormError("", form_error.message)
     if form_error is None and not pane and wants_csv(request):
         return light_plan_csv((d["effective"],), c.clock.now())
+    job_changes = build_job_changes(view, c.cfg, job_key)
+    if (
+        form_error is None
+        and not pane
+        and wants_xlsx(request)
+        and request.query_params.get("report") == "changes"
+        and job_changes is not None
+    ):
+        return _changes_export(job_changes, view, c)
     if form_error is None and not pane and wants_xlsx(request):
         return _job_export(d, c.settings.import_mode == "initial")
     steps = list_steps(user, view, c.cfg, job_key, back)
@@ -430,6 +455,8 @@ def render_job_page(
         if done in DONE_ACTIONS
         else [],
         "job_url": f"/items/{quote(job_key, safe='')}",
+        "changes": None if pane else job_changes,
+        "changes_saved_label": SAVED_LABEL,
         "form_error": form_error,
         "report_fields": (
             ("q", "Search job history", None),

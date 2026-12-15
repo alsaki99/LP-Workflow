@@ -150,3 +150,6 @@ The plan that follows from these is `docs/PLAN.md`.
 * **Who may record construction once non-engineers have access?** Pilot: the assigned engineer and managers. Confirm whether permitting should record supplement filings themselves.
 * **Should open construction ever count as late?** The defaults give in-construction work a 180 day clock, review two business days, supplement filing seven days and the authority 45 days. These are placeholders.
 
+
+* **Where should a new review note go in Light Plan?** Until the team decides how it maps to `engineering_notes` or `redline_summary`, notes recorded in LP Flow appear only in the Activity sheet and the job history, never in the 46-column file.
+* **Which Light Plan fields count as manual entry?** Changes lists status, permit status, vendor and the five date fields LP Flow can move. Confirm the list, and whether a vendor change is entered in Light Plan or by the vendor.

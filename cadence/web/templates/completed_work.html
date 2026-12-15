@@ -5,6 +5,7 @@
 <div class="page-head">
   <div>
     <h1>{{ 'Completed Work' if team_view else 'My Completed Work' }}</h1>
+    {% if team_view %}<p class="muted small"><a href="/manager/changes">See what changed on these jobs</a>, with an Excel workbook.</p>{% endif %}
     <p class="lead">{% if team_view %}Approvals and send-backs recorded by engineers. Filter by engineer and decision date to see their review history.{% else %}Your approvals and send-backs in LP Flow. A job can appear more than once if you reviewed it again.{% endif %}</p>
   </div>
 </div>

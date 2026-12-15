@@ -1,0 +1,34 @@
+{% from "_macros.html" import icon %}
+{% if changes %}
+<section class="section" aria-labelledby="job-changes">
+  <h2 id="job-changes" tabindex="-1">Changes</h2>
+  <p class="muted">The opening Light Plan row against the row LP Flow holds now. These changes are {{ changes_saved_label }}. Light Plan is not updated for you.</p>
+  <div class="page-actions">
+    <a class="btn" href="{{ job_url }}?{{ urlencode({'report': 'changes', 'format': 'xlsx'}) }}">{{ icon('download') }}Download changes workbook (Excel)</a>
+  </div>
+  {% if changes.fields %}
+  <div class="table-wrap" tabindex="0" role="region" aria-label="Changed fields table"><table class="grid dense">
+    <thead><tr><th scope="col">Field</th><th scope="col">Opening</th><th scope="col">Previous</th><th scope="col">Current</th><th scope="col">Latest event</th><th scope="col">By</th><th scope="col">Light Plan</th></tr></thead>
+    <tbody>
+    {% for f in changes.fields %}
+    <tr><td>{{ f.label }}</td><td>{{ f.opening or 'Blank' }}</td><td>{{ f.previous or 'Blank' }}</td><td><strong>{{ f.current or 'Blank' }}</strong></td>
+      <td>{{ f.event or 'None' }}{% if f.at %}<div class="sub"><time datetime="{{ f.at.isoformat() }}">{{ f.at|datetime }}</time></div>{% endif %}</td><td>{{ f.actor or '' }}</td>
+      <td>{{ 'Enter in Light Plan by hand' if f.manual_entry else 'Nothing to enter' }}</td></tr>
+    {% endfor %}
+    </tbody></table></div>
+  {% else %}
+  <p class="muted">No Light Plan field has changed on this job.</p>
+  {% endif %}
+  {% if changes.transitions %}
+  <div class="table-wrap" tabindex="0" role="region" aria-label="Recorded events table"><table class="grid dense">
+    <thead><tr><th scope="col">Event</th><th scope="col">By</th><th scope="col">Event time</th><th scope="col">Next owner</th><th scope="col">Fields changed</th></tr></thead>
+    <tbody>
+    {% for t in changes.transitions %}
+    <tr><td><strong>{{ t.event }}</strong>{% if t.detail %}<div class="sub">{{ t.detail }}</div>{% endif %}</td><td>{{ t.actor }}</td>
+      <td class="nowrap"><time datetime="{{ t.at.isoformat() }}">{{ t.at|datetime }}</time></td><td>{{ t.next_owner }}</td>
+      <td>{% for label, was, now in t.changes %}{{ label }}: {{ was or 'blank' }} to {{ now or 'blank' }}{% if not loop.last %}; {% endif %}{% else %}None{% endfor %}</td></tr>
+    {% endfor %}
+    </tbody></table></div>
+  {% endif %}
+</section>
+{% endif %}

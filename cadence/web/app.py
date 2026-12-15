@@ -212,6 +212,7 @@ def create_app(settings: Settings | None = None, clock: Clock | None = None) -> 
         admin,
         auth_views,
         board,
+        changes,
         export,
         find,
         items,
@@ -232,6 +233,7 @@ def create_app(settings: Settings | None = None, clock: Clock | None = None) -> 
         workflow.router,  # before items: /items/<job>/decide must not be read as a job ID
         items.router,
         manager.router,
+        changes.router,
         board.router,
         admin.router,
         lessons.router,

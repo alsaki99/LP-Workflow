@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icon, jid, pager, report_tools %}
+{% block title %}Changes{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Changes</h1>
+    <p class="lead">Each job's opening Light Plan row next to what LP Flow holds now. These values are {{ saved_label }}. Light Plan is not updated for you: copy the changed fields in by hand.</p>
+  </div>
+</div>
+
+{{ report_tools(report_fields, report_params, report_keep, show_csv=not error, workbook_label='Download review workbook (Excel)' if not error else none) }}
+{% if error %}
+<p class="alert alert-error" role="alert">{{ error }}</p>
+{% else %}
+<section class="section" aria-labelledby="changes-scope-h">
+  <h2 id="changes-scope-h">What a download includes</h2>
+  <p data-changes-scope>{{ scope }} Every selected job is included, on every page.</p>
+  <p class="muted small">The Light Plan CSV and JSON keep the standard engineering editor columns. The Excel workbook adds the opening, previous and current value of each field, the activity and the review totals.</p>
+  {% set dl = report_keep | dict_merge(report_params) %}
+  <div class="page-actions"><a class="btn" href="?{{ urlencode(dl | dict_merge({'format': 'json'})) }}">{{ icon('download') }}Download Light Plan JSON</a></div>
+</section>
+
+<dl class="completed-totals" aria-label="Review totals for the selection">
+  <div><dt>Jobs selected</dt><dd data-total="jobs-selected">{{ total_jobs_selected }}</dd></div>
+  <div><dt>Reviews recorded</dt><dd data-total="reviews">{{ total_reviews }}</dd></div>
+  <div><dt>Approved</dt><dd data-total="approved">{{ approved }}</dd></div>
+  <div><dt>Sent back</dt><dd data-total="sent-back">{{ sent_back }}</dd></div>
+  <div><dt>Jobs reviewed</dt><dd data-total="jobs">{{ total_jobs }}</dd></div>
+  <div><dt>Fields to enter in Light Plan</dt><dd data-total="manual-fields">{{ manual_fields }}</dd></div>
+</dl>
+
+{% if jobs %}
+{% set results_url = request.url.path ~ '?' ~ urlencode(dl | dict_merge({'page': page} if page > 1 else {})) %}
+<div class="table-wrap" tabindex="0" role="region" aria-label="Changed fields by job">
+  <table class="grid stack" role="table">
+    <caption class="sr-only">Changed fields, newest job first</caption>
+    <thead><tr role="row"><th scope="col">Job</th><th scope="col">Field</th><th scope="col">Opening</th><th scope="col">Previous</th><th scope="col">Current</th><th scope="col">Latest event</th><th scope="col">Light Plan</th></tr></thead>
+    <tbody>
+    {% for j in jobs %}
+      {% for f in j.fields or [none] %}
+      <tr role="row">
+        <td class="queue-job" data-label="Job">{% if loop.first %}{{ jid(j.job_key, true, j.project, '/items/' ~ (j.job_key|urlq) ~ '?from=' ~ (results_url|urlq) ~ '#job-changes') }}{% endif %}</td>
+        {% if f %}
+        <td data-label="Field">{{ f.label }}</td>
+        <td data-label="Opening">{{ f.opening or 'Blank' }}</td>
+        <td data-label="Previous">{{ f.previous or 'Blank' }}</td>
+        <td data-label="Current"><strong>{{ f.current or 'Blank' }}</strong></td>
+        <td data-label="Latest event">{% if f.event %}{{ f.event }}, {{ f.actor }}{% if f.at %}, <time datetime="{{ f.at.isoformat() }}">{{ f.at|datetime }}</time>{% endif %}{% else %}None{% endif %}</td>
+        <td data-label="Light Plan">{{ manual_label if f.manual_entry else 'Nothing to enter' }}</td>
+        {% else %}
+        <td data-label="Field" colspan="6">No Light Plan field has changed yet.</td>
+        {% endif %}
+      </tr>
+      {% endfor %}
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{{ pager(page, pages, dl) }}
+{% else %}
+<div class="empty">
+  <h2>No changes match these filters</h2>
+  <p>Choose another engineer or date range, or clear the filters.</p>
+</div>
+{% endif %}
+{% endif %}
+{% endblock %}
