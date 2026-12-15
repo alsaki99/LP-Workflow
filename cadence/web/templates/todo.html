@@ -96,6 +96,28 @@
   </section>{% endif %}
 </div>{% endif %}
 
+{% if selected_section in (none, 'intake_unmatched') %}<section class="section" aria-labelledby="intake-h">
+  <h2 id="intake-h">Deliveries without a matching job <span class="count">{{ intake_unmatched|length }}</span></h2>
+  <p class="muted">An engineer entered a delivery whose job ID matched nothing. It is kept here until someone matches it to a job.</p>
+  {% if intake_unmatched %}
+  <div class="table-wrap" tabindex="0" role="region" aria-label="Deliveries without a matching job"><table class="grid stack">
+    <thead><tr><th scope="col">Job ID entered</th><th scope="col">Vendor</th><th scope="col">Revision or reference</th><th scope="col">Arrived</th><th scope="col">Entered by</th><th scope="col">Why</th></tr></thead>
+    <tbody>{% for case in intake_unmatched[:limit] %}
+    <tr><td data-label="Job ID entered">{{ case.job_text }}</td><td data-label="Vendor">{{ case.vendor or 'Not given' }}</td><td data-label="Reference">{{ case.reference }}</td><td class="nowrap" data-label="Arrived">{{ case.received_at|datetime }}</td><td data-label="Entered by">{{ names.get(case.recorded_by, case.recorded_by) }}</td><td data-label="Why">{{ 'Several jobs match this ID' if case.reason == 'ambiguous' else 'No job has this ID' }}</td></tr>
+    {% endfor %}</tbody></table></div>
+  {{ more(intake_unmatched|length, limit) }}
+  {% else %}<p class="muted">None.</p>{% endif %}
+</section>{% endif %}
+
+{% if selected_section in (none, 'intake_check') %}<section class="section" aria-labelledby="intake-check-h">
+  <h2 id="intake-check-h">Deliveries to check <span class="count">{{ intake_check|length }}</span></h2>
+  <p class="muted">The delivery was recorded and the review period started, but something about it needs a manager's eye.</p>
+  {% if intake_check %}
+  <ul class="todo-list">{% for r in intake_check[:limit] %}<li>{{ jid(r.w.job_key, true) }}, {{ r.d.reference }} from {{ r.d.vendor or 'the vendor' }}, arrived {{ r.d.received_at|datetime }}, entered {{ r.d.recorded_at|datetime }}. {% for f in r.d.flags %}{{ delivery_flags[f] }}{{ '. ' if loop.last else '; ' }}{% endfor %}</li>{% endfor %}</ul>
+  {{ more(intake_check|length, limit) }}
+  {% else %}<p class="muted">None.</p>{% endif %}
+</section>{% endif %}
+
 {% if selected_section in (none, 'custom_reasons') %}<section class="section" aria-labelledby="cr-h">
   <h2 id="cr-h">Reasons people typed themselves</h2>
   <p class="muted">The last 90 days of "Other" reasons. Add common ones to <code>config/reasons.yaml</code> so they become a choice.</p>

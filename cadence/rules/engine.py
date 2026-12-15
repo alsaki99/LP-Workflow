@@ -41,6 +41,10 @@ class RuleSet:
         return frozenset(self.header.holidays)
 
     @property
+    def intake(self):
+        return self.header.intake
+
+    @property
     def emit_removed_events(self) -> bool:
         return self.header.emit_removed_events
 

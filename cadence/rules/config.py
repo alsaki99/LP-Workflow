@@ -62,6 +62,23 @@ class RuleSpec(BaseModel):
         return v
 
 
+class IntakeRules(BaseModel):
+    """Who may record outside events and when a receipt date needs a manager's eye. Business
+    choices, so they live here and not in code (docs/QUESTIONS.md lists what is still open)."""
+
+    model_config = ConfigDict(extra="forbid")
+    engineer_records_deliveries: bool = True  # the job's responsible engineer may record receipts
+    engineer_records_permit_events: bool = True  # ... and permit events that happen outside LP Flow
+    flag_receipt_older_than_days: int = 5  # an older receipt is recorded but flagged for a manager
+
+    @field_validator("flag_receipt_older_than_days")
+    @classmethod
+    def _days(cls, v: int) -> int:
+        if not 1 <= v <= 365:
+            raise ValueError("must be between 1 and 365")
+        return v
+
+
 class RulesHeader(BaseModel):
     model_config = ConfigDict(extra="forbid")
     version: int
@@ -69,6 +86,7 @@ class RulesHeader(BaseModel):
     age_unit: Literal["calendar_days", "business_days"] = "calendar_days"
     holidays: list[date] = []
     emit_removed_events: bool = True
+    intake: IntakeRules = IntakeRules()
     rules: list[dict]
 
 

@@ -13,19 +13,23 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 from collections import defaultdict
 from dataclasses import dataclass, field
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 
 from cadence.core.models import DQIssue, ItemState, Record, WorkItem
 from cadence.core.vocab import DECISION_NOT_IN_EXPORT
 from cadence.rules.aging import add_business_days
-from cadence.rules.config import Market, MarketMap
+from cadence.rules.config import IntakeRules, Market, MarketMap
 from cadence.workflow.model import (
     APPROVE,
     CONFIRMED,
     CONTRADICTED,
     ESC_DONE,
+    FLAG_BEFORE_PERIOD,
+    FLAG_NO_REVIEWER,
+    FLAG_OLD,
     PENDING,
     PRIORITY_SET,
     RECEIVE_AS_BUILTS,
@@ -77,7 +81,8 @@ def allowed_actions(item: Record) -> list[str]:
 
 def apply_decision(item: ItemState, d: Decision, *, workflow_owned: bool = False) -> ItemState:
     """The job as Light Plan will show it once the decision is applied (docs/LP_BOT.md)."""
-    return decision_result(item, d.action, d.decided_at.date(), workflow_owned=workflow_owned)
+    # The day the thing really happened (a receipt entered on Monday for Friday counts from Friday).
+    return decision_result(item, d.action, d.effective_day, workflow_owned=workflow_owned)
 
 
 def decision_result(
@@ -131,6 +136,15 @@ def decision_payload(d: dict) -> str:
         "decided_at": decided_at,
         "prev_hash": d["prev_hash"],
     }
+    # Fields added in 0007 join the hash only when present, so older decisions keep their hash.
+    effective_at = d.get("effective_at")
+    if effective_at is not None:
+        if isinstance(effective_at, datetime):
+            effective_at = effective_at.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+        body["effective_at"] = effective_at
+    for extra in ("reference", "via"):
+        if d.get(extra) is not None:
+            body[extra] = d[extra]
     return json.dumps(body, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
 
 
@@ -359,6 +373,57 @@ def vendor_overlay(
             )
             out.items.append(it)
     return out
+
+
+# ---- recording a delivery by hand ------------------------------------------------------------
+
+
+def normal_reference(text: str | None) -> str:
+    """A revision or reference compared without caring about case, spacing or stray punctuation."""
+    return re.sub(r"[\s._\-]+", "", (text or "").casefold())
+
+
+class ReceiptError(ValueError):
+    """A receipt date that cannot be recorded. The message is shown next to the field."""
+
+
+def parse_received(value: str, now: datetime) -> datetime:
+    """The `datetime-local` text of a form (to the minute, Eastern) as an aware time. A future time
+    is refused; an earlier one is allowed (see `receipt_flags` for the ones a manager should see)."""
+    text = (value or "").strip()
+    try:
+        parsed = datetime.fromisoformat(text)
+    except ValueError:
+        raise ReceiptError("Enter the date and time the delivery arrived.") from None
+    if parsed.tzinfo is None:
+        parsed = parsed.replace(tzinfo=now.tzinfo)
+    parsed = parsed.astimezone(now.tzinfo)
+    if parsed > now + timedelta(minutes=1):
+        raise ReceiptError(
+            "The delivery cannot have arrived in the future. Check the date and time."
+        )
+    if parsed.year < 2000:
+        raise ReceiptError("That date is too early to be right. Check the year.")
+    return min(parsed, now).replace(second=0, microsecond=0)
+
+
+def receipt_flags(
+    received: datetime,
+    now: datetime,
+    intake: IntakeRules,
+    *,
+    period_started: date | None,
+    reviewer: str | None,
+) -> tuple[str, ...]:
+    """Why a manager should look at a receipt that is still recorded. Never a reason to refuse."""
+    flags = []
+    if (now.date() - received.date()).days > intake.flag_receipt_older_than_days:
+        flags.append(FLAG_OLD)
+    if period_started is not None and received.date() < period_started:
+        flags.append(FLAG_BEFORE_PERIOD)
+    if not reviewer:
+        flags.append(FLAG_NO_REVIEWER)
+    return tuple(flags)
 
 
 # ---- Priority One ----------------------------------------------------------------------------

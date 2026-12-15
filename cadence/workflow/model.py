@@ -5,6 +5,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from datetime import date, datetime
 
+from cadence.core.clock import BUSINESS_TZ
+
 APPROVE, SEND_BACK, REOPEN = "approve", "send_back", "reopen"
 ACTIONS = (APPROVE, SEND_BACK, REOPEN)
 SUBMIT_DRAWINGS, RECEIVE_AS_BUILTS = "submit_drawings", "receive_as_builts"
@@ -46,6 +48,10 @@ TARGET_PERMIT_STATUS = {
     ISSUE_PERMIT: "Permit Issued",
 }
 UPDATES_WITH_REASON = (SEND_BACK, REOPEN, REJECT_PERMIT)
+PERMIT_EVENTS = (SUBMIT_PERMIT, APPROVE_PERMIT, REJECT_PERMIT, ISSUE_PERMIT)
+DELIVERY_ACTIONS = (SUBMIT_DRAWINGS, RECEIVE_AS_BUILTS)
+RECORD_ACTIONS = DELIVERY_ACTIONS + PERMIT_EVENTS  # things that happen outside LP Flow
+VIA_OUTSIDE = "outside_event"  # an engineer recording what someone else did
 OTHER = "other"  # the reason choice that takes the person's own words
 
 # Sync with Light Plan, worked out from the exports (never stored on the decision itself).
@@ -89,6 +95,16 @@ class Decision:
     decided_at: datetime
     prev_hash: str
     row_hash: str
+    # When the thing happened outside LP Flow (a receipt, a permit event), if the person said.
+    # `decided_at` is when it was entered. Everything that dates the job uses `effective_day`.
+    effective_at: datetime | None = None
+    reference: str | None = None  # revision or permit/authority reference
+    via: str | None = None  # VIA_OUTSIDE: an engineer recording an event that is not theirs
+    request_id: str | None = None
+
+    @property
+    def effective_day(self) -> date:
+        return (self.effective_at or self.decided_at).astimezone(BUSINESS_TZ).date()
 
 
 @dataclass(frozen=True)
@@ -237,6 +253,66 @@ class PriorityState:
     reason: str | None = None
 
 
+# What happened to a recorded delivery. A same-revision forward changes nothing but is kept.
+DRAWINGS, AS_BUILTS = "drawings", "as_builts"  # the kind of a delivery
+REVIEW_STARTED, DUPLICATE, AS_BUILTS_LOGGED = "review_started", "duplicate", "as_builts"
+OUTCOME_LABELS = {
+    REVIEW_STARTED: "Review period started",
+    DUPLICATE: "Same revision, review period unchanged",
+    AS_BUILTS_LOGGED: "As-builts received",
+}
+# Why a receipt needs a manager's eye (recorded, never a reason to refuse it)
+FLAG_OLD, FLAG_BEFORE_PERIOD, FLAG_NO_REVIEWER = "old_date", "before_current_period", "no_reviewer"
+FLAG_LABELS = {
+    FLAG_OLD: "The receipt date is well before it was entered",
+    FLAG_BEFORE_PERIOD: "The receipt date is before the current review period began",
+    FLAG_NO_REVIEWER: "No engineer holds this job, so nobody is reviewing it yet",
+}
+
+
+@dataclass(frozen=True)
+class Delivery:
+    """A vendor delivery entered by hand: what arrived, when it arrived and when it was entered."""
+
+    id: int
+    job_key: str
+    objectid: int
+    job_id: str
+    kind: str  # drawings | as_builts
+    vendor: str | None
+    reference: str
+    received_at: datetime  # when it actually arrived
+    recorded_at: datetime  # when it was entered
+    recorded_by: str
+    source: str  # manual (a mailbox source adds its own later)
+    outcome: str
+    decision_id: int | None
+    flags: tuple[str, ...]
+    note: str | None
+    request_id: str
+
+    @property
+    def needs_manager(self) -> bool:
+        return bool(self.flags)
+
+
+@dataclass(frozen=True)
+class IntakeCase:
+    """A delivery for a job ID LP Flow could not match. Kept for a manager to sort out (task 10)."""
+
+    id: int
+    job_text: str
+    reason: str  # not_found | ambiguous
+    vendor: str | None
+    reference: str
+    received_at: datetime
+    recorded_at: datetime
+    recorded_by: str
+    source: str
+    note: str | None
+    request_id: str
+
+
 ROLES_ASSIGNABLE = ("engineer", "permitting", "vendor")
 ROLE_LABELS = {"engineer": "Engineer", "permitting": "Permitting member", "vendor": "Vendor"}
 
@@ -253,5 +329,7 @@ class WorkflowRecords:
     market_changes: list[MarketChange] = field(default_factory=list)
     assignments: list[Assignment] = field(default_factory=list)
     priority_events: list[PriorityEvent] = field(default_factory=list)
+    deliveries: list[Delivery] = field(default_factory=list)
+    intake_cases: list[IntakeCase] = field(default_factory=list)
     # (objectid, new engineering status, import id) for status changes seen after decisions
     status_changes: set[tuple[int, str, int]] = field(default_factory=set)

@@ -12,7 +12,8 @@ from sqlalchemy.orm import Session
 
 from cadence.core.models import DQIssue, User, WorkItem
 from cadence.core.vocab import COURTS, ENG_STATUSES, NO_ENGINEER_FOR_MARKET, PERMIT_STATUSES
-from cadence.rules.config import AppConfig
+from cadence.format import fmt_datetime
+from cadence.rules.config import AppConfig, IntakeRules
 from cadence.rules.stages import COMPLETE, FLAG_TEXT, STAGE_IDS, STAGES, StageInfo, route_for
 from cadence.rules.workitems import (
     can_view_item,
@@ -31,11 +32,15 @@ from cadence.workflow.model import (
     ACTION_PAST,
     APPROVE,
     APPROVE_PERMIT,
+    DELIVERY_ACTIONS,
     ESC_STAGE_LABELS,
     ESC_STAGES,
+    FLAG_LABELS,
     ISSUE_PERMIT,
+    OUTCOME_LABELS,
     PENDING,
     RECEIVE_AS_BUILTS,
+    RECORD_ACTIONS,
     RECORDED,
     REJECT_PERMIT,
     REOPEN,
@@ -569,7 +574,77 @@ def can_permit_update(user: User, w: WorkItem) -> bool:
     )
 
 
-def job_actions(user: User, w: WorkItem, markets, eff, workflow_owned: bool) -> list[str]:
+def find_job_matches(user: User, view: DataView, cfg: AppConfig, text: str) -> list[WorkItem]:
+    """Jobs the person may see whose ID is exactly this (any case, any stray punctuation).
+    Duplicate-active rows share one ID, so more than one can match."""
+    q = clean_job_query(text).strip().casefold()
+    if not q:
+        return []
+    markets = markets_of(view, cfg)
+    return [
+        w
+        for w in view.work_items
+        if q in (w.job_id.casefold(), w.job_key.casefold()) and can_view_item(user, w, markets)
+    ]
+
+
+DELIVERY_FROM = ("Engineering in Progress", "Engineering Redline", "Engineering Received")
+PERMIT_TRANSITIONS = {
+    "Not Started": (SUBMIT_PERMIT,),
+    "Permit Submitted": (APPROVE_PERMIT, REJECT_PERMIT),
+    "Permit Approved": (ISSUE_PERMIT,),
+}
+
+
+def responsible_engineer(w: WorkItem) -> str | None:
+    """The one engineer answerable for a job: the person a manager gave it to, otherwise the
+    market's primary engineer. Other engineers in the market (and cover) can still decide, but a
+    delivery or an outside permit event is recorded by one named person."""
+    people = w.assignees or w.watchers
+    return people[0] if people else None
+
+
+def can_record_outside(user: User, w: WorkItem, intake: IntakeRules, *, permit: bool) -> bool:
+    """May this person record something that happened outside LP Flow (a delivery, a permit event)
+    without being the party it happened to? Managers always; an engineer only for a job they are
+    responsible for, and only while config allows it. Viewing a job grants nothing."""
+    if user.has_role("manager", "admin"):
+        return True
+    allowed = (
+        intake.engineer_records_permit_events if permit else intake.engineer_records_deliveries
+    )
+    return allowed and user.has_role("engineer") and responsible_engineer(w) == user.id
+
+
+def natural_recorder(user: User, w: WorkItem, action: str) -> bool:
+    """Is this person the party the event belongs to (the vendor for a delivery, permitting for a
+    permit event)? They record it as themselves, not on someone's behalf."""
+    if action in DELIVERY_ACTIONS:
+        return can_vendor_update(user, w)
+    return can_permit_update(user, w)
+
+
+def record_block_reason(w: WorkItem, eff) -> str | None:
+    """Why nothing can be recorded on this job at all, in words for the person."""
+    if w.court == "excluded" or eff.status == "Cancelled" or eff.permit_status == "Canceled":
+        return "This job is cancelled, so nothing more can be recorded on it."
+    if w.court == "on_hold":
+        return (
+            "This job is on hold. Ask a manager to take it off hold in Light Plan before "
+            "recording anything on it."
+        )
+    return None
+
+
+def job_actions(
+    user: User,
+    w: WorkItem,
+    markets,
+    eff,
+    workflow_owned: bool,
+    intake: IntakeRules | None = None,
+) -> list[str]:
+    intake = intake or IntakeRules()
     actions = allowed_actions(eff) if can_decide(user, w, markets) else []
     if not workflow_owned:
         return actions
@@ -581,13 +656,62 @@ def job_actions(user: User, w: WorkItem, markets, eff, workflow_owned: bool) -> 
         elif eff.status in ("Engineering in Progress", "Engineering Redline"):
             actions.append(SUBMIT_DRAWINGS)
     if can_permit_update(user, w):
-        transitions = {
-            "Not Started": (SUBMIT_PERMIT,),
-            "Permit Submitted": (APPROVE_PERMIT, REJECT_PERMIT),
-            "Permit Approved": (ISSUE_PERMIT,),
-        }
-        actions.extend(transitions.get(eff.permit_status, ()))
+        actions.extend(PERMIT_TRANSITIONS.get(eff.permit_status, ()))
+    if w.court == "excluded":
+        return actions
+    # The engineer (or a manager) recording a delivery or a permit event for the party it belongs to.
+    if can_record_outside(user, w, intake, permit=False):
+        extra = []
+        if w.stage == "gdbs":
+            extra.append(RECEIVE_AS_BUILTS)
+        elif eff.status in DELIVERY_FROM:
+            extra.append(SUBMIT_DRAWINGS)
+        actions.extend(a for a in extra if a not in actions)
+    if can_record_outside(user, w, intake, permit=True) and w.court in ("permitting", "authority"):
+        actions.extend(a for a in PERMIT_TRANSITIONS.get(eff.permit_status, ()) if a not in actions)
     return actions
+
+
+def stamp(when) -> str:
+    """A time for a sentence, in the same style as the rest of the pages (Eastern)."""
+    return fmt_datetime(when)
+
+
+def outside_party(action: str, w: WorkItem) -> str:
+    """Who an outside event belongs to, so it stays visible when an engineer records it."""
+    if action in DELIVERY_ACTIONS:
+        return w.vendor or "the vendor"
+    if action == SUBMIT_PERMIT:
+        return "Permitting"
+    return f"Permit authority for {w.municipality}" if w.municipality else "Permit authority"
+
+
+def delivery_text(d) -> str:
+    """One line for a delivery: what, from whom, when it arrived and when it was entered."""
+    what = ", ".join(x for x in (d.vendor, d.reference) if x)
+    out = f"{what}. Arrived {stamp(d.received_at)}; entered {stamp(d.recorded_at)}."
+    if d.note:
+        out += f" {d.note}"
+    return out
+
+
+def decision_detail(d, delivery, w: WorkItem) -> str:
+    """The words next to a decision: its reason, plus the reference and real date of an outside event."""
+    parts = [". ".join(x for x in (d.reason_code, d.reason_text) if x)]
+    if delivery is not None:
+        parts = [delivery_text(delivery)]
+        if delivery.flags:
+            parts.append(
+                "Flagged for a manager: " + "; ".join(FLAG_LABELS[f] for f in delivery.flags) + "."
+            )
+    elif d.reference or d.effective_at:
+        bits = []
+        if d.reference:
+            bits.append(f"Reference {d.reference}")
+        if d.effective_at:
+            bits.append(f"effective {stamp(d.effective_at)}")
+        parts.append(", ".join(bits) + ".")
+    return " ".join(p for p in parts if p)
 
 
 def redline_due(cfg: AppConfig, eff, today: date) -> date:
@@ -610,7 +734,7 @@ PRIORITY_EVENT_LABELS = {
 def workflow_detail(user: User, view: DataView, cfg: AppConfig, w: WorkItem, eff) -> dict:
     markets = markets_of(view, cfg)
     acting = can_act(user, w, markets)
-    actions = job_actions(user, w, markets, eff, view.workflow_owned)
+    actions = job_actions(user, w, markets, eff, view.workflow_owned, cfg.rules.intake)
     history = list(reversed(view.decisions.get(w.job_key, [])))
     escalation = next(
         (e for e in reversed(view.records.escalations) if e.job_key == w.job_key), None
@@ -618,21 +742,41 @@ def workflow_detail(user: User, view: DataView, cfg: AppConfig, w: WorkItem, eff
     market = markets.markets.get(w.market)
     forecasts = [f for f in view.records.forecasts if f.job_key == w.job_key]
     notes = [n for n in view.records.notes if n.job_key == w.job_key]
+    by_decision = {d.decision_id: d for d in view.records.deliveries if d.decision_id}
     timeline = [
         {
             "at": d.decided_at,
             "what": ACTION_PAST[d.action],
             "by": d.decided_by,
-            "detail": ". ".join(x for x in (d.reason_code, d.reason_text) if x),
-            "sub": (
-                SYNC_LABELS.get(w.decision_sync or "")
-                if history and d.id == history[0].id
-                else ("Due back " + d.redline_due_on.isoformat() if d.redline_due_on else "")
+            "detail": decision_detail(d, by_decision.get(d.id), w),
+            "sub": " ".join(
+                x
+                for x in (
+                    SYNC_LABELS.get(w.decision_sync or "")
+                    if history and d.id == history[0].id
+                    else ("Due back " + d.redline_due_on.isoformat() if d.redline_due_on else ""),
+                    f"Recorded by the engineer for an outside event. Responsible: {outside_party(d.action, w)}."
+                    if d.via
+                    else "",
+                )
+                if x
             ),
             "due": d.redline_due_on,
             "decision": True,
         }
         for d in history
+    ]
+    # A repeat of the revision already under review changes nothing, but it is part of the record.
+    timeline += [
+        {
+            "at": d.recorded_at,
+            "what": "Delivery repeated",
+            "by": d.recorded_by,
+            "detail": delivery_text(d),
+            "sub": OUTCOME_LABELS[d.outcome],
+        }
+        for d in view.records.deliveries
+        if d.job_key == w.job_key and not d.decision_id
     ]
     timeline += [
         {
@@ -690,6 +834,18 @@ def workflow_detail(user: User, view: DataView, cfg: AppConfig, w: WorkItem, eff
         "decision_history": history,
         "sync_labels": SYNC_LABELS,
         "can_forecast": acting and w.court == "vendor",
+        "latest_delivery": next(
+            (
+                x
+                for x in reversed(view.records.deliveries)
+                if x.job_key == w.job_key and x.kind == "drawings" and x.decision_id
+            ),
+            None,
+        ),
+        "outside_party": {a: outside_party(a, w) for a in RECORD_ACTIONS},
+        "outside_actions": RECORD_ACTIONS,
+        "delivery_flags": FLAG_LABELS,
+        "block_reason": record_block_reason(w, eff),
         "escalation": escalation,
         "esc_stages": ESC_STAGES,
         "esc_labels": ESC_STAGE_LABELS,
@@ -819,7 +975,7 @@ def lp_update_rows(view: DataView) -> list[dict]:
         if w.decision_sync != PENDING or w.decision_id is None:
             continue
         d = view.decisions[w.job_key][-1]
-        day = d.decided_at.date().isoformat()
+        day = d.effective_day.isoformat()
         rows.append(
             {
                 "decision_id": d.id,
@@ -1040,14 +1196,29 @@ def manager_todo(view: DataView, cfg: AppConfig, today: date) -> dict:
         if c.ended_at is None and c.ends_on is not None and today <= c.ends_on <= soon
     ]
     vendor_waiting = [w for w in open_items if w.vendor_change == PENDING]
+    intake_unmatched = list(reversed(view.records.intake_cases))
+    by_key = view.by_key
+    intake_check = [
+        {"d": d, "w": by_key[d.job_key]}
+        for d in reversed(view.records.deliveries)
+        if d.flags
+        and d.decision_id is not None
+        and d.job_key in by_key
+        and by_key[d.job_key].decision_id == d.decision_id  # self-clears once the job moves on
+        and by_key[d.job_key].court not in ("done", "excluded")
+    ]
     actionable = (
         len(unassigned_eng)
         + len(unassigned_perm)
         + len(unlinked_markets(view, cfg))
         + len(contradicted)
         + len(no_owner)
+        + len(intake_unmatched)
+        + len(intake_check)
     )
     return {
+        "intake_unmatched": intake_unmatched,
+        "intake_check": intake_check,
         "unassigned_engineer": unassigned_eng,
         "unassigned_permitting": unassigned_perm,
         "unlinked": unlinked_markets(view, cfg),
@@ -1066,6 +1237,7 @@ def todo_count(view: DataView, cfg: AppConfig) -> int:
     and re-engineering with no owner. Shown next to To-do in the menu."""
     n = sum(1 for w in view.work_items if w.court not in ("done", "excluded") and is_unassigned(w))
     n += len(unlinked_markets(view, cfg))
+    n += len(view.records.intake_cases)
     n += sum(1 for i in view.computed_issues if i.code == "DECISION_NOT_IN_EXPORT")
     n += sum(
         1
