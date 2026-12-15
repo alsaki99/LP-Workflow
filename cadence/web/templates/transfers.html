@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% from "_macros.html" import jid %}
+{% block title %}Transfer jobs{% endblock %}
+{% block content %}
+<div class="page-head"><div><a href="{{ back }}#jobs">Back to workload</a><h1>Transfer jobs</h1></div></div>
+{% if result %}
+<p role="status">{{ result.context.rows|length }} assignments saved. {{ result.context.reason }}</p>
+<ul>{% for row in result.context.rows %}<li>{{ jid(row.key, true) }}, {{ names.get(row.owner, row.owner) }} to {{ names.get(row.next_owner, row.next_owner) }}</li>{% endfor %}</ul>
+<div class="page-actions"><a class="btn" href="?format=csv">Download Light Plan CSV</a><a class="btn" href="?format=xlsx">Download assignment history (Excel)</a></div>
+<form method="post" action="/board/transfer/{{ result.subject }}/reverse"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="btn">Review reversal</button></form>
+{% elif token %}
+<p>Review the exact job keys and projected review counts. Due dates and Priority One carry over.</p>
+<ul>{% for row in rows %}<li>{{ jid(row.key, true) }}, {{ names.get(row.owner, row.owner) }} to {{ names.get(row.next_owner, row.next_owner) }}{% if row.due %}, Due {{ row.due }}{% endif %}{% if row.priority %}, Priority One{% endif %}{% if row.previous %}, Replaces an override{% endif %}</li>{% endfor %}</ul>
+<ul>{% for name, opening, projected in counts %}<li>{{ names.get(name, name) }}, {{ opening }} reviews before, {{ projected }} after</li>{% endfor %}</ul>
+<form method="post" action="/board/transfer" class="filters"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="token" value="{{ token }}"><label for="transfer-reason">Reason</label><input id="transfer-reason" name="reason" maxlength="1000" required><button class="btn btn-primary">Confirm assignments</button></form>
+{% else %}
+<form method="post" action="/board/transfer/preview" class="filters">
+<input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="back" value="{{ back }}">
+{% if candidates %}
+<details><summary>Select jobs from your workload filters</summary>
+  <fieldset><legend>Select the jobs to transfer</legend>
+    {% for job in candidates %}<label><input type="checkbox" name="selected" value="{{ job.job_key }}"> {{ job.job_key }}{% if job.priority_one %}, Priority One{% endif %}</label>{% endfor %}
+  </fieldset>
+</details>
+{% endif %}
+<label for="transfer-keys">Additional job keys, one per line</label><textarea id="transfer-keys" name="keys" rows="5" maxlength="10000"></textarea>
+<label for="transfer-target">New engineer</label><select id="transfer-target" name="to"><option value="">Return to market assignment</option>{% for engineer in engineers %}<option value="{{ engineer.id }}">{{ engineer.name }}</option>{% endfor %}</select>
+<button class="btn btn-primary">Preview assignments</button>
+</form>
+{% if history %}<section class="section" aria-labelledby="transfers-history"><h2 id="transfers-history">Transfer history</h2><ul>{% for event in history %}<li><a href="/board/transfer/{{ event.subject }}">{{ event.recorded_at|datetime }}, {{ event.context.rows|length }} assignments</a>, {{ names.get(event.actor, event.actor) }}</li>{% endfor %}</ul></section>{% endif %}
+{% endif %}
+{% endblock %}

@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% from "_macros.html" import jid, pager, report_tools %}
+{% block title %}Follow-ups{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>{{ 'Follow-up recap' if preview else 'Follow-ups' }}</h1><p>{{ totals.open or 0 }} waiting, {{ totals.escalated or 0 }} escalated, {{ totals.closed or 0 }} resolved in this view.</p></div>
+{% if not preview %}<a class="btn" href="?{{ urlencode(params | dict_merge({'preview': '1', 'status': 'all'})) }}">Preview manager recap</a>{% endif %}</div>
+{% if user.sees_everything and not selected %}
+<nav class="chips" aria-label="Jobs waiting for action">
+  {% for holder, label in [('engineer','Overdue engineering'), ('vendor','Overdue vendor'), ('permitting','Overdue permitting'), ('authority','Overdue authority')] %}
+  <a class="chip-link" href="/board?{{ urlencode({'court': holder, 'late': '1', 'engineer': "all", 'market': params.get('market', '')}) }}#jobs">{{ label }} ({{ waiting[holder] }})</a>
+  {% endfor %}
+  <a class="chip-link" href="/find?{{ urlencode({'court': 'on_hold', 'market': params.get('market', '')}) }}">Held jobs ({{ waiting.held or 0 }})</a>
+</nav>
+{% endif %}
+{{ report_tools(fields, params, {'job': selected.job_key} if selected else {}, workbook_label='Download follow-ups (Excel)', path='/follow-ups') }}
+{% if rows %}
+<div class="table-wrap" tabindex="0" role="region" aria-label="Follow-up list"><table class="grid stack">
+<thead><tr><th scope="col">Job</th><th scope="col">Follow-up</th><th scope="col">Internal owner</th><th scope="col">Workflow due</th><th scope="col">Promise</th><th scope="col">Next check</th><th scope="col">Status</th></tr></thead>
+<tbody>{% for r in rows %}<tr><td data-label="Job">{{ jid(r.job.job_key, true, r.job.project_title) }}<p>With {{ r.job.waiting_on or r.job.court }}</p></td>
+<td data-label="Follow-up"><a href="/follow-ups/{{ r.event.subject }}">{{ kinds[r.data.kind] }}</a><p>{{ r.data.outcome }}{% if r.data.party %} ({{ r.data.party }}){% endif %}</p></td><td data-label="Internal owner">{{ names.get(r.data.owner, r.data.owner) }}</td>
+<td data-label="Workflow due">{{ r.job.due_on|date }}</td><td data-label="Promise">{{ r.data.promise or '—' }}</td><td data-label="Next check">{{ r.data.next_check or '—' }}</td><td data-label="Status">{{ states[r.data.state] }}{% if r.data.state != 'closed' and r.when in ('overdue', 'today') %}. {{ 'Due today' if r.when == 'today' else 'Overdue' }}{% endif %}</td></tr>{% endfor %}
+</tbody></table></div>
+{{ pager(page, pages, params) }}
+{% else %}<p>No follow-ups match these filters.</p>{% endif %}
+{% if selected and not preview %}
+<section class="section" aria-labelledby="create-follow"><h2 id="create-follow">Add a follow-up for {{ jid(selected.job_key, true) }}</h2>
+<form method="post" action="/follow-ups" class="filters">
+<input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="action" value="create"><input type="hidden" name="job_key" value="{{ selected.job_key }}"><input type="hidden" name="request_id" value="{{ request_id }}">
+<label for="follow-kind">Kind</label><select id="follow-kind" name="kind">{% for key, label in kinds.items() %}<option value="{{ key }}">{{ label }}</option>{% endfor %}</select>
+{% if user.sees_everything %}<label for="follow-owner">Internal owner</label><select id="follow-owner" name="owner" required><option value="">Choose the person to follow up</option>{% for owner in owners %}<option value="{{ owner.id }}">{{ owner.name }}</option>{% endfor %}</select>{% endif %}
+<label for="follow-party">Outside party</label><input id="follow-party" name="party" maxlength="200">
+<label for="follow-outcome">Requested outcome</label><input id="follow-outcome" name="outcome" maxlength="1000" required>
+<label for="follow-rev">Expected revision</label><input id="follow-rev" name="revision" maxlength="120">
+<label for="follow-promise">Promised date</label><input id="follow-promise" name="promise" type="date">
+<label for="follow-next">Next check</label><input id="follow-next" name="next_check" type="date" min="{{ today }}" required>
+<label for="follow-note">Note</label><input id="follow-note" name="note" maxlength="1000">
+<button class="btn btn-primary">Record follow-up</button></form></section>
+{% endif %}
+{% endblock %}

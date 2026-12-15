@@ -38,6 +38,7 @@
             </span></li>
         {% else %}<li class="muted">Nobody. Engineer jobs here are unassigned.</li>{% endfor %}
         </ul>
+        {% if r.engineers|length == 1 and r.open %}<p class="muted small">Removing the last roster engineer can strand work when cover ends. Assign a replacement or review open jobs before removing access.</p>{% endif %}
         <form method="post" action="/markets/{{ r.code|urlq }}/people" class="add-person">
           <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="action" value="link"><input type="hidden" name="role" value="engineer">
           <label for="ae-{{ r.code }}">Add an engineer
@@ -92,6 +93,21 @@
       <input id="cv-end" type="date" name="ends_on" min="{{ today.isoformat() }}"></label>
     <div class="filter-actions"><button class="btn btn-primary" type="submit">Add cover</button></div>
   </form>
+</section>
+
+<section class="section" aria-labelledby="cover-history-h">
+  <h2 id="cover-history-h">Coverage timeline</h2>
+  <p>Cover adds a watcher while a valid primary or job override keeps responsibility. The last day is inclusive.</p>
+  {% if coverage_timeline %}
+  <div class="table-wrap" tabindex="0" role="region" aria-label="Coverage history records"><table class="grid stack">
+    <thead><tr><th scope="col">Market</th><th scope="col">Engineer</th><th scope="col">First day</th><th scope="col">Last day</th><th scope="col">Status</th></tr></thead>
+    <tbody>{% for entry in coverage_timeline %}{% set cv = entry.cover %}<tr>
+      <td data-label="Market"><a href="#m-{{ cv.market }}">{{ cv.market }}</a></td><td data-label="Engineer">{{ names.get(cv.engineer, cv.engineer) }}</td>
+      <td data-label="First day">{{ cv.starts_on|date if cv.starts_on else 'Immediately' }}</td><td data-label="Last day">{{ cv.ends_on|date if cv.ends_on else 'Until ended' }}</td>
+      <td data-label="Status">{{ entry.status }}{% if entry.overlap %}, Overlaps other cover{% endif %}{% if cv.ended_at %} {{ cv.ended_at|datetime }}{% endif %}</td>
+    </tr>{% endfor %}</tbody>
+  </table></div>
+  {% else %}<p>No cover in these markets.</p>{% endif %}
 </section>
 
 <section class="section" aria-labelledby="add-h">

@@ -25,6 +25,7 @@ from cadence.store.state import latest_import, load_current_items
 from cadence.store.tables import DQIssueRow, ImportRow
 from cadence.workflow import construction as wc
 from cadence.workflow import logic as wf
+from cadence.workflow.management import event_history, voided_decisions
 from cadence.workflow.model import (
     ConstructionRecord,
     Decision,
@@ -142,6 +143,10 @@ class Reader:
         with self._lock:
             self._key = None
 
+    def transaction_view(self, session: Session) -> DataView:
+        """Read a fresh projection using the caller's locked write transaction."""
+        return self._build(session, latest_import(session), self.config.get())
+
     def view(self) -> DataView:
         cfg = self.config.get()
         with self.sessions() as s:
@@ -181,6 +186,11 @@ class Reader:
             )
         items = load_current_items(s)
         records = wf_store.load_records(s)
+        if self.workflow_owned:
+            items.extend(
+                ItemState.model_validate(event.context["record"])
+                for event in event_history(records, "local_job")
+            )
         today = self.clock.today()
         base_markets = wf.market_state(cfg.markets, records.market_changes)
         markets, coverers = wf.effective_markets(base_markets, records.covers, today)
@@ -199,8 +209,16 @@ class Reader:
                 for code, market in markets.markets.items()
             }
         )
-        overlay = wf.owned_overlay if self.workflow_owned else wf.overlay
-        ov = overlay(items, records.decisions, latest.id, records.status_changes)
+        if self.workflow_owned:
+            ov = wf.owned_overlay(
+                items,
+                records.decisions,
+                latest.id,
+                records.status_changes,
+                voided_decisions(records),
+            )
+        else:
+            ov = wf.overlay(items, records.decisions, latest.id, records.status_changes)
         vo = wf.vendor_overlay(
             ov.items, records.assignments, latest.id, workflow_owned=self.workflow_owned
         )

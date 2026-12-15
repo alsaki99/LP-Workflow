@@ -111,6 +111,7 @@ def manager_changes(
             "jobs": jobs,
             "total_jobs_selected": len(selection.jobs) if selection else 0,
             "scope": selection.scope if selection else "",
+            "workflow_owned": view.workflow_owned,
             "page": page,
             "pages": pages,
             "error": error,

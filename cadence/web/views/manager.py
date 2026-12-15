@@ -69,7 +69,7 @@ def manager_page(
             stored_issues=[i for i in view.stored_issues if i.objectid in objectids],
             computed_issues=[i for i in view.computed_issues if i.objectid in objectids],
         )
-    s = manager_summary(view, c.cfg)
+    s = manager_summary(view, c.cfg, c.clock.today())
     if wants_xlsx(request):
         return xlsx_sections(
             "lp-workflow-team.xlsx",

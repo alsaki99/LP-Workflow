@@ -75,13 +75,14 @@ Every setting is an environment variable (or a line in `.env`) with the `CADENCE
 | `SECRET_KEY` | none | Signs sessions and form tokens. Required outside `test`; 16 or more characters in production. All workers must share it |
 | `DATABASE_URL` | `sqlite:///data/cadence.db` | SQLite file or `postgresql+psycopg://...` (section 11) |
 | `CONFIG_DIR`, `DATA_DIR`, `OUTBOX_DIR` | `config`, `data`, `outbox` | Where config files, imports (`data/incoming/`) and digest files live |
-| `AUTH_MODE` | `dev` | `dev` login; `demo` is the synthetic hosted preview; `none` is for tests; `sso` is reserved |
+| `AUTH_MODE` | `dev` | `dev` login, `demo` for the synthetic hosted preview, `none` for tests, `sso` for an explicitly supplied company provider |
 | `BASE_URL` | `http://localhost:8000` | Used for links in digests. An `https://` value also marks session cookies secure |
 | `AI_ANALYSIS_URL` | empty | Optional HTTPS URL for the separate AI Analysis app |
 | `STALE_DATA_HOURS` | `30` | Age of the latest import after which every page and digest warns |
 | `EMAIL_BACKEND` | `file` | `file`, `smtp` or `disabled` |
 | `EMAIL_FROM`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_STARTTLS` | `cadence@example.com`, empty, `587`, empty, empty, `true` | SMTP relay details (only with `EMAIL_BACKEND=smtp`) |
 | `DIGEST_MAX_ITEMS` | `25` | Items listed per digest |
+| `DIGEST_CUTOFF_HOUR` | `16` | Eastern cutoff hour for the initial-import weekday recap |
 | `TIMEZONE` | `America/New_York` | Business time zone for "today" and ages |
 | `FEATURE_LESSONS` | `true` | Turns lesson capture and the Lessons page on or off |
 | `MAX_UPLOAD_MB` | `20` | Largest file the Imports page accepts |
@@ -365,8 +366,8 @@ Then import it and run `cadence reconcile`.
 * No real sign-in (section 1). No SSO, no Microsoft Graph email, no mailbox (deferred by the team).
 * Decisions are applied to Light Plan by a person from the update file; the bot is planned, not built.
 * Read-only toward Light Plan, always. It never logs in to LP, calls an API or drives a browser.
-* Work that arrives only as an email (a vendor's plans, a field issue) is **invisible** until someone
-  updates Light Plan. The queue is built from the export, so it cannot show it.
+* In initial-import mode, staff record deliveries and field issues in LP Flow once they receive them.
+  Mailbox ingestion is deferred. Recurring mode continues to reconcile against later exports.
 * The `Engineering in Progress` status spans several steps in the swimlane (due diligence, PO, polygons,
   design). LP Flow cannot split them.
 * Ages depend on the dates in the export. Items already in a state when you first import show "14+ days"
@@ -376,3 +377,12 @@ Then import it and run `cadence reconcile`.
   The database file therefore contains that text; protect it like the export.
 * Everything was built and tested on synthetic data only. Real data may expose status values, formats
   and duplicate patterns the generator does not produce. That is what the review gates are for.
+
+## 14. Private initial-import pilot release
+
+1. Rehearse with the persistent synthetic pilot. Run `cadence pilot make --target data/pilot-trial.db` once, then start the app with `CADENCE_DATABASE_URL=sqlite:///data/pilot-trial.db`, `CADENCE_CONFIG_DIR=pilot/config`, `CADENCE_IMPORT_MODE=initial` and `CADENCE_EMAIL_BACKEND=disabled`. Use two browser sessions for manager and engineer. Restart against the same file to verify persistence. Use a fresh path for a fresh trial.
+2. Give managers the Workload, Intake cases, Follow-ups, Light Plan verification and Weekly review walkthrough. Practice the opening import in a fresh trial. The first successful opening import locks uploads. Staff apply changes in Light Plan by hand using the 46-column source download and record the exact version they applied. Compare the separate Excel audit with the source rows.
+3. Before a private release, arrange IT-managed TLS, database and attachment storage. Have IT implement `cadence.web.auth.AuthProvider.current_user(request)` against the approved identity system and pass it into `create_app(auth_provider=...)` from the deployment entry point with `CADENCE_AUTH_MODE=sso`. The app maps the provider's verified identity to `users.yaml` for permissions. Check each role separately and test an unknown identity. Startup requires an explicitly supplied provider in SSO mode, and the role picker is disabled in that mode. Keep the shared director demo isolated with synthetic data and mail disabled.
+4. Take a consistent backup of the database and attachment storage. Record the current code SHA, migration revision and config versions. Restore the backup into an isolated environment and check that a permitted actor can download a known synthetic attachment. Stop the writers and digest schedule, run `cadence db upgrade`, then verify `/health`, sign-in, queue access, import lock and a source-format export before resuming. Set access and retention for the database, attachments and backups together. Keep the prior release and restorable backup until the trial is accepted.
+5. Preview the recap with `cadence digest run --preview --user <test-engineer> --date YYYY-MM-DD`. The weekday period starts at the previous cutoff and ends immediately before the selected cutoff. Verify the cutoff, audience and empty-day behavior with the team before IT enables delivery. Schedule delivery once per business weekday after the cutoff using the approved route, and check the run log for failures or missed periods.
+6. If verification fails after upgrade, stop the application and scheduler again. Redeploy the previous release and restore the matching database and attachments when the prior schema requires it. Re-run health, access and attachment checks before resuming. Record any pilot activity that occurred after the backup before rolling back.

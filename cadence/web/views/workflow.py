@@ -23,6 +23,7 @@ from cadence.store import workflow as store
 from cadence.web import attachments
 from cadence.web.deps import AccessDenied, AppContext, check_csrf, ctx, current_user, require_role
 from cadence.web.queries import (
+    TODO_ACTIONABLE,
     QueueFilters,
     base_markets_of,
     can_act,
@@ -32,6 +33,7 @@ from cadence.web.queries import (
     clean_job_query,
     construction_engineer,
     construction_rows,
+    coverage_timeline,
     find_job_matches,
     job_actions,
     known_vendors,
@@ -1317,6 +1319,7 @@ def markets_page(
         if (not params.get("region") and assignment in (None, "unlinked"))
         else []
     )
+    timeline = coverage_timeline(view, today, {r["code"] for r in rows})
     if wants_csv(request) or wants_xlsx(request):
         return xlsx_sections(
             "lp-workflow-markets.xlsx",
@@ -1364,6 +1367,21 @@ def markets_page(
                 ("Market", "Open jobs"),
                 ((r["code"], r["jobs"]) for r in unlinked),
             ),
+            (
+                "Coverage history",
+                ("Market", "Engineer", "First day", "Last day (inclusive)", "Status", "Overlap"),
+                (
+                    (
+                        r["cover"].market,
+                        names.get(r["cover"].engineer, r["cover"].engineer),
+                        r["cover"].starts_on,
+                        r["cover"].ends_on,
+                        r["status"],
+                        r["overlap"],
+                    )
+                    for r in timeline
+                ),
+            ),
         )
     return render(
         request,
@@ -1371,6 +1389,7 @@ def markets_page(
         {
             "rows": rows,
             "all_rows": all_rows,
+            "coverage_timeline": timeline,
             "unlinked": unlinked,
             "engineers": sorted(c.cfg.users.with_role("engineer"), key=lambda u: u.name),
             "permitting": sorted(c.cfg.users.with_role("permitting"), key=lambda u: u.name),
@@ -1907,10 +1926,7 @@ def todo_page(
         groups
         | {
             "limit": data["limit"],
-            "actionable": sum(
-                len(groups[key])
-                for key in (*list(TODO_SECTIONS)[:5], "intake_unmatched", "intake_check")
-            ),
+            "actionable": sum(len(groups[key]) for key in TODO_ACTIONABLE),
             "selected_section": params.get("section"),
             "report_params": params,
             "report_fields": (
@@ -2136,6 +2152,15 @@ def performance_page(
         d
         | {
             "charts": _performance_charts(d) if show_trends else [],
+            "review_weeks": [
+                {
+                    "start": r["week"].isoformat(),
+                    "end": min(r["week"] + timedelta(days=6), d["end"]).isoformat(),
+                }
+                for r in d["open_work"]
+            ]
+            if view.workflow_owned
+            else [],
             "show_trends": show_trends,
             "report_params": params,
             "performance_section": section,

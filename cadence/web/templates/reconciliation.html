@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+{% from "_macros.html" import jid, pager, report_tools %}
+{% block title %}Light Plan verification{% endblock %}
+{% block content %}
+<div class="page-head"><div>
+  {% if specific %}<a href="/items/{{ specific|urlq }}#job-data">Back to job history</a>{% endif %}
+  <h1>Light Plan verification</h1>
+  <p class="lead">Compare the opening export with the current values saved in LP Flow. Use the changed fields for manual entry in Light Plan.</p>
+</div><a class="btn" href="{{ download_json }}">Download Light Plan JSON</a></div>
+{% set fields = [] if specific else [('q', 'Find changes', none), ('market', 'Market', markets), ('status', 'Verification state', [('Awaiting manual entry', 'Awaiting manual entry'), ('Reported applied', 'Reported applied'), ('Needs review', 'Needs review')])] %}
+{{ report_tools(fields, params, {'job': specific} if specific else {}, workbook_label='Download verification workbook (Excel)', path='/reconciliation') }}
+<p>{{ total }} job{{ 's' if total != 1 }}</p>
+{% if workflow_owned and rows and user.has_role('engineer', 'manager', 'admin') %}
+<form id="verify-changes" method="post" action="/reconciliation/verification" class="filters">
+<input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="request_id" value="{{ request_id }}">
+<label for="verify-action">Verification action</label><select id="verify-action" name="action">
+{% if user.sees_everything %}<option value="confirm">Report as applied</option><option value="revoke">Revoke current confirmation</option>{% endif %}<option value="review">Request review</option>
+</select><label for="verify-reference">Reference</label><input id="verify-reference" name="reference" maxlength="1000">
+<label for="verify-note">Reason for review or revocation</label><input id="verify-note" name="reason" maxlength="1000">
+<button class="btn btn-primary">Record verification</button>
+</form>
+{% endif %}
+{% for row in rows %}
+<section class="section" aria-labelledby="change-{{ row.job.objectid }}">
+  <h2 id="change-{{ row.job.objectid }}">{{ jid(row.job.job_key, true, row.job.project_title) }}</h2>
+  <p>With {{ row.job.waiting_on or row.job.court }}</p>
+  {% if workflow_owned %}
+  <p>{{ row.status }}</p>
+  {% if user.has_role('engineer', 'manager', 'admin') %}<label for="verify-{{ row.job.objectid }}"><input form="verify-changes" id="verify-{{ row.job.objectid }}" type="checkbox" name="selections" value="{{ row.job.job_key }}|{{ row.version }}"{% if specific %} checked{% endif %}> Include in verification</label>{% endif %}
+  {% endif %}
+  {% if row.fields %}
+  <div class="table-wrap" tabindex="0" role="region" aria-label="Changed source fields"><table class="grid">
+    <thead><tr><th scope="col">Source field</th><th scope="col">Opening value</th><th scope="col">Previous value</th><th scope="col">Current value</th></tr></thead>
+    <tbody>{% for field, opening, previous, current in row.fields %}<tr><th scope="row">{{ field }}</th><td class="notes">{{ opening if opening is not none else 'Blank' }}</td><td class="notes">{{ previous if previous is not none else 'Blank' }}</td><td class="notes">{{ current if current is not none else 'Blank' }}</td></tr>{% endfor %}</tbody>
+  </table></div>
+  {% else %}<p>The current source fields match the opening export.</p>{% endif %}
+  {% if row.since_confirmation %}
+  <details><summary>Fields changed since the last reported Light Plan update</summary><ul>
+  {% for field, previous, current in row.since_confirmation %}<li>{{ field }}, {{ previous if previous is not none else 'Blank' }} to {{ current if current is not none else 'blank' }}</li>{% endfor %}
+  </ul></details>
+  {% endif %}
+  {% if specific %}
+  <details><summary>Closeout evidence</summary><ul>
+  <li>Permit: {{ row.job.permit_status or 'Unknown' }}.</li>
+  <li>Construction: {% if row.construction %}{{ row.construction.state|replace('_', ' ')|capitalize }}, cycle {{ row.construction.cycle }}{% if row.job.construction_paused %} (paused){% endif %}{% else %}No construction events recorded{% endif %}.</li>
+  <li>As-builts: {{ row.effective.as_builts_recieved or 'No receipt date' }}.</li>
+  <li><a href="/items/{{ row.job.job_key|urlq }}">Review revisions and attached files</a>.</li>
+  {% for event in row.blockers %}<li><a href="/follow-ups/{{ event.subject }}">{{ event.context.outcome }}</a>, {{ event.context.owner }}{% if event.context.next_check %}, next check {{ event.context.next_check }}{% endif %}.</li>{% else %}<li>No open follow-ups.</li>{% endfor %}
+  </ul></details>
+  {% if user.sees_everything %}{% for event in row.pending %}
+  <form method="post" action="/reconciliation/correction" class="filters">
+  <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="request_id" value="{{ request_id }}resolve{{ event.id }}"><input type="hidden" name="job_key" value="{{ row.job.job_key }}"><input type="hidden" name="decision_id" value="{{ event.context.decision }}"><input type="hidden" name="action" value="resolve">
+  <label for="resolution-{{ event.id }}">Resolution for decision {{ event.context.decision }}</label><input id="resolution-{{ event.id }}" name="reason" maxlength="1000" required><button class="btn">Record resolution</button>
+  </form>{% endfor %}{% endif %}
+  {% endif %}
+  {% if row.events %}
+  <details><summary>Source-field history</summary><ul>
+  {% for field, previous, current, event in row.events|reverse %}
+  <li>{{ event.decided_at|datetime }}, {{ names.get(event.decided_by, event.decided_by) }}, {{ field }} changed from {{ previous if previous is not none else 'blank' }} to {{ current if current is not none else 'blank' }}.</li>
+  {% endfor %}
+  </ul></details>
+  {% endif %}
+  {% if row.ledger or row.corrections %}
+  <details><summary>Verification and correction history</summary><ul>
+  {% for event in (row.ledger + row.corrections)|sort(attribute='id', reverse=true) %}
+  <li>{{ event.recorded_at|datetime }}, {{ event.actor }} recorded {{ event.action }}{% if event.context.version %} for version {{ event.context.version[:12] }}{% if event.context.version != row.version %} (superseded){% endif %}{% endif %}{% if event.context.decision %} for decision {{ event.context.decision }}{% endif %}{% if event.context.reason %}. {{ event.context.reason }}{% endif %}{% if event.context.dependencies %} Review {{ event.context.dependencies|join(', ') }}.{% endif %}</li>
+  {% endfor %}
+  </ul></details>
+  {% endif %}
+</section>
+{% else %}<p>No jobs match these filters.</p>{% endfor %}
+{{ pager(page, pages, params) }}
+{% if specific and workflow_owned and decisions and user.has_role('engineer', 'manager', 'admin') %}
+<section class="section" aria-labelledby="correct-heading"><h2 id="correct-heading">Review a mistaken decision</h2>
+<form method="post" action="/reconciliation/correction" class="filters">
+<input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="request_id" value="{{ request_id }}correction"><input type="hidden" name="job_key" value="{{ specific }}">
+<label for="correct-decision">Decision</label><select id="correct-decision" name="decision_id" required><option value="">Choose a decision</option>{% for decision in decisions|reverse %}<option value="{{ decision.id }}">{{ decision.action|replace('_', ' ')|capitalize }} on {{ decision.decided_at|datetime }}</option>{% endfor %}</select>
+<label for="correct-reason">Correction reason</label><input id="correct-reason" name="reason" maxlength="1000" required><button class="btn">Record correction or request review</button>
+</form></section>
+{% endif %}
+{% endblock %}

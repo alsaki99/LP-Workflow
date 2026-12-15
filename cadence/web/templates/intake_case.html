@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% from "_macros.html" import jid %}
+{% macro hidden(csrf, version, request_id, action) %}
+<input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="version" value="{{ version }}">
+<input type="hidden" name="request_id" value="{{ request_id }}{{ action }}"><input type="hidden" name="action" value="{{ action }}">
+{% endmacro %}
+{% block title %}Intake case{% endblock %}
+{% block content %}
+<div class="page-head"><div><a href="/intake/cases">Back to intake cases</a><h1>{{ case.reference }}</h1><p>{{ case.job_text }}, {{ status|capitalize }}</p></div></div>
+<p>Received {{ case.received_at|datetime }} from {{ case.vendor or 'an unspecified vendor' }}. {{ case.note or '' }}</p>
+{% if status != 'resolved' %}
+<section class="section" aria-labelledby="match-h"><h2 id="match-h">Match to a job</h2>
+<form method="get" class="filters"><label for="case-q">Search exact job ID or key</label><input id="case-q" name="q" value="{{ params.get('q', case.job_text) }}"><button class="btn">Search</button></form>
+{% if candidates %}
+<form method="post" class="filters">
+{{ hidden(csrf, version, request_id, 'match') }}
+<label for="match-job">Job and object ID</label><select id="match-job" name="job" required><option value="">Choose a job</option>
+  {% for job in candidates %}<option value="{{ job.job_key }}">{{ job.job_key }}, {{ job.objectid }}, {{ job.market }}, {{ job.vendor or 'No vendor' }}{% if revisions[job.job_key] %}, Rev {{ revisions[job.job_key] }}{% endif %}{% if job.primary_assignee %}, {{ job.primary_assignee }}{% endif %}</option>{% endfor %}</select>
+<label for="match-why">Match reason</label><input id="match-why" name="reason" required maxlength="1000"><button class="btn btn-primary">Apply original delivery</button>
+</form>
+{% else %}<p>No jobs match that ID.</p>{% endif %}
+</section>
+{% if allow_create %}
+<section class="section" aria-labelledby="propose-h"><h2 id="propose-h">Propose a new pilot job</h2>
+<form method="get" class="filters">
+<label for="new-id">Verified Light Plan job ID</label><input id="new-id" name="job_id" value="{{ params.get('job_id', '') }}" required>
+<label for="new-object">Verified object ID</label><input id="new-object" type="number" min="1" name="objectid" value="{{ params.get('objectid', '') }}" required>
+<button class="btn">Preview job</button>
+</form>
+{% if proposal %}
+<p>{{ proposal.job_id }}, {{ proposal.objectid }}, {{ proposal.market }}</p>
+<form method="post" class="filters">
+{{ hidden(csrf, version, request_id, 'create') }}
+<input type="hidden" name="job_id" value="{{ proposal.job_id }}"><input type="hidden" name="objectid" value="{{ proposal.objectid }}">
+<label for="create-why">Creation reason</label><input id="create-why" name="reason" required maxlength="1000"><button class="btn btn-primary">Create job and apply delivery</button>
+</form>
+{% endif %}
+</section>
+{% endif %}
+{% endif %}
+<section class="section" aria-labelledby="case-actions"><h2 id="case-actions">Case actions</h2>
+{% if status == 'resolved' %}
+<form method="post" class="filters">{{ hidden(csrf, version, request_id, 'reopen') }}
+<label for="reopen-why">Reason</label><input id="reopen-why" name="reason" required maxlength="1000"><button class="btn">Reopen case</button></form>
+{% else %}
+<form method="post">{{ hidden(csrf, version, request_id, 'claim') }}<button class="btn">Assign to me</button></form>
+<form method="post" class="filters">{{ hidden(csrf, version, request_id, 'clarify') }}
+<label for="clarify-date">Next check</label><input type="date" id="clarify-date" name="next_check" required>
+<label for="clarify-why">What to clarify</label><input id="clarify-why" name="reason" required maxlength="1000"><button class="btn">Wait for information</button></form>
+<form method="post" class="filters">{{ hidden(csrf, version, request_id, 'duplicate') }}
+<label for="duplicate-why">Duplicate reason</label><input id="duplicate-why" name="reason" required maxlength="1000"><button class="btn">Resolve as duplicate</button></form>
+{% endif %}
+</section>
+<section class="section" aria-labelledby="case-history"><h2 id="case-history">Case history</h2>
+<ul>{% for event in history %}<li>{{ event.recorded_at|datetime }}, {{ event.action|capitalize }}, {{ event.actor }}{% if event.context.job %}, {{ jid(event.context.job, true) }}{% endif %}{% if event.context.reason %}, {{ event.context.reason }}{% endif %}</li>{% else %}<li>Awaiting its first decision.</li>{% endfor %}</ul>
+</section>
+{% endblock %}

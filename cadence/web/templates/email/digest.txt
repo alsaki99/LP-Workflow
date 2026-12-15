@@ -1,5 +1,8 @@
 LP Flow, {{ digest_date|date }}
-Good morning, {{ user.name }}.
+{% if window %}End-of-day recap for {{ user.name }}.
+{{ window[0]|datetime }} to {{ window[1]|datetime }} Eastern time.
+{% else %}Good morning, {{ user.name }}.
+{% endif %}
 {% if data_is_stale %}
 
 WARNING: data may be out of date. The latest export is from {{ data_as_of|datetime }}.
@@ -20,11 +23,33 @@ New since last import:
   {{ w.job_key }}  {{ w.action }}
 {% endfor %}
 {% endif %}
+{% if window %}
+
+Receipts and handoffs
+{% for row in activity %}
+  {{ row.job.project_title or row.job.job_key }} — {{ row.label }}{% if row.reference %} ({{ row.reference }}){% endif %}
+  {% if row.received_at %}Received {{ row.received_at|datetime }}. {% endif %}Recorded {{ row.recorded_at|datetime }}. With {{ row.job.waiting_on or row.job.court }}{% if row.job.due_on %}, due {{ row.job.due_on|date }}{% endif %}.
+  {{ base_url }}/items/{{ row.job.job_key|urlq }}
+{% else %}
+  No deliveries or handoffs were recorded in this period.
+{% endfor %}
+{% if activity_more %}And {{ activity_more }} more: {{ base_url }}/recap?day={{ digest_date.isoformat() }}
+{% endif %}
+{% if followups %}
+
+Your follow-ups
+{% for row in followups %}  {{ row.job }} — {{ row.outcome }}{% if row.next_date %}, check {{ row.next_date|date }}{% endif %}.
+  {{ base_url }}/follow-ups/{{ row.key|urlq }}
+{% endfor %}
+{% if followups_more %}{{ followups_more }} more: {{ base_url }}/follow-ups?owner={{ user.id|urlq }}
+{% endif %}
+{% endif %}
+{% endif %}
 {% if actions %}
 
-Oldest first:
+{% if window %}Outstanding work{% else %}Oldest first:{% endif %}
 {% for w in actions %}
-  {{ w.job_key }}  {{ w.action }}  {{ w.age_days|age(w.age_is_at_least, w.age_unit == 'business_days') }}{% if w.is_stale %}  LATE{% endif %}
+  {{ w.job_key }}  {{ w.action }}  {{ w.age_days|age(w.age_is_at_least, w.age_unit == 'business_days') }}{% if w.is_stale %}  LATE{% endif %}{% if w.priority_one %}  Priority One{% endif %}{% if window and w.due_on %}, due {{ w.due_on|date }}{% endif %}
 
 {% endfor %}
 {% if more %}  ...and {{ more }} more: {{ base_url }}/

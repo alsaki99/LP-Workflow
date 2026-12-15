@@ -30,7 +30,7 @@ router = APIRouter(prefix="/api/manager", tags=["manager"])
 @router.get("/summary", summary="Who has what, and where work is stuck")
 def summary(user: User = Depends(require_role("manager", "admin")), c: AppContext = Depends(ctx)):
     view = c.view()
-    s = manager_summary(view, c.cfg)
+    s = manager_summary(view, c.cfg, c.clock.today())
     return {
         "data_as_of": view.data_as_of.isoformat() if view.data_as_of else None,
         "data_is_stale": view.data_is_stale,

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from urllib.parse import quote, urlencode
 
-from fastapi import APIRouter, Depends, Form, Request
+from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import RedirectResponse
 
 from cadence.rules.workitems import can_view_item
@@ -26,6 +26,10 @@ def _safe_next(nxt: str | None, fallback: str = "/") -> str:
 def login_page(
     request: Request, next: str | None = None, job: str = "", c: AppContext = Depends(ctx)
 ):
+    if c.settings.auth_mode == "sso":
+        if c.auth.current_user(request):
+            return RedirectResponse(_safe_next(next), status_code=303)
+        raise HTTPException(401, "Sign in through your company identity provider.")
     if not getattr(c.auth, "login_page", False):
         return RedirectResponse("/", status_code=303)
     demo = c.settings.auth_mode == "demo"
@@ -54,6 +58,8 @@ def login(
     job: str = Form(""),
     c: AppContext = Depends(ctx),
 ):
+    if c.settings.auth_mode == "sso":
+        raise HTTPException(403, "Sign in through your company identity provider.")
     check_csrf(request, csrf)
     user = c.auth.users().get(user_id)
     if user is None or not getattr(c.auth, "login_page", False):

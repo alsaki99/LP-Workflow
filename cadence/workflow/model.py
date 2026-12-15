@@ -453,6 +453,17 @@ ROLES_ASSIGNABLE = ("engineer", "permitting", "vendor")
 ROLE_LABELS = {"engineer": "Engineer", "permitting": "Permitting member", "vendor": "Vendor"}
 
 
+@dataclass(frozen=True)
+class ManagementEvent:
+    id: int
+    category: str
+    subject: str
+    action: str
+    context: dict
+    actor: str
+    recorded_at: datetime
+
+
 @dataclass
 class WorkflowRecords:
     """Everything LP Flow has recorded, as loaded from the database."""
@@ -468,5 +479,6 @@ class WorkflowRecords:
     deliveries: list[Delivery] = field(default_factory=list)
     intake_cases: list[IntakeCase] = field(default_factory=list)
     construction_events: list[ConstructionEvent] = field(default_factory=list)
+    management_events: list[ManagementEvent] = field(default_factory=list)
     # (objectid, new engineering status, import id) for status changes seen after decisions
     status_changes: set[tuple[int, str, int]] = field(default_factory=set)

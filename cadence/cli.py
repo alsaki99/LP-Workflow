@@ -224,7 +224,7 @@ def digest_run(
 ):
     """Send (or preview) the daily digest."""
     from cadence.digest.backends import make_backend
-    from cadence.digest.runner import run_digests
+    from cadence.digest.runner import completed_period, run_digests
 
     s = get_settings()
     reader, cfg = _reader()
@@ -234,7 +234,15 @@ def digest_run(
         cfg.get(),
         make_backend(s),
         reader.clock,
-        digest_date=date.fromisoformat(on) if on else reader.clock.today(),
+        digest_date=(
+            date.fromisoformat(on)
+            if on
+            else (
+                completed_period(reader.clock.now(), s.digest_cutoff_hour)
+                if reader.workflow_owned and not preview
+                else reader.clock.today()
+            )
+        ),
         base_url=s.base_url,
         max_items=s.digest_max_items,
         sender=s.email_from,
@@ -242,6 +250,7 @@ def digest_run(
         preview=preview,
         force=force,
         outbox_dir=s.outbox_dir,
+        cutoff_hour=s.digest_cutoff_hour,
     )
     typer.echo(f"Sent {len(out.sent)}, skipped {len(out.skipped)}, failed {len(out.failed)}.")
     for f in out.files:

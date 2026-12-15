@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% from "_macros.html" import jid, pager, report_tools %}
+{% block title %}Weekly review{% endblock %}
+{% block content %}
+<div class="page-head"><div><a href="/performance">Back to Team performance</a><h1>Weekly review</h1><p>{{ start|date }} through {{ end|date }}</p></div></div>
+{% if pre_cutover %}<p>Some of this period predates the opening export. Recorded activity starts at cutover.</p>{% endif %}
+{% if partial %}<p>The period ends before the close of its last calendar week.</p>{% endif %}
+{{ report_tools(fields, params, workbook_label='Download weekly review (Excel)', path='/performance/weekly') }}
+<section class="section" aria-labelledby="weekly-summary"><h2 id="weekly-summary">Engineering review backlog</h2>
+<p>{{ totals.opening }} opening + {{ totals.entries }} entries − {{ totals.exits }} exits = {{ totals.closing }} closing.</p>
+<p>{{ current_open }} open jobs across all stages now.</p>
+<nav aria-label="Review measures" class="chips">
+{% for key, label, count in [('opening','Opening backlog',totals.opening),('movement','Backlog movements',totals.entries + totals.exits),('closing','Closing backlog',totals.closing),('reviews','Reviews',totals.reviews),('approved','Approvals',totals.approved),('returned','Returns',totals.returned),('late','Overdue now',late_count)] %}
+<a class="chip-link" {% if key == metric %}aria-current="page"{% endif %} href="?{{ urlencode(params | dict_merge({'metric': key})) }}">{{ label }} ({{ count }})</a>
+{% endfor %}
+{% for key, label in [('receipts','New receipts'), ('timed','Timed reviews'), ('permit_rejections','Permit rejections'), ('construction','Construction returns'), ('escalations','Open escalations')] %}
+<a class="chip-link" {% if key == metric %}aria-current="page"{% endif %} href="?{{ urlencode(params | dict_merge({'metric': key})) }}">{{ label }} ({{ detail_counts[key] }})</a>
+{% endfor %}
+</nav>
+<p>{{ totals.jobs_reviewed }} distinct jobs reviewed. {% if totals.timed %}{{ ((100 * totals.on_time / totals.timed)|round)|int }}% on time ({{ totals.on_time }} of {{ totals.timed }} timed reviews, within {{ target }} business days).{% else %}No timed reviews.{% endif %} {{ totals.unknown }} unknown receipt dates.{% if totals.median is not none %} Median {{ totals.median }} business days.{% endif %} {{ totals.permit_rejections }} subsequent permit rejections.</p>
+</section>
+<section class="section" aria-labelledby="weekly-detail"><h2 id="weekly-detail">Details for {{ metric|capitalize }}</h2>
+{% if rows %}
+<div class="table-wrap" tabindex="0" role="region" aria-label="Weekly review details"><table class="grid stack">
+<thead><tr><th scope="col">Job</th><th scope="col">Date</th><th scope="col">Event</th><th scope="col">Person</th><th scope="col">Received</th><th scope="col">Business days</th><th scope="col">Details</th></tr></thead>
+<tbody>{% for key, day, event, name, received, duration, details in rows %}<tr><td data-label="Job">{{ jid(key, true) }}</td><td data-label="Date">{{ day or '—' }}</td><td data-label="Event">{{ event }}</td><td data-label="Person">{{ name or '—' }}</td><td data-label="Received">{{ received or '—' }}</td><td data-label="Business days">{{ duration if duration is not none else '—' }}</td><td data-label="Details">{{ details or '—' }}</td></tr>{% endfor %}</tbody>
+</table></div>
+{{ pager(page, pages, params) }}
+{% else %}<p>No jobs match this measure and filters.</p>{% endif %}
+</section>
+<section class="section" aria-labelledby="weekly-people"><h2 id="weekly-people">Reviews by engineer</h2><ul>{% for name, count in by_engineer %}<li>{{ name }}, {{ count }}</li>{% endfor %}</ul></section>
+<section class="section" aria-labelledby="weekly-actions"><h2 id="weekly-actions">Assigned actions</h2><ul>{% for job, owner, due, action, key in actions %}<li>{{ jid(job, true) }}, <a href="/follow-ups/{{ key }}">{{ action }}</a>, {{ owner }}{% if due %}, due {{ due }}{% endif %}</li>{% else %}<li>No outstanding follow-ups.</li>{% endfor %}</ul></section>
+{% endblock %}

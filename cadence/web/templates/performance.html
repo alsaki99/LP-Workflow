@@ -3,7 +3,10 @@
 {% block title %}Team performance{% endblock %}
 {% macro pct(v) %}{% if v is none %}<span class="muted">None yet</span>{% else %}{{ (v * 100)|round|int }}%{% endif %}{% endmacro %}
 {% macro days_(v) %}{% if v is none %}<span class="muted">None yet</span>{% else %}{{ '%g'|format(v|round(1)) }}{% endif %}{% endmacro %}
-{% macro line_chart(c, idx) -%}
+{% macro review_detail(week, slot) -%}
+/performance/weekly?{{ urlencode(week|dict_merge({'metric': 'approved' if slot == 1 else 'returned'})) }}
+{%- endmacro %}
+{% macro line_chart(c, idx, review_weeks) -%}
 <figure class="chart" aria-labelledby="ch-{{ idx }}">
   <figcaption id="ch-{{ idx }}"><strong>{{ c.title }}</strong></figcaption>
   {% if c.empty %}
@@ -16,7 +19,7 @@
     {% for x in c.xs %}{% if x.show %}<text class="axis-label" x="{{ x.x }}" y="{{ c.height - 8 }}" text-anchor="middle">{{ x.label }}</text>{% endif %}{% endfor %}
     {% for l in c.lines %}
       {% for d in l.paths %}<path class="series-line s-{{ l.slot }}" d="{{ d }}"></path>{% endfor %}
-      {% for p in l.points %}<circle class="series-dot s-{{ l.slot }}" cx="{{ p.x }}" cy="{{ p.y }}" r="4"></circle><circle class="hit" cx="{{ p.x }}" cy="{{ p.y }}" r="11"><title>{{ p.title }}</title></circle>{% endfor %}
+      {% for p in l.points %}<circle class="series-dot s-{{ l.slot }}" cx="{{ p.x }}" cy="{{ p.y }}" r="4"></circle>{% if review_weeks %}<a href="{{ review_detail(review_weeks[p.index], l.slot) }}" tabindex="-1" aria-hidden="true">{% endif %}<circle class="hit" cx="{{ p.x }}" cy="{{ p.y }}" r="11"><title>{{ p.title }}</title></circle>{% if review_weeks %}</a>{% endif %}{% endfor %}
     {% endfor %}
     {% for e in c.end_labels %}<text class="end-label" x="{{ e.x }}" y="{{ e.y + 4 }}">{{ e.text }}</text>{% endfor %}
   </svg>
@@ -25,7 +28,7 @@
     <summary>Show the numbers</summary>
     <div class="table-wrap" tabindex="0" role="region" aria-label="{{ c.title }}, as a table"><table class="grid dense">
       <thead><tr><th scope="col">Week of</th>{% for s in c.series %}<th scope="col" class="num">{{ s.name }}</th>{% endfor %}</tr></thead>
-      <tbody>{% for lab in c.labels %}{% set i = loop.index0 %}<tr><td>{{ lab }}</td>{% for s in c.series %}<td class="num">{% if s.values[i] is none %}<span class="muted">No data</span>{% elif c.percent %}{{ (s.values[i] * 100)|round|int }}%{% else %}{{ s.values[i] }}{% endif %}</td>{% endfor %}</tr>{% endfor %}</tbody>
+      <tbody>{% for lab in c.labels %}{% set i = loop.index0 %}<tr><td>{{ lab }}</td>{% for s in c.series %}<td class="num">{% if s.values[i] is none %}<span class="muted">No data</span>{% elif review_weeks %}<a href="{{ review_detail(review_weeks[i], s.slot) }}" aria-label="{{ s.values[i] }} {{ s.name|lower }}, week of {{ lab }}">{{ s.values[i] }}</a>{% elif c.percent %}{{ (s.values[i] * 100)|round|int }}%{% else %}{{ s.values[i] }}{% endif %}</td>{% endfor %}</tr>{% endfor %}</tbody>
     </table></div>
   </details>
   {% endif %}
@@ -38,6 +41,7 @@
     <p class="lead">How engineering decisions and vendor returns are going, from {{ start|date }} to {{ end|date }}. Built from the exports and the decisions recorded here; definitions are in the runbook.</p>
   </div>
   <nav class="page-actions" aria-label="Period">
+    {% if workflow_owned %}<a class="btn btn-sm" href="/performance/weekly">Weekly review</a>{% endif %}
     {% for p in periods %}<a class="btn btn-sm{% if p == days %} btn-primary{% endif %}" href="?{{ urlencode(report_params | dict_merge({'days': p})) }}" {% if p == days %}aria-current="page"{% endif %}>Last {{ p }} days</a>{% endfor %}
     <a class="btn btn-sm" href="/api/manager/performance?days={{ days }}">{{ icon('file-json') }}{{ 'Full period JSON' if report_params else 'Open as JSON' }}</a>
   </nav>
@@ -96,9 +100,9 @@
 {% if show_trends %}
 <section class="section" aria-labelledby="tr-h">
   <h2 id="tr-h">Trends</h2>
-  <p class="muted">Week by week, worked out by LP Flow from the daily exports. Hover a point for its value, or open the numbers under each chart.</p>
+  <p class="muted">Week by week, based on {{ 'recorded LP Flow activity since the opening import' if workflow_owned else 'the daily exports' }}. Hover a point for its value, or open the numbers under each chart.</p>
   <div class="chart-grid">
-    {% for c in charts %}{{ line_chart(c, loop.index) }}{% endfor %}
+    {% for c in charts %}{{ line_chart(c, loop.index, review_weeks if loop.index == 2 else []) }}{% endfor %}
   </div>
 </section>
 {% endif %}

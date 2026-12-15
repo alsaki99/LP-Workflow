@@ -81,6 +81,14 @@ jobs:
       - run: python scripts/user_journeys.py --browser ${{ matrix.browser }} --base-url http://127.0.0.1:8000
       - run: python scripts/ui_audit.py --browser ${{ matrix.browser }} --base-url http://127.0.0.1:8000
       - run: python scripts/brute_force.py --quick --base-url http://127.0.0.1:8000
+      - name: Rehearse initial-import permitting in a separate pilot
+        run: |
+          cadence pilot make --target data/browser-pilot.db
+          CADENCE_ENV=dev CADENCE_AUTH_MODE=dev CADENCE_SECRET_KEY=synthetic-browser-ci-example \
+            CADENCE_IMPORT_MODE=initial CADENCE_CONFIG_DIR=pilot/config CADENCE_DATABASE_URL=sqlite:///data/browser-pilot.db \
+            nohup uvicorn cadence.web.app:create_app --factory --port 8001 > pilot-server.log 2>&1 &
+          for i in $(seq 40); do curl -sf localhost:8001/health && break; sleep 0.5; done
+          python scripts/pilot_journey.py --browser ${{ matrix.browser }} --base-url http://127.0.0.1:8001
       - if: always()
         uses: actions/upload-artifact@v4
         with:

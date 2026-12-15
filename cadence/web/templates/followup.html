@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% from "_macros.html" import jid %}
+{% block title %}Follow-up history{% endblock %}
+{% block content %}
+{% set latest = rows[0] %}{% set data = latest.context %}
+<div class="page-head"><div><a href="/follow-ups?{{ urlencode({'job': job.job_key, 'status': 'all'}) }}">Back to follow-ups</a><h1>{{ data.outcome }}</h1><p>{{ jid(job.job_key, true) }}</p></div></div>
+<p>With {{ job.waiting_on or job.court }}. Waiting {{ job.age_days|age }}. <a href="/items/{{ job.job_key|urlq }}#job-data">Open job and revisions</a>.</p>
+{% if data.misses %}<p>Missed promises: {{ data.misses|join(', ') }}.</p>{% endif %}
+<label for="reminder-copy">Reminder text to copy</label><textarea id="reminder-copy" rows="3" readonly>{{ data.party or 'Hello' }}, please send an update on {{ job.job_id }}. {{ data.outcome }}{% if data.promise %} The current commitment is {{ data.promise }}.{% endif %}</textarea>
+{% if manager %}
+<form method="post" action="/follow-ups" class="filters">
+<input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="job_key" value="{{ job.job_key }}"><input type="hidden" name="subject" value="{{ latest.subject }}"><input type="hidden" name="version" value="{{ latest.id }}"><input type="hidden" name="request_id" value="{{ request_id }}">
+<label for="follow-action">Action</label><select id="follow-action" name="action">{% if data.state == 'closed' %}<option value="reopen">Reopen</option>{% else %}<option value="response">Record a response</option><option value="promise">Revise promise</option><option value="snooze">Change next check</option><option value="escalate">Escalate</option><option value="transfer">Transfer ownership</option><option value="resolve">Resolve</option>{% endif %}</select>
+<label for="follow-promise">Promise date for revision</label><input id="follow-promise" type="date" name="promise">
+<label for="follow-date">New date for next check</label><input id="follow-date" type="date" name="next_check">
+<label for="follow-owner">New owner for transfer</label><select id="follow-owner" name="owner"><option value="">Choose when transferring</option>{% for owner in owners %}<option value="{{ owner.id }}">{{ owner.name }}</option>{% endfor %}</select>
+<label for="follow-reason">Update note</label><input id="follow-reason" name="note" maxlength="1000" required><button class="btn btn-primary">Save update</button></form>
+{% endif %}
+<section class="section" aria-labelledby="follow-history"><h2 id="follow-history">History</h2>
+<ul>{% for row in rows %}<li>{{ row.action|capitalize }} on {{ row.recorded_at|datetime }}, by {{ row.actor }}. {{ row.context.state|capitalize }}. Promise {{ row.context.promise or 'none' }}. Next check {{ row.context.next_check or 'none' }}. {{ row.context.note or '' }}</li>{% endfor %}</ul></section>
+{% endblock %}

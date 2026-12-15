@@ -444,6 +444,21 @@ class ConstructionEventRow(Base):
     via: Mapped[str | None] = mapped_column(String(16), nullable=True)
 
 
+class ManagementEventRow(Base):
+    """Append-only decisions about intake, transfers, follow-ups and reconciliation."""
+
+    __tablename__ = "management_events"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    category: Mapped[str] = mapped_column(String(24))
+    subject: Mapped[str] = mapped_column(Text)
+    action: Mapped[str] = mapped_column(String(24))
+    context: Mapped[str] = mapped_column(Text)
+    actor: Mapped[str] = mapped_column(String(255))
+    recorded_at: Mapped[datetime] = mapped_column(UTCDateTime())
+    request_id: Mapped[str] = mapped_column(String(64), unique=True)
+    __table_args__ = (Index("ix_management_events_subject", "category", "subject", "id"),)
+
+
 class SavedViewRow(Base):
     """A person's saved list filters (M2). A preference, not a record: people may delete their own."""
 
@@ -470,6 +485,7 @@ APPEND_ONLY_TABLES = (
     "job_files",
     "job_file_removals",
     "construction_events",
+    "management_events",
 )
 
 

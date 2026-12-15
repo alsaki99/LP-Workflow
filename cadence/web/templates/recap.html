@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% from "_macros.html" import jid, pager, report_tools %}
+{% block title %}End-of-day recap{% endblock %}
+{% block content %}
+<div class="page-head"><div><a href="/queue">Back to your queue</a><h1>End-of-day recap</h1><p>{{ start|datetime }} through {{ end|datetime }} Eastern time</p></div></div>
+{{ report_tools([('day', 'Reporting day', 'date')], params, workbook_label='Download recap (Excel)', path='/recap') }}
+<p>{{ total }} recorded events</p>
+{% if rows %}
+<div class="table-wrap" tabindex="0" role="region" aria-label="Recap activity"><table class="grid stack">
+<thead><tr><th scope="col">Job</th><th scope="col">Event</th><th scope="col">Reference</th><th scope="col">Received</th><th scope="col">Recorded</th></tr></thead>
+<tbody>{% for row in rows %}<tr><td data-label="Job">{{ jid(row.job.job_key, true) }}</td><td data-label="Event">{{ row.label }}</td><td data-label="Reference">{{ row.reference or '—' }}</td><td data-label="Received">{{ row.received_at|datetime if row.received_at else '—' }}</td><td data-label="Recorded">{{ row.recorded_at|datetime }}</td></tr>{% endfor %}</tbody>
+</table></div>
+{{ pager(page, pages, params) }}
+{% endif %}
+{% endblock %}

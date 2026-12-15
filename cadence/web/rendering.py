@@ -111,7 +111,7 @@ def _todo_count(context: AppContext, user, view) -> int | None:
         return None
     from cadence.web.queries import todo_count
 
-    return todo_count(view, context.cfg)
+    return todo_count(view, context.cfg, context.clock.today())
 
 
 def render(request: Request, name: str, context: dict | None = None, status: int = 200):

@@ -19,6 +19,7 @@ from cadence.rules.config import AppConfig
 from cadence.services import DataView
 from cadence.web.queries import assignment_text, construction_event_text
 from cadence.workflow.logic import apply_decision
+from cadence.workflow.management import event_history, voided_decisions
 from cadence.workflow.model import (
     ACTION_PAST,
     APPROVE,
@@ -129,6 +130,7 @@ def build_job_changes(view: DataView, cfg: AppConfig, job_key: str) -> JobChange
     if w is None or opening is None:
         return None
     current = view.effective.get(job_key, opening)
+    voided = voided_decisions(view.records)
 
     def who(uid: str | None) -> str:
         if uid is None:
@@ -148,6 +150,8 @@ def build_job_changes(view: DataView, cfg: AppConfig, job_key: str) -> JobChange
     for n in view.records.notes:
         if n.job_key == job_key:
             events.append((n.written_at, n.id, "note", n))
+    for correction in event_history(view.records, "correction", job_key):
+        events.append((correction.recorded_at, correction.id, "correction", correction))
     events.sort(key=lambda x: (x[0], {"decision": 0, "assignment": 1}.get(x[2], 2), x[1]))
 
     state = opening
@@ -157,20 +161,25 @@ def build_job_changes(view: DataView, cfg: AppConfig, job_key: str) -> JobChange
         before = state
         if kind == "decision":
             d: Decision = obj  # type: ignore[assignment]
-            if d.objectid == state.objectid and (state.status, state.permit_status) == (
-                d.based_on_status,
-                d.based_on_permit_status,
+            if (
+                d.id not in voided
+                and d.objectid == state.objectid
+                and (state.status, state.permit_status)
+                == (
+                    d.based_on_status,
+                    d.based_on_permit_status,
+                )
             ):
                 state = apply_decision(state, d, workflow_owned=view.workflow_owned)
             t = Transition(
                 "decision",
-                ACTION_PAST.get(d.action, d.action),
+                ACTION_PAST.get(d.action, d.action) + (" (corrected)" if d.id in voided else ""),
                 who(d.decided_by),
                 d.effective_at or d.decided_at,
                 entered,
                 ". ".join(x for x in (d.reason_code, d.reason_text) if x)
                 + (f" Reference {d.reference}." if d.reference else ""),
-                action=d.action,
+                action=d.action if d.id not in voided else None,
             )
         elif kind == "assignment":
             a = obj
@@ -195,6 +204,20 @@ def build_job_changes(view: DataView, cfg: AppConfig, job_key: str) -> JobChange
                 entered,
                 construction_event_text(e, cfg),
                 next_owner=who(e.owner) if e.owner else "",
+            )
+        elif kind == "correction":
+            e = obj
+            t = Transition(
+                "correction",
+                {
+                    "void": "Decision corrected",
+                    "review": "Correction requested",
+                    "resolve": "Correction review resolved",
+                }[e.action],
+                who(e.actor),
+                entered,
+                entered,
+                e.context.get("reason", ""),
             )
         else:
             n = obj
@@ -270,6 +293,7 @@ def select_changes(
     names = names or {}
     jobs_by_object = {w.objectid: w for w in view.work_items if viewable(w)}
     chosen: list[Decision] = []
+    voided = voided_decisions(view.records)
     for d in view.records.decisions:
         w = jobs_by_object.get(d.objectid)
         if w is None or (engineer and d.decided_by != engineer):
@@ -294,7 +318,8 @@ def select_changes(
         if built is not None:
             jobs.append(built)
     parts = [f"{len(jobs)} {'job' if len(jobs) == 1 else 'jobs'}"]
-    reviews = review_decisions(chosen)
+    counted = [d for d in chosen if d.id not in voided]
+    reviews = review_decisions(counted)
     parts.append(f"with {len(chosen)} recorded {'decision' if len(chosen) == 1 else 'decisions'}")
     who = names.get(engineer, engineer) if engineer else "all engineers"
     scope = f"{parts[0]} {parts[1]}, recorded by {who}"
@@ -308,7 +333,7 @@ def select_changes(
     if query:
         scope += f', matching "{query}"'
     scope += f". {len(reviews)} of the decisions are approvals or send-backs."
-    return Selection(jobs, chosen, scope)
+    return Selection(jobs, counted, scope)
 
 
 # ---- the review workbook ------------------------------------------------------------------------

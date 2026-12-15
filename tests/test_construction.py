@@ -534,7 +534,7 @@ def test_a_database_at_0007_upgrades_and_old_jobs_keep_their_reading(tmp_path):
         ).fetchall()
     command.upgrade(cfg, "0009_construction")
     with make_session_factory(create_engine(url))() as s:
-        assert load_records(s).construction_events == []
+        assert s.scalar(text("SELECT count(*) FROM construction_events")) == 0
         s.execute(
             text(
                 "INSERT INTO construction_events (job_key, objectid, job_id, market, kind, cycle,"
@@ -543,10 +543,14 @@ def test_a_database_at_0007_upgrades_and_old_jobs_keep_their_reading(tmp_path):
             )
         )
         s.commit()
-        (e,) = load_records(s).construction_events
-        assert e.kind == "start" and e.recorded_at.tzinfo is not None
         with pytest.raises(Exception, match="append-only"):
             s.execute(text("UPDATE construction_events SET kind = 'closeout'"))
+    command.upgrade(cfg, "head")
+    with make_session_factory(create_engine(url))() as s:
+        records = load_records(s)
+        (e,) = records.construction_events
+        assert e.kind == "start" and e.recorded_at.tzinfo is not None
+        assert records.management_events == []
 
 
 def test_the_job_page_offers_the_steps_that_fit_and_only_to_those_who_may(opening):

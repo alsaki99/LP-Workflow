@@ -79,8 +79,15 @@ def _completed_report(
     jobs = {w.objectid: w for w in view.work_items if can_view_item(user, w, markets)}
     rows = []
     if not error:
+        from cadence.workflow.management import voided_decisions
+
+        voided = voided_decisions(view.records)
         for decision in view.records.decisions:
-            if decision.decided_by not in selected or decision.action not in (APPROVE, SEND_BACK):
+            if (
+                decision.id in voided
+                or decision.decided_by not in selected
+                or decision.action not in (APPROVE, SEND_BACK)
+            ):
                 continue
             decided = decision.decided_at.astimezone(BUSINESS_TZ)
             day = decided.date()
