@@ -138,3 +138,5 @@ The plan that follows from these is `docs/PLAN.md`.
   permitting alone own these, with the engineer only as cover? Should a covering engineer ever record them?
 * **Unmatched deliveries.** Cases wait on the To-do page with no resolution step until task 10. Who owns matching them, and
   should an ID that matches several live rows ever be matched automatically?
+* **Are markups mandatory? (task 06)** Attaching files is optional today. Should a send-back require at least one markup, and should a delivery require its print? Which file types beyond PDF, PNG and JPG (for example DWG or Bluebeam files) are needed, and what is the real size limit?
+* **Where do real files live? (task 06)** The pilot stores bytes in a private folder. Which approved internal storage or SharePoint library should IT use, and how long must files be retained?

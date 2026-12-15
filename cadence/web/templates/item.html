@@ -233,6 +233,7 @@
   {% if report_params and not (timeline or events or superseded) %}<p class="muted">No history matches these filters.</p>{% endif %}
 </section>
 
+{% include "_job_files.html" %}
 {% include "_job_history.html" %}
 
 {% if superseded %}

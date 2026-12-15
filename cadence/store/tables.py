@@ -359,6 +359,45 @@ class DeliveryRow(Base):
     request_id: Mapped[str] = mapped_column(String(64), unique=True)
 
 
+class JobFileRow(Base):
+    """One file attached to a job: an incoming print (with a delivery) or an outgoing markup (with a
+    send-back). The bytes live in the file store under `storage_id`; this row is the durable record.
+    A later file with the same name is a new row, never a replacement."""
+
+    __tablename__ = "job_files"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    job_key: Mapped[str] = mapped_column(Text, index=True)
+    objectid: Mapped[int] = mapped_column(BigInteger)
+    job_id: Mapped[str] = mapped_column(Text)
+    decision_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    delivery_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    revision: Mapped[str | None] = mapped_column(Text, nullable=True)  # the print's reference
+    review_round: Mapped[int] = mapped_column(Integer)  # 1 for the first review of the job
+    direction: Mapped[str] = mapped_column(String(16))  # incoming | markup
+    original_name: Mapped[str] = mapped_column(Text)  # display only; sanitised
+    size_bytes: Mapped[int] = mapped_column(BigInteger)
+    content_type: Mapped[str] = mapped_column(String(64))
+    sha256: Mapped[str] = mapped_column(String(64))
+    storage_id: Mapped[str] = mapped_column(String(64), unique=True)
+    uploaded_by: Mapped[str] = mapped_column(String(255))
+    uploaded_at: Mapped[datetime] = mapped_column(UTCDateTime())
+    # What the record says about the email exchange: "recorded" (kept in LP Flow only) or
+    # "emailed" (the engineer also sent it to the vendor by email).
+    sent_label: Mapped[str] = mapped_column(String(16), default="recorded")
+
+
+class JobFileRemovalRow(Base):
+    """A file marked as a mistake. The file and its bytes stay; this is only the event."""
+
+    __tablename__ = "job_file_removals"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    file_id: Mapped[int] = mapped_column(Integer, index=True)
+    job_key: Mapped[str] = mapped_column(Text, index=True)
+    removed_by: Mapped[str] = mapped_column(String(255))
+    removed_at: Mapped[datetime] = mapped_column(UTCDateTime())
+    reason: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+
 class IntakeCaseRow(Base):
     """A delivery whose job ID matched nothing (or several jobs). Durable, for a manager."""
 
@@ -399,6 +438,8 @@ APPEND_ONLY_TABLES = (
     "priority_events",
     "deliveries",
     "intake_cases",
+    "job_files",
+    "job_file_removals",
 )
 
 

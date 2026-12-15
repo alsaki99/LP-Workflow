@@ -635,3 +635,20 @@ def custom_reason_counts(records: WorkflowRecords, since: datetime) -> list[dict
     rows = [{"purpose": p, "text": t, "count": c} for (p, t), c in counts.items()]
     rows.sort(key=lambda r: (-r["count"], r["purpose"], r["text"]))
     return rows
+
+
+def group_files(files, removed) -> list[dict]:
+    """Group a job's attached files by review round, newest round first. Each group holds the
+    incoming prints and the outgoing markups of that round, oldest first. A file marked as a
+    mistake stays, flagged. `files` are job_files rows, `removed` maps file id to its removal."""
+    rounds: dict[int, dict] = {}
+    for f in files:
+        group = rounds.setdefault(
+            f.review_round,
+            {"round": f.review_round, "revision": None, "incoming": [], "markups": []},
+        )
+        if f.revision and (f.direction == "incoming" or not group["revision"]):
+            group["revision"] = f.revision
+        entry = {"file": f, "removal": removed.get(f.id)}
+        group["incoming" if f.direction == "incoming" else "markups"].append(entry)
+    return [rounds[n] for n in sorted(rounds, reverse=True)]

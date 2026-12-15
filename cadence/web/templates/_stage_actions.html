@@ -8,6 +8,28 @@
 {% set rare_actions = ['reopen'] if decision_actions|length > 1 else [] %}
 {% set rare = decision_actions|selectattr(0, 'in', rare_actions)|list %}
 {% set more_open = form_error and form_error.panel in rare_actions %}
+{% macro file_field(action, title, draft, with_email) %}
+        <fieldset class="file-field" data-file-field>
+          <legend>{{ title }} (optional)</legend>
+          {% if demo_files %}
+          <p class="muted small">The hosted demo keeps no uploaded files. Attach a built-in synthetic sample instead.</p>
+          {% for variant, sample_label in sample_labels.items() %}
+          <label class="check"><input type="checkbox" name="sample" value="{{ variant }}"> {{ sample_label }} (sample-markup.pdf)</label>
+          {% endfor %}
+          {% else %}
+          {% if draft and draft.values.get('files') %}
+          <p class="file-reselect" data-file-reselect><strong>Reselect files.</strong> Choose these again: {{ draft.values.files|join(', ') }}</p>
+          {% endif %}
+          <label for="f-{{ action }}">Choose files
+            <input id="f-{{ action }}" type="file" name="files" multiple accept="{{ file_accept }}" data-file-input></label>
+          <p class="muted small">PDF, PNG or JPG, up to {{ file_limit_mb }} MB each. You can pick several.</p>
+          <ul class="file-list" data-file-list aria-label="Files chosen"></ul>
+          {% endif %}
+          {% if with_email %}
+          <label class="check"><input type="checkbox" name="emailed" value="1"> I also emailed these to the vendor</label>
+          {% endif %}
+        </fieldset>
+{% endmacro %}
 {% macro stage_option(action, label, reason_required) %}
     {% set next = decision_previews[action] %}
     {% set draft = form_error if form_error and form_error.panel == action else none %}
@@ -20,8 +42,9 @@
         </span>
         <span class="stage-option-chevron">{{ icon('chevron-right') }}</span>
       </summary>
-      <form class="act-card stage-form" method="post" action="/items/{{ w.job_key|urlq }}/decide" data-custom-reason>
+      <form class="act-card stage-form" method="post" action="/items/{{ w.job_key|urlq }}/decide" enctype="multipart/form-data" data-custom-reason>
         <input type="hidden" name="csrf" value="{{ csrf }}">
+        <input type="hidden" name="request_id" value="{{ record.request_id }}">
         <input type="hidden" name="action" value="{{ action }}">
         <input type="hidden" name="seen_decision" value="{{ seen_decision }}">
         <input type="hidden" name="back" value="{{ back.url }}">
@@ -49,6 +72,7 @@
           <span data-custom-reason-label>{% if reasons.get(action) %}Details (required for Other){% elif reason_required %}Reason{% else %}Note (optional){% endif %}</span>
           <textarea id="t-{{ action }}" name="reason_text" rows="2" maxlength="1000"{% if reason_required and not reasons.get(action) %} required{% endif %}>{{ draft.reason_text if draft else '' }}</textarea>
         </label>
+        {% if action == 'send_back' %}{{ file_field(action, 'Add markups', draft, true) }}{% endif %}
         <button class="btn btn-primary" type="submit" data-once>{{ confirm_labels.get(action, label) }} {{ icon('chevron-right') }}</button>
       </form>
     </details>
@@ -67,7 +91,7 @@
         </span>
         <span class="stage-option-chevron">{{ icon('chevron-right') }}</span>
       </summary>
-      <form class="act-card stage-form" method="post" action="/items/{{ w.job_key|urlq }}/{{ 'delivery' if is_delivery else 'outside' }}">
+      <form class="act-card stage-form" method="post" action="/items/{{ w.job_key|urlq }}/{{ 'delivery' if is_delivery else 'outside' }}"{% if is_delivery %} enctype="multipart/form-data"{% endif %}>
         <input type="hidden" name="csrf" value="{{ csrf }}">
         <input type="hidden" name="action" value="{{ action }}">
         <input type="hidden" name="request_id" value="{{ record.request_id }}">
@@ -107,6 +131,7 @@
         <label for="rn-{{ action }}">Note (optional)
           <textarea id="rn-{{ action }}" name="{{ 'note' if is_delivery else 'reason_text' }}" rows="2" maxlength="1000">{{ typed.get('note', typed.get('reason_text', '')) }}</textarea></label>
         {% endif %}
+        {% if is_delivery %}{{ file_field(action, 'Add incoming prints' if action == 'submit_drawings' else 'Add files', draft, false) }}{% endif %}
         <button class="btn btn-primary" type="submit" data-once>{{ 'Record delivery' if action == 'submit_drawings' else ('Record as-builts' if action == 'receive_as_builts' else label) }} {{ icon('chevron-right') }}</button>
       </form>
     </details>

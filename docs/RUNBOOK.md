@@ -293,6 +293,22 @@ restart), `make pilot-fresh TARGET=data/pilot-2.db` (a brand new trial; the path
 re-imported on restart. `make seed-demo` is the separate recurring replay with 30 days of history, and the hosted
 21-job demo is unchanged. The cast and the exact commands are in the README section "The persistent local pilot".
 
+## Job files (prints and markups)
+
+An engineer can attach PDF, PNG or JPG files to a send-back (outgoing markups) and to a recorded delivery
+(incoming prints). The database keeps only metadata (file name for display, size, type, SHA-256, who, when, the
+review round and revision) and an opaque storage ID. The bytes live in a `FileStore`
+(`cadence/files/store.py`). The default is a private folder, `CADENCE_FILES_DIR` (default `data/files`), outside the
+web root and Git; back it up with the database, because a record without its bytes cannot be downloaded.
+Limits: `CADENCE_MAX_FILE_MB` per file, `CADENCE_MAX_FILES_PER_SAVE`, and `CADENCE_FILE_TYPES` (pdf, png, jpg;
+checked against the file's content, not its extension). Every download checks access to the job.
+
+**IT integration point.** To keep files in approved internal storage or a SharePoint library, add a class that
+implements `FileStore.put/get/delete` (the ID it returns is whatever it needs to find the object again, up to 64
+characters) and return it from `make_file_store`. Nothing else changes. The app never logs file names or contents.
+A file marked as a mistake stays in storage and in the record. The hosted demo accepts no uploads: it offers two
+built-in synthetic sample PDFs instead.
+
 ## 10. Checks and tests
 
 `make check` runs `ruff check`, `ruff format --check` and the whole test suite (1 to 2 minutes,

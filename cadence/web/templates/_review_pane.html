@@ -20,5 +20,6 @@
   {% if actions %}{% include "_stage_actions.html" %}{% else %}
   <p class="pane-section muted">No update is open to you on this job right now.</p>{% endif %}
   <p class="pane-section pane-more"><a href="{{ full_url }}">Notes, reassignment and the full record</a></p>
-  {% include "_job_history.html" %}
+  {% include "_job_files.html" %}
+{% include "_job_history.html" %}
 </article>

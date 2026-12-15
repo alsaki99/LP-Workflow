@@ -52,6 +52,11 @@ class Settings(BaseSettings):
     timezone: str = "America/New_York"
     feature_lessons: bool = True
     max_upload_mb: int = 20
+    # Job attachments (prints and markups). Bytes live outside the web root; see docs/RUNBOOK.md.
+    files_dir: Path | None = None  # default: <data_dir>/files
+    max_file_mb: int = 20  # per attached file
+    max_files_per_save: int = 10
+    file_types: str = "pdf,png,jpg"  # allowed kinds, checked against the file's content
     session_hours: float = 12  # idle time before signing in again; activity extends it
 
     @field_validator("base_url")
@@ -89,6 +94,14 @@ class Settings(BaseSettings):
         if parsed.scheme != "https" or not parsed.netloc:
             raise ValueError("AI_ANALYSIS_URL must be an https URL")
         return value
+
+    @property
+    def files_path(self) -> Path:
+        return self.files_dir or self.data_dir / "files"
+
+    @property
+    def allowed_file_kinds(self) -> tuple[str, ...]:
+        return tuple(k.strip().lower() for k in self.file_types.split(",") if k.strip())
 
     @property
     def hosted_seed_demo(self) -> bool:

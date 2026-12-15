@@ -81,7 +81,46 @@
     });
   });
 
+  // Attached files: show each chosen file with its size and let the person drop one before saving.
+  // Without this the plain multi-file input still works.
+  function sizeText(n) {
+    return n >= 1048576 ? (n / 1048576).toFixed(1) + " MB" : Math.max(1, Math.round(n / 1024)) + " KB";
+  }
+  function initFiles(scope) {
+    scope.querySelectorAll("[data-file-field]").forEach(function (field) {
+      var input = field.querySelector("[data-file-input]");
+      var list = field.querySelector("[data-file-list]");
+      if (!input || !list || typeof DataTransfer === "undefined") { return; }
+      function draw() {
+        list.textContent = "";
+        Array.prototype.forEach.call(input.files, function (file, index) {
+          var li = document.createElement("li");
+          var text = document.createElement("span");
+          text.textContent = file.name + " (" + sizeText(file.size) + ")";
+          var drop = document.createElement("button");
+          drop.type = "button";
+          drop.className = "btn btn-quiet";
+          drop.textContent = "Remove";
+          drop.setAttribute("aria-label", "Remove " + file.name);
+          drop.addEventListener("click", function () {
+            var keep = new DataTransfer();
+            Array.prototype.forEach.call(input.files, function (f, i) { if (i !== index) { keep.items.add(f); } });
+            input.files = keep.files;
+            draw();
+            input.focus();
+          });
+          li.appendChild(text);
+          li.appendChild(drop);
+          list.appendChild(li);
+        });
+      }
+      input.addEventListener("change", draw);
+      draw();
+    });
+  }
+
   function initForms(scope) {
+    initFiles(scope);
     scope.querySelectorAll("form[data-custom-reason]").forEach(function (form) {
       var reason = form.elements.reason_code;
       if (!reason) { return; }

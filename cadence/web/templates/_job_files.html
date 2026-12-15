@@ -1,0 +1,35 @@
+{% if file_groups %}
+<section class="section" aria-labelledby="files-h">
+  <h2 id="files-h">Files</h2>
+  <p class="muted">Incoming prints and outgoing markups for each review round, as recorded in LP Flow. Earlier versions stay, even when a later file has the same name.</p>
+  {% for g in file_groups %}
+  <div class="file-round">
+    <h3>Review round {{ g.round }}{% if g.revision %}, revision {{ g.revision }}{% else %}, revision not recorded{% endif %}</h3>
+    {% for heading, entries in (('Incoming prints', g.incoming), ('Outgoing markups', g.markups)) if entries %}
+    <div class="table-wrap" tabindex="0" role="region" aria-label="{{ heading }} for review round {{ g.round }}"><table class="grid dense file-table">
+      <caption class="sub">{{ heading }}</caption>
+      <thead><tr><th scope="col">File</th><th scope="col">Added by</th><th scope="col">When</th><th scope="col">Size</th><th scope="col">Recorded</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead>
+      <tbody>
+      {% for e in entries %}{% set f = e.file %}
+      <tr>
+        <td><a href="{{ job_url }}/files/{{ f.id }}" download>{% if e.removal %}<span class="file-removed">{{ f.original_name }}</span>{% else %}{{ f.original_name }}{% endif %}<span class="sr-only"> ({{ heading|lower }}, round {{ g.round }}, added {{ f.uploaded_at|datetime }})</span></a>
+          {% if e.removal %}<div class="sub">Marked as a mistake by {{ names.get(e.removal.removed_by, e.removal.removed_by) }}, {{ e.removal.removed_at|datetime }}{% if e.removal.reason %}: {{ e.removal.reason }}{% endif %}. The file is kept.</div>{% endif %}</td>
+        <td>{{ names.get(f.uploaded_by, f.uploaded_by) }}</td>
+        <td class="nowrap">{{ f.uploaded_at|datetime }}</td>
+        <td class="nowrap">{{ f.size_bytes|filesize }}</td>
+        <td>{{ file_labels.get(f.sent_label, file_labels.recorded) if f.direction == 'markup' else 'Recorded in LP Flow' }}</td>
+        <td>{% if can_act and not e.removal and (f.uploaded_by == user.id or user.has_role('manager', 'admin')) %}
+          <form method="post" action="{{ job_url }}/files/{{ f.id }}/remove">
+            <input type="hidden" name="csrf" value="{{ csrf }}">
+            <input type="hidden" name="back" value="{{ back.url }}">
+            {% if pane %}<input type="hidden" name="pane" value="1">{% endif %}
+            <button class="btn btn-ghost btn-sm" type="submit" data-once aria-label="Mark {{ f.original_name }} as a mistake">Mark as mistake</button>
+          </form>{% endif %}</td>
+      </tr>
+      {% endfor %}
+      </tbody></table></div>
+    {% endfor %}
+  </div>
+  {% endfor %}
+</section>
+{% endif %}

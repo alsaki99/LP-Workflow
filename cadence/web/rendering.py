@@ -67,7 +67,13 @@ def _meter(age, stale_days) -> float:
     return round(min(age / stale_days, 1.0) * 100, 1)
 
 
+def _filesize(n) -> str:
+    n = int(n or 0)
+    return f"{n / 1048576:.1f} MB" if n >= 1048576 else f"{max(1, round(n / 1024))} KB"
+
+
 templates.env.filters.update(
+    filesize=_filesize,
     sentence=_sentence,
     lower=_lower,
     jid=_job_id_parts,
