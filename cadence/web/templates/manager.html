@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import icon, report_tools, team_tabs %}
+{% from "_macros.html" import icon, report_tools %}
 {% block title %}Team{% endblock %}
 {% block content %}
 {% set on_route = s.pipeline|sum(attribute='count') %}
@@ -14,7 +14,6 @@
   <div class="page-actions"><a class="btn" href="/manager/light-plan.json{% if report_params %}?{{ urlencode(report_params) }}{% endif %}">{{ icon('download') }}Download Light Plan JSON</a><a class="btn btn-ghost" href="/api/manager/summary">{{ icon('file-json') }}{{ 'Full team summary (JSON)' if report_params else 'Team summary (JSON)' }}</a></div>
 </div>
 
-{{ team_tabs('overview') }}
 {{ report_tools(report_fields, report_params, workbook_label='Download team summary (Excel)') }}
 
 {% set a = s.attention %}

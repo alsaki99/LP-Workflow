@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import download_workbook, jid, pager, report_tools, team_tabs, work_tabs %}
+{% from "_macros.html" import download_workbook, jid, pager, report_tools, work_tabs %}
 {% block title %}{{ 'Completed Work' if team_view else 'My Completed Work' }}{% endblock %}
 {% block content %}
 <div class="page-head">
@@ -9,7 +9,7 @@
   </div>
 </div>
 
-{% if team_view %}{{ team_tabs('completed') }}{% else %}{{ work_tabs('completed', {}, tab_counts, user) }}{% endif %}
+{% if not team_view %}{{ work_tabs('completed', {}, tab_counts, user) }}{% endif %}
 {{ report_tools(report_fields, report_params, report_keep, show_csv=not error, workbook_label='Download review history (Excel)' if not error else none) }}
 {% if error %}
 <p class="alert alert-error" role="alert">{{ error }}</p>

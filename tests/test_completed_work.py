@@ -1,3 +1,4 @@
+import re
 from dataclasses import replace
 from datetime import datetime
 from urllib.parse import quote, urlencode
@@ -126,7 +127,9 @@ def test_completed_work_rejects_invalid_date_filters_for_html_and_csv(client, st
 
 def test_team_completed_work_tab_uses_team_access_rules(client):
     team = as_user(client, MANAGER).get("/manager")
-    assert 'href="/manager/completed">Completed Work</a>' in team.text
+    assert re.search(
+        r'href="/manager/completed"[^>]*>(<svg.*?</svg>)?Completed Work</a>', team.text, re.S
+    )
     assert "<h1>Completed Work</h1>" in as_user(client, ADMIN).get("/manager/completed").text
     for user in (ENGINEER, PERMITTING):
         c = as_user(client, user)

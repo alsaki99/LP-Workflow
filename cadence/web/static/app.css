@@ -726,3 +726,56 @@ a.stale-pill:hover { outline: 2px solid var(--redline); }
 }
 .board-card.is-priority.is-stale { box-shadow: inset 3px 0 0 var(--redline), inset 6px 0 0 var(--hold); }
 .grid tbody tr.row-priority.row-stale td:first-child { box-shadow: inset 3px 0 0 var(--redline), inset 6px 0 0 var(--hold); }
+
+/* ---- Workload comparison (/board) ------------------------------------------------------- */
+.view-switch { display: flex; gap: .4rem; align-items: center; }
+.view-switch a[aria-current="page"] { background: var(--ink); color: var(--sheet); border-color: var(--ink); }
+.workload-wrap { margin-bottom: 1.4rem; }
+.workload { width: 100%; border-collapse: collapse; }
+.workload th, .workload td { vertical-align: top; }
+.workload .num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; min-width: 4.5rem; }
+.workload th.num { white-space: normal; }
+.workload .num a { display: inline-block; min-width: 2.4rem; padding: .2rem .5rem; border-radius: var(--r-control); font-weight: 650; text-decoration: none; text-align: right; }
+.workload .num a:hover { background: var(--sheet-2); text-decoration: underline; }
+.workload .zero { color: var(--pencil); padding: .2rem .5rem; display: inline-block; }
+.workload td.is-late a { color: var(--hold); }
+.workload td.is-priority a { color: var(--redline); }
+.workload .wl-name { text-align: left; font-weight: 600; min-width: 11rem; }
+.workload .wl-name a { color: var(--ink); text-decoration: none; font-weight: 650; }
+.workload .wl-name a:hover { text-decoration: underline; }
+.workload .wl-name .sub, .workload .wl-with, .workload td .sub { display: block; font-weight: 400; font-size: var(--fs-xs); color: var(--pencil); }
+.workload tr.is-selected > * { background: var(--sheet-2); box-shadow: none; }
+.workload tr.is-selected .wl-name { box-shadow: inset 3px 0 0 var(--link); }
+.workload tr.is-idle .wl-name a { color: var(--pencil); }
+.workload tfoot th, .workload tfoot td { border-top: 2px solid var(--rule-strong); }
+.workload-jobs { scroll-margin-top: calc(var(--top-height, 4rem) + .5rem); }
+.workload-jobs h2 { margin: 0 0 .15rem; }
+.workload-jobs .chips { margin-bottom: 1rem; }
+.workload-jobs .chip-link[aria-current="true"] { font-weight: 700; }
+.wl-hint { margin: 0 0 1rem; }
+.wl-change { min-width: 11rem; }
+.wl-change .priority-form { margin-top: .35rem; }
+.assign-panel { margin: 0 0 1.2rem; max-width: 42rem; scroll-margin-top: calc(var(--top-height, 4rem) + .5rem); }
+.assign-panel form { display: grid; gap: .7rem; }
+.assign-panel form > .btn { justify-self: start; }
+.assign-panel textarea, .assign-panel select { width: 100%; }
+.assign-panel .kv { margin: 0 0 .8rem; }
+@media (max-width: 720px) {
+  .workload-wrap { overflow: visible; border: 0; background: none; }
+  .grid.stack.workload, .grid.stack.workload tbody, .grid.stack.workload tfoot { display: block; }
+  .grid.stack.workload tr { display: grid; grid-template-columns: 1fr 1fr; gap: .1rem .8rem; padding: .8rem 1rem; margin-bottom: .6rem; background: var(--sheet); border: 1px solid var(--rule); border-radius: var(--r-data); }
+  .workload tr.is-selected .wl-name { box-shadow: none; }
+  .workload tr.is-selected { box-shadow: inset 4px 0 0 var(--link); }
+  .grid.stack.workload .wl-name { grid-column: 1 / -1; display: block; min-width: 0; padding: 0 0 .35rem; }
+  .grid.stack.workload td { display: flex; flex-direction: column; align-items: flex-start; gap: .05rem; padding: .25rem 0; text-align: left; border: 0; }
+  .grid.stack.workload td::before { content: attr(data-label); color: var(--pencil); font-size: var(--fs-xs); }
+  .grid.stack.workload td.num { text-align: left; min-width: 0; }
+  .workload .num a, .workload .zero { padding-inline: 0; min-width: 0; min-height: 2.4rem; display: inline-flex; align-items: center; }
+  .grid.stack.workload td[data-label="Oldest review"] { grid-column: 1 / -1; }
+  .grid.stack.workload tfoot td[colspan] { grid-column: 1 / -1; }
+  .grid.stack.workload tfoot td[colspan]::before { display: none; }
+  .wl-change { min-width: 0; }
+  .wl-change { flex-direction: column; align-items: stretch !important; }
+}
+/* Visually hidden text inside a sideways-scrolling table must not widen the page. */
+.workload-wrap, .workload-jobs .table-wrap { position: relative; }

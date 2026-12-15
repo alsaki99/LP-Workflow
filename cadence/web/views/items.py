@@ -22,6 +22,7 @@ from cadence.web.deps import AccessDenied, AppContext, ctx, current_user, requir
 from cadence.web.queries import (
     Forbidden,
     NotFound,
+    board_neighbours,
     item_detail,
     list_exceptions,
     neighbours,
@@ -50,6 +51,7 @@ BACK_LABELS = {
     "/queue": "results",
     "/manager": "the team page",
     "/manager/completed": "completed work",
+    "/board": "the workload board",
     "/exceptions": "exceptions",
     "/lessons": "lessons",
     "/find": "search results",
@@ -294,6 +296,8 @@ def list_steps(user: User, view, cfg: AppConfig, job_key: str, back: dict) -> di
     """Position of a job in the list the person came from, when that list is the work queue."""
     if back["path"] in ("/", "/queue") and back["query"].get("tab") != "completed":
         return neighbours(user, view, cfg, job_key, back["query"])
+    if back["path"] == "/board" and user.sees_everything:
+        return board_neighbours(view, cfg, job_key, back["query"])
     return None
 
 

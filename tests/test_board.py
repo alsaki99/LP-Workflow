@@ -188,32 +188,32 @@ def test_filters_narrow_cards_and_tallies(client):
 def test_page_and_api_agree(client, app):
     c = as_user(client, MANAGER)
     for qs, params in (("", {}), ("?court=vendor&late=1", {"court": "vendor", "late": "1"})):
-        html = c.get("/board", params=params).text
+        html = c.get("/board", params=params | {"view": "columns"}).text
         b = board(client, qs.replace("late=1", "late_only=true"))
         assert f"{b['total']} open job" in html
         for col in b["columns"]:
             assert f">{col['name']}</a>" in html
             shown = [k for k in col["cards"][:40]]
             for k in shown:
-                assert f'/items/{k["job_key"].replace("#", "%23")}"' in html
+                assert f'/items/{k["job_key"].replace("#", "%23")}?from=' in html
         assert len(re.findall(r'<li class="board-card[ "]', html)) == sum(
             min(len(col["cards"]), 40) for col in b["columns"]
         )
 
 
 def test_page_has_filters_region_and_late_marking(client):
-    html = as_user(client, MANAGER).get("/board").text
+    html = as_user(client, MANAGER).get("/board", params={"view": "columns"}).text
     assert 'role="region"' in html and 'tabindex="0"' in html
-    for label in ("Whose move", "Market", "Late only"):
+    for label in ("Whose move", "Market", "Search", "Late only"):
         assert label in html
     assert "<h1>Engineer board</h1>" in html
     assert "Late" in html and "board-card is-stale" in html
 
 
 def test_page_pending_decision_and_empty_column_text(client):
-    html = as_user(client, MANAGER).get("/board", params={"market": "NOPE"}).text
+    html = as_user(client, MANAGER).get("/board", params={"market": "NOPE", "view": "columns"}).text
     assert "No open jobs match" in html or "Nothing pending." in html
-    html = as_user(client, MANAGER).get("/board", params={"court": "junk"}).text
+    html = as_user(client, MANAGER).get("/board", params={"court": "junk", "view": "columns"}).text
     assert "Engineer board" in html  # an unknown filter value is ignored, not an error
 
 

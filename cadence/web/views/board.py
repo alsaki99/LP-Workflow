@@ -1,25 +1,208 @@
-"""GET /board: one column per engineer, for managers (Planner-style)."""
+"""GET /board: compare every engineer's workload, open the jobs behind any count, and hand a job
+to someone else without leaving the page. The column board is a secondary view (?view=columns)."""
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, Request
+import re
+from datetime import datetime
+from urllib.parse import parse_qsl, urlencode
+
+from fastapi import APIRouter, Depends, Form, HTTPException, Request
+from fastapi.responses import RedirectResponse
 
 from cadence.core.models import User
-from cadence.web.deps import AppContext, ctx, require_role
-from cadence.web.queries import BOARD_CARD_LIMIT, BOARD_COURTS, engineer_board
+from cadence.web.deps import AppContext, check_csrf, ctx, require_role
+from cadence.web.queries import (
+    BOARD_ALL,
+    BOARD_CARD_LIMIT,
+    BOARD_COURTS,
+    BOARD_UNASSIGNED,
+    METRIC_HELP,
+    METRIC_LABELS,
+    BoardFilters,
+    board_jobs,
+    board_owner,
+    clean_engineer,
+    engineer_board,
+    paginate,
+    workload,
+)
 from cadence.web.rendering import render
+from cadence.web.reporting import (
+    light_plan_csv,
+    wants_csv,
+    wants_xlsx,
+    xlsx_sections,
+)
+from cadence.web.views.workflow import assign as assign_job
 
 router = APIRouter(include_in_schema=False)
 
+# Only the board itself, with the query characters the board writes. Anything else is ignored.
+BOARD_BACK = re.compile(r"^/board(\?[A-Za-z0-9_=&%.+~-]*)?$")
+LIST_SIZE = 50  # jobs per page in the list; downloads always hold every matching job
+COURT_LABELS = {
+    "engineer": "With the engineer",
+    "vendor": "With the vendor",
+    "permitting": "With permitting",
+    "authority": "With the authority",
+}
 
-def board_params(request: Request) -> tuple[str | None, str | None, bool, bool]:
-    """The filters from the address, cleaned: an unknown court is ignored."""
-    q = request.query_params
-    court = q.get("court", "").strip()
-    market = q.get("market", "").strip()[:200]
-    late = q.get("late", "").strip().lower() in ("1", "on", "true", "yes")
-    priority = q.get("priority", "").strip().lower() in ("1", "on", "true", "yes", "only")
-    return (court if court in BOARD_COURTS else None), (market or None), late, priority
+
+def board_params(request: Request) -> BoardFilters:
+    """The filters from the address, cleaned: unknown values are ignored."""
+    return BoardFilters.from_query(request.query_params)
+
+
+def scope_text(cfg, f: BoardFilters, count: int) -> str:
+    """One sentence saying exactly what a list or download holds."""
+    names = {u.id: u.name for u in cfg.users.users.values()}
+    if f.engineer == BOARD_UNASSIGNED:
+        who = "with no engineer"
+    elif f.engineer and f.engineer != BOARD_ALL:
+        who = f"for {names.get(f.engineer, f.engineer)}"
+    else:
+        who = "across the team"
+    what = {
+        "open": "open jobs",
+        "review": "jobs needing review",
+        "priority": "Priority One jobs",
+        "late": "late jobs",
+        "waiting": "jobs waiting on others",
+    }[f.metric]
+    parts = [f"{count} {what} {who}"]
+    narrowed = []
+    if f.court:
+        narrowed.append(COURT_LABELS[f.court].lower())
+    if f.market:
+        narrowed.append(f"market {f.market}")
+    if f.late:
+        narrowed.append("late only")
+    if f.priority:
+        narrowed.append("Priority One only")
+    if f.q:
+        narrowed.append(f"matching “{f.q}”")
+    if narrowed:
+        parts.append("narrowed to " + ", ".join(narrowed))
+    return ", ".join(parts) + "."
+
+
+def return_filters(back: str) -> BoardFilters:
+    if not BOARD_BACK.fullmatch(back or ""):
+        return BoardFilters()
+    return BoardFilters.from_query(dict(parse_qsl(back.partition("?")[2])))
+
+
+def _export(request: Request, c: AppContext, f: BoardFilters, jobs):
+    """Every matching job, not just the page on screen. CSV is Light Plan's own format; the
+    workbook adds the owner and Priority One details."""
+    view = c.view()
+    if wants_csv(request):
+        return light_plan_csv((view.effective[w.job_key] for w in jobs), c.clock.now())
+    names = {u.id: u.name for u in c.cfg.users.users.values()}
+    known = {u.id for u in c.cfg.users.with_role("engineer")}
+    rows = []
+    for w in jobs:
+        owner = board_owner(w, known)
+        rows.append(
+            (
+                w.job_key,
+                w.objectid,
+                w.project_title,
+                w.market,
+                w.municipality,
+                "Unassigned" if owner == BOARD_UNASSIGNED else names.get(owner, owner),
+                COURT_LABELS.get(w.court, w.court),
+                w.waiting_on,
+                w.vendor,
+                w.action,
+                w.due_on,
+                "Yes" if w.is_stale else "No",
+                "Yes" if w.priority_one else "No",
+                names.get(w.priority_by, w.priority_by) if w.priority_one else None,
+                w.priority_at.date().isoformat()
+                if w.priority_one and isinstance(w.priority_at, datetime)
+                else None,
+                w.priority_reason if w.priority_one else None,
+            )
+        )
+    columns = (
+        "Job ID", "Object ID", "Project", "Market", "Town", "Engineer", "Holder", "Waiting on",
+        "Vendor", "Next action", "Due", "Late", "Priority One", "Priority set by",
+        "Priority set on", "Priority reason",
+    )  # fmt: skip
+    return xlsx_sections(
+        "lp-flow-workload.xlsx",
+        ("Jobs", columns, rows),
+        ("Scope", ("What this holds",), [(scope_text(c.cfg, f, len(jobs)),)]),
+    )
+
+
+def _render_board(
+    request: Request,
+    user: User,
+    c: AppContext,
+    f: BoardFilters,
+    *,
+    assign: str = "",
+    to: str = "",
+    error: str = "",
+    form: dict | None = None,
+    status: int = 200,
+):
+    view = c.view()
+    f = clean_engineer(c.cfg, f)
+    names = {u.id: u.name for u in c.cfg.users.users.values()}
+    engineer_ids = {u.id for u in c.cfg.users.with_role("engineer")}
+    ctx_ = {
+        "f": f,
+        "courts": BOARD_COURTS,
+        "court_labels": COURT_LABELS,
+        "card_limit": BOARD_CARD_LIMIT,
+        "metric_labels": METRIC_LABELS,
+        "metric_help": METRIC_HELP,
+        "names": names,
+        "today": c.clock.today(),
+        "unassigned": BOARD_UNASSIGNED,
+        "all_id": BOARD_ALL,
+    }
+    if f.view == "columns":
+        board = engineer_board(view, c.cfg, f.court, f.market, f.late, f.priority, f.q)
+        ctx_["board"] = board
+        ctx_["here"] = "/board" + (f"?{urlencode(f.as_query())}" if f.as_query() else "")
+        return render(request, "board.html", ctx_, status)
+    wl = workload(view, c.cfg, f)
+    ctx_["wl"] = wl
+    ctx_["markets"] = wl["markets"]
+    selected = None
+    if f.engineer:
+        selected = next((r for r in wl["rows"] if r["id"] == f.engineer), None)
+        if f.engineer == BOARD_ALL:
+            selected = {"id": BOARD_ALL, "name": "The whole team", "open": wl["open_total"]}
+        jobs = board_jobs(view, c.cfg, f)
+        shown, page, pages = paginate(jobs, f.page, LIST_SIZE)
+        f = BoardFilters(**{**f.__dict__, "page": page})
+        ctx_.update(f=f, jobs=shown, total=len(jobs), page=page, pages=pages)
+        ctx_["scope"] = scope_text(c.cfg, f, len(jobs))
+        ctx_["owners"] = {w.job_key: board_owner(w, engineer_ids) for w in shown}
+    ctx_["selected"] = selected
+    ctx_["here"] = "/board" + (f"?{urlencode(f.as_query())}" if f.as_query() else "")
+    ctx_["engineers"] = sorted(c.cfg.users.with_role("engineer"), key=lambda u: (u.name, u.id))
+    if assign and selected is not None:
+        w = view.by_key.get(assign)
+        if w is not None:
+            current = board_owner(w, engineer_ids)
+            ctx_["panel"] = {
+                "w": w,
+                "current": current,
+                "to": to if to in engineer_ids or to == "market" else "",
+                "reasons": c.cfg.reasons.get("reassign", []),
+                "error": error,
+                "form": form or {},
+            }
+    params = f.as_query(page=None)
+    ctx_["export_params"] = params
+    return render(request, "board.html", ctx_, status)
 
 
 @router.get("/board")
@@ -28,26 +211,56 @@ def board_page(
     user: User = Depends(require_role("manager", "admin")),
     c: AppContext = Depends(ctx),
 ):
-    court, market, late, priority = board_params(request)
-    board = engineer_board(c.view(), c.cfg, court, market, late, priority)
-    return render(
-        request,
-        "board.html",
-        {
-            "board": board,
-            "card_limit": BOARD_CARD_LIMIT,
-            "courts": BOARD_COURTS,
-            "court_labels": {
-                "engineer": "With the engineer",
-                "vendor": "With the vendor",
-                "permitting": "With permitting",
-                "authority": "With the authority",
-            },
-            "sel_court": court or "",
-            "sel_market": market or "",
-            "sel_late": late,
-            "sel_priority": priority,
-            "today": c.clock.today(),
-            "names": {u.id: u.name for u in c.cfg.users.users.values()},
-        },
-    )
+    f = clean_engineer(c.cfg, board_params(request))
+    if wants_csv(request) or wants_xlsx(request):
+        return _export(request, c, f, board_jobs(c.view(), c.cfg, f))
+    q = request.query_params
+    return _render_board(request, user, c, f, assign=q.get("assign", ""), to=q.get("to", ""))
+
+
+@router.post("/board/assign")
+def board_assign(
+    request: Request,
+    job_key: str = Form(""),
+    person: str = Form(""),
+    reason_code: str = Form(""),
+    reason_text: str = Form(""),
+    back: str = Form(""),
+    csrf: str = Form(""),
+    user: User = Depends(require_role("manager", "admin")),
+    c: AppContext = Depends(ctx),
+):
+    """Assign or transfer one job from the board. This is the existing per-job reassignment
+    (it checks the CSRF token, the person's role and whether a reason is needed); this route only
+    adds the way back to the same filtered board."""
+    check_csrf(request, csrf)
+    back = back if BOARD_BACK.fullmatch(back) else "/board"
+    f = return_filters(back)
+    try:
+        assign_job(
+            request,
+            job_key,
+            role="engineer",
+            person=person,
+            reason_code=reason_code,
+            reason_text=reason_text,
+            back="",
+            csrf=csrf,
+            user=user,
+            c=c,
+        )
+    except HTTPException as exc:
+        if exc.status_code == 404:
+            raise
+        return _render_board(
+            request,
+            user,
+            c,
+            f,
+            assign=job_key,
+            to=person or "market",
+            error=str(exc.detail),
+            form={"reason_code": reason_code, "reason_text": reason_text},
+            status=400,
+        )
+    return RedirectResponse(back, status_code=303)

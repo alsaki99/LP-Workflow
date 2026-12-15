@@ -1,50 +1,64 @@
 {% extends "base.html" %}
-{% from "_macros.html" import icon, jid, court, priority_tag, priority_toggle %}
-{% block title %}Engineer board{% endblock %}
-{% macro list_link(col, extra={}) -%}
-{%- if col.id == 'unassigned' -%}/?{{ urlencode({'assigned': 'none'} | dict_merge(extra)) }}
-{%- else -%}/?{{ urlencode({'engineer': col.id} | dict_merge(extra)) }}{%- endif -%}
-{%- endmacro %}
+{% from "_macros.html" import icon, jid, court, priority_tag, priority_toggle, pager, download_menu, density_toggle %}
+{% block title %}{{ 'Engineer board' if f.view == 'columns' else 'Workload' }}{% endblock %}
+{# Every link on this page is built from the same filters, so a count, a list and a download agree. #}
+{% macro to_board(over={}) -%}/board{% set q = f.as_query(**over) %}{% if q %}?{{ urlencode(q) }}{% endif %}{%- endmacro %}
+{% macro col_link(col, over={}) -%}{{ to_board(dict(engineer=col.id, metric='open', view=none, page=none) | dict_merge(over)) }}#jobs{%- endmacro %}
 {% block content %}
 <div class="page-head">
   <div>
-    <h1>Engineer board</h1>
+    <h1>{{ 'Engineer board' if f.view == 'columns' else 'Workload' }}</h1>
+    {% if f.view == 'columns' %}
     <p class="lead"><strong>{{ board.total }} open job{{ 's' if board.total != 1 }}</strong> across {{ board.columns|length }} column{{ 's' if board.columns|length != 1 }}{% if board.late %}, <strong class="late-count">{{ board.late }} late</strong>{% endif %}. {% if board.priority %}<strong class="priority-count">{{ board.priority }} Priority One</strong>. {% endif %}Each column is one engineer; Priority One cards come first, then earliest due.</p>
+    {% else %}
+    <p class="lead"><strong>{{ wl.open_total }} open job{{ 's' if wl.open_total != 1 }}</strong>, each counted once, shared across {{ wl.rows|length - 1 }} engineer{{ 's' if wl.rows|length != 2 }} and Unassigned. A job can be late and Priority One, so the other columns overlap and are not added up. Select a number to see exactly those jobs.</p>
+    {% endif %}
   </div>
+  <nav class="view-switch" aria-label="Board view">
+    <a class="btn btn-sm" href="{{ to_board({'view': none, 'page': none}) }}"{% if f.view != 'columns' %} aria-current="page"{% endif %}>Comparison</a>
+    <a class="btn btn-sm" href="{{ to_board({'view': 'columns', 'engineer': none, 'metric': none, 'page': none}) }}"{% if f.view == 'columns' %} aria-current="page"{% endif %}>Columns</a>
+  </nav>
 </div>
 
 <form class="filters board-filters" method="get" action="/board" aria-label="Filter the board" data-autosubmit>
+  {% if f.view == 'columns' %}<input type="hidden" name="view" value="columns">{% endif %}
+  {% if f.engineer %}<input type="hidden" name="engineer" value="{{ f.engineer }}">{% if f.metric != 'open' %}<input type="hidden" name="metric" value="{{ f.metric }}">{% endif %}{% endif %}
   <label for="board-court">Whose move
     <select id="board-court" name="court">
       <option value="">All</option>
-      {% for c in courts %}<option value="{{ c }}"{% if sel_court == c %} selected{% endif %}>{{ court_labels[c] }}</option>{% endfor %}
+      {% for c in courts %}<option value="{{ c }}"{% if f.court == c %} selected{% endif %}>{{ court_labels[c] }}</option>{% endfor %}
     </select>
   </label>
   <label for="board-market">Market
     <select id="board-market" name="market">
+      {% set market_list = board.markets if f.view == 'columns' else markets %}
       <option value="">All</option>
-      {% for m in board.markets %}<option value="{{ m }}"{% if sel_market == m %} selected{% endif %}>{{ m }}</option>{% endfor %}
+      {% for m in market_list %}<option value="{{ m }}"{% if f.market == m %} selected{% endif %}>{{ m }}</option>{% endfor %}
     </select>
   </label>
-  <label class="check" for="board-late"><input id="board-late" type="checkbox" name="late" value="1"{% if sel_late %} checked{% endif %}> Late only</label>
-  <label class="check" for="board-priority"><input id="board-priority" type="checkbox" name="priority" value="1"{% if sel_priority %} checked{% endif %}> Priority One only</label>
+  <label for="board-q">Search
+    <input id="board-q" type="search" name="q" value="{{ f.q or '' }}" placeholder="Job, town, vendor" autocomplete="off">
+  </label>
+  <label class="check" for="board-late"><input id="board-late" type="checkbox" name="late" value="1"{% if f.late %} checked{% endif %}> Late only</label>
+  <label class="check" for="board-priority"><input id="board-priority" type="checkbox" name="priority" value="1"{% if f.priority %} checked{% endif %}> Priority One only</label>
   <div class="filter-actions">
     <button type="submit" class="btn btn-primary">Apply</button>
-    {% if sel_court or sel_market or sel_late or sel_priority %}<a class="btn btn-ghost" href="/board">Clear filters</a>{% endif %}
+    {% if f.court or f.market or f.late or f.priority or f.q %}<a class="btn btn-ghost" href="{{ to_board({'court': none, 'market': none, 'late': none, 'priority': none, 'q': none, 'page': none}) }}">Clear filters</a>{% endif %}
   </div>
 </form>
 
+{% if f.view == 'columns' %}
 <div class="board" tabindex="0" role="region" aria-label="Engineer board, scrolls sideways">
   {% for col in board.columns %}
   {% set col_n = loop.index %}
   <section class="board-col" aria-labelledby="col-{{ loop.index }}">
     <header class="board-col-head">
-      <h2 id="col-{{ loop.index }}"><a href="{{ list_link(col) }}">{{ col.name }}</a> <span class="count">{{ col.total }}</span></h2>
+      <h2 id="col-{{ loop.index }}"><a href="{{ col_link(col) }}">{{ col.name }}</a> <span class="count">{{ col.total }}</span></h2>
       {% if col.markets %}<p class="sub">{{ col.markets|join(', ') }}</p>{% elif col.id == 'unassigned' %}<p class="sub">No engineer linked to the market</p>{% else %}<p class="sub">No markets linked</p>{% endif %}
       <ul class="board-tally" aria-label="Open jobs for {{ col.name }} by who holds them">
-        {% for c in courts %}{% if col.tally[c] %}<li><a href="{{ list_link(col, {'court': c}) }}">{{ col.tally[c] }} {{ c|court|lower }}</a></li>{% endif %}{% endfor %}
-        {% if col.late %}<li class="board-late"><a href="{{ list_link(col, {'court': 'any', 'stale': 'only'}) }}">{{ icon('clock') }}{{ col.late }} late</a></li>{% endif %}
-        {% if col.priority %}<li class="board-priority"><a href="{{ list_link(col, {'court': 'any', 'priority': 'only'}) }}">{{ icon('flag') }}{{ col.priority }} Priority One</a></li>{% endif %}
+        {% for c in courts %}{% if col.tally[c] %}<li><a href="{{ col_link(col, {'court': c}) }}">{{ col.tally[c] }} {{ c|court|lower }}</a></li>{% endif %}{% endfor %}
+        {% if col.late %}<li class="board-late"><a href="{{ col_link(col, {'metric': 'late'}) }}">{{ icon('clock') }}{{ col.late }} late</a></li>{% endif %}
+        {% if col.priority %}<li class="board-priority"><a href="{{ col_link(col, {'metric': 'priority'}) }}">{{ icon('flag') }}{{ col.priority }} Priority One</a></li>{% endif %}
       </ul>
     </header>
     {% if col.cards %}
@@ -52,7 +66,7 @@
       {% for w in col.cards[:card_limit] %}
       <li class="board-card{% if w.is_stale %} is-stale{% endif %}{% if w.priority_one %} is-priority{% endif %}">
         {% if w.priority_one %}<p class="board-card-priority">{{ priority_tag() }}<span class="sub">{{ names.get(w.priority_by, w.priority_by) }}, {{ w.priority_at|datetime }}{% if w.priority_reason %}: {{ w.priority_reason }}{% endif %}</span></p>{% endif %}
-        <div class="board-card-id">{{ jid(w.job_key, true, w.project_title) }}</div>
+        <div class="board-card-id">{{ jid(w.job_key, true, w.project_title, '/items/' ~ (w.job_key|urlq) ~ '?from=' ~ (here|urlq)) }}</div>
         <p class="board-card-action">{{ w.action }}</p>
         <p class="sub">{{ w.market }}{% if w.municipality %}, {{ w.municipality }}{% endif %}</p>
         <p class="board-card-with">{{ court(w.court) }}{% if w.waiting_on and w.waiting_on != w.vendor and w.court != 'permitting' %} <span class="sub">{{ w.waiting_on }}</span>{% endif %}</p>
@@ -60,15 +74,147 @@
         {% if w.decision_sync == 'pending' or w.vendor_change == 'pending' or w.escalation_open %}
         <p class="board-card-tags">{% if w.decision_sync == 'pending' or w.vendor_change == 'pending' %}<span class="tag tag-sm">Waiting for Light Plan</span>{% endif %}{% if w.escalation_open %}<span class="tag tag-sm">Re-engineering</span>{% endif %}</p>
         {% endif %}
-        {{ priority_toggle(w, csrf, request.url.path ~ ('?' ~ request.url.query if request.url.query else ''), col_n ~ '-' ~ loop.index, true) }}
+        {{ priority_toggle(w, csrf, here, col_n ~ '-' ~ loop.index, true) }}
       </li>
       {% endfor %}
     </ul>
-    {% if col.cards|length > card_limit %}<p class="board-more"><a href="{{ list_link(col, {'court': sel_court or 'any'}) }}">and {{ col.cards|length - card_limit }} more</a></p>{% endif %}
+    {% if col.cards|length > card_limit %}<p class="board-more"><a href="{{ col_link(col) }}">and {{ col.cards|length - card_limit }} more</a></p>{% endif %}
     {% else %}<p class="muted board-empty">Nothing pending.</p>{% endif %}
   </section>
   {% else %}
   <p class="muted">No open jobs match.</p>
   {% endfor %}
 </div>
+{% else %}
+
+<div class="table-wrap workload-wrap">
+<table class="grid stack workload" aria-describedby="wl-note">
+  <caption class="sr-only">Open jobs by engineer. The category columns overlap.</caption>
+  <thead><tr>
+    <th scope="col">Engineer</th>
+    {% for m in wl.metrics %}<th scope="col" class="num" title="{{ metric_help[m] }}">{{ metric_labels[m] }}</th>{% endfor %}
+    <th scope="col">Oldest review</th>
+  </tr></thead>
+  <tbody>
+  {% for r in wl.rows %}
+  <tr class="{% if f.engineer == r.id %}is-selected{% endif %}{% if r.open == 0 %} is-idle{% endif %}">
+    <th scope="row" class="wl-name" data-label="Engineer">
+      <a href="{{ to_board({'engineer': r.id, 'metric': none, 'page': none}) }}#jobs"{% if f.engineer == r.id %} aria-current="true"{% endif %}>{{ r.name }}</a>
+      <span class="sub">{% if r.markets %}{{ r.markets|join(', ') }}{% elif r.id == unassigned %}No engineer linked to the market{% else %}No markets linked{% endif %}</span>
+    </th>
+    {% for m in wl.metrics %}
+    {% set n = r[m] %}
+    <td class="num{% if m == 'late' and n %} is-late{% elif m == 'priority' and n %} is-priority{% endif %}" data-label="{{ metric_labels[m] }}">
+      {% if n %}<a href="{{ to_board({'engineer': r.id, 'metric': m, 'page': none}) }}#jobs" aria-label="{{ n }} {{ metric_labels[m]|lower }} for {{ r.name }}">{{ n }}</a>{% else %}<span class="zero">0</span>{% endif %}
+      {% if m == 'waiting' and n %}<span class="sub wl-with">{% for c, k in r.waiting_with.items() %}{% if k %}{{ k }} {{ c|court|lower }}{% if not loop.last %}, {% endif %}{% endif %}{% endfor %}</span>{% endif %}
+    </td>
+    {% endfor %}
+    <td data-label="Oldest review">{% if r.oldest_review %}<a href="/items/{{ r.oldest_review.job_key|urlq }}?from={{ here|urlq }}">{{ r.oldest_review.project_title or r.oldest_review.job_id }}</a><span class="sub">{{ r.oldest_review.age_days|age(r.oldest_review.age_is_at_least, r.oldest_review.age_unit == 'business_days') }}</span>{% else %}<span class="muted">None waiting</span>{% endif %}</td>
+  </tr>
+  {% endfor %}
+  </tbody>
+  <tfoot><tr>
+    <th scope="row" data-label="Team">Open jobs on the team</th>
+    <td class="num" data-label="Open">{% if wl.open_total %}<a href="{{ to_board({'engineer': all_id, 'metric': none, 'page': none}) }}#jobs" aria-label="{{ wl.open_total }} open jobs on the team">{{ wl.open_total }}</a>{% else %}<span class="zero">0</span>{% endif %}</td>
+    <td colspan="5" class="muted" id="wl-note">Each job is counted once here. The categories overlap, so they are not added together.</td>
+  </tr></tfoot>
+</table>
+</div>
+
+{% if f.engineer %}
+<section id="jobs" class="workload-jobs" aria-labelledby="jobs-h">
+  <div class="page-head">
+    <div>
+      <h2 id="jobs-h">{{ selected.name if selected else 'Jobs' }}</h2>
+      <p class="muted" id="jobs-scope">{{ scope }}</p>
+    </div>
+    <div class="page-actions">
+      {{ density_toggle(density, here, csrf) }}
+      {{ download_menu([('These ' ~ total ~ ' jobs, all pages', [('/board?' ~ urlencode(export_params | dict_merge({'format': 'csv'})), 'Light Plan CSV', 'download'), ('/board?' ~ urlencode(export_params | dict_merge({'format': 'xlsx'})), 'Excel with Priority One details', 'download')])]) }}
+    </div>
+  </div>
+  <nav class="chips" aria-label="Show">
+    {% for m in wl.metrics %}<a class="chip-link{% if f.metric == m %} is-on{% endif %}" href="{{ to_board({'metric': m if m != 'open' else none, 'page': none}) }}#jobs"{% if f.metric == m %} aria-current="true"{% endif %}>{{ metric_labels[m] }}</a>{% endfor %}
+  </nav>
+
+  {% if panel %}
+  <section id="assign-panel" class="act-card assign-panel" aria-labelledby="assign-h">
+    {% set cur = panel.current %}
+    <h3 id="assign-h">{{ 'Transfer' if cur != unassigned else 'Assign' }} {{ panel.w.project_title or panel.w.job_key }}</h3>
+    {% if panel.error %}<p class="alert alert-error" role="alert">{{ icon('triangle-alert') }}<span>{{ panel.error }}</span></p>{% endif %}
+    <dl class="kv">
+      <dt>Current owner</dt><dd>{{ names.get(cur, cur) if cur != unassigned else 'Unassigned' }}</dd>
+      <dt>Proposed owner</dt><dd>{% if panel.to == 'market' %}The market's people (clears a direct assignment){% elif panel.to %}{{ names.get(panel.to, panel.to) }}{% else %}<span class="muted">Not chosen yet</span>{% endif %}</dd>
+    </dl>
+    {% if not panel.to %}
+    <form method="get" action="/board" class="assign-choose">
+      {% for k, v in f.as_query().items() %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}
+      <input type="hidden" name="assign" value="{{ panel.w.job_key }}">
+      <label for="assign-to">Proposed owner
+        <select id="assign-to" name="to" required>
+          <option value="">Choose an engineer</option>
+          {% for u in engineers %}{% if u.id != cur %}<option value="{{ u.id }}">{{ u.name }}</option>{% endif %}{% endfor %}
+          <option value="market">The market's people (clear a direct assignment)</option>
+        </select></label>
+      <button class="btn btn-primary" type="submit">Review change</button>
+      <a class="btn btn-ghost" href="{{ to_board() }}#jobs">Cancel</a>
+    </form>
+    {% else %}
+    <form method="post" action="/board/assign" class="assign-confirm">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <input type="hidden" name="job_key" value="{{ panel.w.job_key }}">
+      <input type="hidden" name="person" value="{{ '' if panel.to == 'market' else panel.to }}">
+      <input type="hidden" name="back" value="{{ here }}">
+      {% set needs = cur != unassigned and panel.to != 'market' %}
+      <label for="assign-reason">Reason{% if needs %} (required){% endif %}
+        <select id="assign-reason" name="reason_code"{% if needs %} required{% endif %}>
+          <option value="">Choose a reason</option>
+          {% for r in panel.reasons %}<option{% if panel.form.reason_code == r %} selected{% endif %}>{{ r }}</option>{% endfor %}
+          <option value="other"{% if panel.form.reason_code == 'other' %} selected{% endif %}>Other (write your own)</option>
+        </select></label>
+      <label for="assign-text">In your words (needed for Other)
+        <textarea id="assign-text" name="reason_text" rows="2" maxlength="1000">{{ panel.form.reason_text or '' }}</textarea></label>
+      <button class="btn btn-primary" type="submit">{{ 'Transfer' if cur != unassigned else 'Assign' }} to {{ 'the market\'s people' if panel.to == 'market' else names.get(panel.to, panel.to) }}</button>
+      <a class="btn btn-ghost" href="{{ to_board({'page': f.page if f.page > 1 else none}) }}#jobs">Cancel</a>
+    </form>
+    {% endif %}
+  </section>
+  {% endif %}
+
+  {% if jobs %}
+  <div class="table-wrap" tabindex="0" role="region" aria-label="Jobs">
+  <table class="grid stack" data-rows>
+    <caption class="sr-only">{{ total }} jobs. {{ scope }}</caption>
+    <thead><tr>
+      <th scope="col">Project</th><th scope="col" class="col-id">Job ID</th><th scope="col">Holder</th>{% if f.engineer == all_id %}<th scope="col">Engineer</th>{% endif %}<th scope="col">Due</th><th scope="col">Next action</th><th scope="col">Change</th>
+    </tr></thead>
+    <tbody>
+    {% for w in jobs %}
+    {% set open_href = '/items/' ~ (w.job_key|urlq) ~ '?from=' ~ (here|urlq) %}
+    {% set owner = owners[w.job_key] %}
+    <tr id="job-{{ w.objectid }}" class="{% if w.is_stale %}row-stale{% endif %}{% if w.priority_one %} row-priority{% endif %}">
+      <td class="queue-job" data-label="Project"><a class="job-link" href="{{ open_href }}"><span class="job-name">{{ w.project_title or w.municipality or w.job_key }}</span></a>{{ priority_tag(w) }}<span class="sub waiting-on">{{ w.market }}{% if w.municipality %}, {{ w.municipality }}{% endif %}</span></td>
+      <td class="col-id" data-label="Job ID">{{ jid(w.job_key, true, none, open_href) }}</td>
+      <td data-label="Holder"><span>{{ court(w.court) }}{% if w.waiting_on and w.waiting_on != w.vendor and w.court != 'permitting' %}<span class="sub waiting-on">{{ w.waiting_on }}</span>{% endif %}</span></td>
+      {% if f.engineer == all_id %}<td data-label="Engineer">{{ names.get(owner, owner) if owner != unassigned else 'Unassigned' }}</td>{% endif %}
+      <td class="nowrap" data-label="Due">{% if w.due_on %}{{ w.due_on|date }}{% else %}<span class="muted">No date</span>{% endif %}{% if w.is_stale %}<span class="stale-tag">{{ icon('clock') }}Late</span>{% endif %}</td>
+      <td data-label="Next action"><strong>{{ w.action }}</strong></td>
+      <td data-label="Change" class="wl-change">
+        <a class="btn btn-sm" href="{{ to_board({'assign': w.job_key}) }}#assign-panel">{{ 'Assign' if owner == unassigned else 'Transfer' }}<span class="sr-only"> {{ w.project_title or w.job_key }}</span></a>
+        {{ priority_toggle(w, csrf, here, loop.index, true) }}
+      </td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {{ pager(page, pages, export_params) }}
+  {% else %}
+  <p class="muted">No jobs match this count with the filters above.</p>
+  {% endif %}
+</section>
+{% else %}
+<p class="muted wl-hint">Select an engineer or a number to see those jobs here.</p>
+{% endif %}
+{% endif %}
 {% endblock %}

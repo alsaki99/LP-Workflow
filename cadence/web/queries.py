@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import re
 from collections import Counter, defaultdict
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date, timedelta
 
 from sqlalchemy import func, select
@@ -1195,6 +1195,7 @@ def performance(s: Session, view: DataView, cfg: AppConfig, today: date, days: i
 BOARD_COURTS = ("engineer", "vendor", "permitting", "authority")
 BOARD_CARD_LIMIT = 40  # cards shown per column; the rest are one click away in the list
 BOARD_UNASSIGNED = "unassigned"
+BOARD_ALL = "all"  # engineer=all: the whole team, for the open total
 
 
 def board_card(w: WorkItem) -> dict:
@@ -1234,6 +1235,198 @@ def _board_order(w: WorkItem):
     )
 
 
+# The workload comparison. ONE set of helpers decides which jobs are "open", who the primary owner
+# is and what each category means; the counts, the drill-down list, the downloads and the API all
+# call them, so a number and the list behind it cannot drift apart.
+
+WORKLOAD_METRICS = ("open", "review", "priority", "late", "waiting")
+METRIC_LABELS = {
+    "open": "Open",
+    "review": "Needs review",
+    "priority": "Priority One",
+    "late": "Late",
+    "waiting": "Waiting",
+}
+METRIC_HELP = {
+    "open": "Every open job, counted once",
+    "review": "With the engineer now",
+    "priority": "Flagged Priority One",
+    "late": "Past their due date",
+    "waiting": "With a vendor, permitting or the authority",
+}
+_METRIC_TESTS = {
+    "open": lambda w: True,
+    "review": lambda w: w.court == "engineer",
+    "priority": lambda w: bool(w.priority_one),
+    "late": lambda w: bool(w.is_stale),
+    "waiting": lambda w: w.court in ("vendor", "permitting", "authority"),
+}
+
+
+@dataclass(frozen=True)
+class BoardFilters:
+    """Everything the board carries from page to page: the pool filters, the selected row and
+    category, and the page. `engineer` is a user id, "unassigned" or None (nobody selected)."""
+
+    court: str | None = None
+    market: str | None = None
+    late: bool = False
+    priority: bool = False
+    q: str | None = None
+    engineer: str | None = None
+    metric: str = "open"
+    view: str = "workload"  # workload | columns
+    page: int = 1
+
+    @classmethod
+    def from_query(cls, query) -> BoardFilters:
+        def flag(name):
+            return query.get(name, "").strip().lower() in ("1", "on", "true", "yes", "only")
+
+        court = query.get("court", "").strip()
+        metric = query.get("metric", "").strip()
+        return cls(
+            court=court if court in BOARD_COURTS else None,
+            market=query.get("market", "").strip()[:200] or None,
+            late=flag("late"),
+            priority=flag("priority"),
+            q=query.get("q", "").strip()[:200] or None,
+            engineer=query.get("engineer", "").strip()[:200] or None,
+            metric=metric if metric in WORKLOAD_METRICS else "open",
+            view="columns" if query.get("view") == "columns" else "workload",
+            page=page_number(query.get("page")),
+        )
+
+    def as_query(self, **over) -> dict[str, str]:
+        """Only what is set, so addresses stay short. `over` replaces or (with None) drops a key."""
+        d = {
+            "view": "columns" if self.view == "columns" else None,
+            "court": self.court,
+            "market": self.market,
+            "late": "1" if self.late else None,
+            "priority": "1" if self.priority else None,
+            "q": self.q,
+            "engineer": self.engineer,
+            "metric": self.metric if self.engineer and self.metric != "open" else None,
+            "page": str(self.page) if self.page > 1 else None,
+        }
+        d.update(over)
+        return {k: str(v) for k, v in d.items() if v not in (None, "", False)}
+
+
+def board_pool(view: DataView, f: BoardFilters) -> list[WorkItem]:
+    """The open jobs the board is about (with the engineer, a vendor, permitting or the authority),
+    narrowed by the holder, market, late, priority and search filters."""
+    pool = [w for w in view.work_items if w.court in BOARD_COURTS]
+    if f.court:
+        pool = [w for w in pool if w.court == f.court]
+    if f.market:
+        pool = [w for w in pool if w.market == f.market]
+    if f.late:
+        pool = [w for w in pool if w.is_stale]
+    if f.priority:
+        pool = [w for w in pool if w.priority_one]
+    if f.q:
+        pool = [w for w in pool if matches_text(w, f.q)]
+    return pool
+
+
+def board_owner(w: WorkItem, known: set[str]) -> str:
+    """The column or row a job belongs to: its first assignee or, for work held by someone else,
+    its first watcher. Anyone who is not a configured engineer means Unassigned."""
+    people = w.assignees or w.watchers
+    return people[0] if people and people[0] in known else BOARD_UNASSIGNED
+
+
+def _engineers(cfg: AppConfig):
+    return sorted(cfg.users.with_role("engineer"), key=lambda u: (u.name, u.id))
+
+
+def board_jobs(view: DataView, cfg: AppConfig, f: BoardFilters) -> list[WorkItem]:
+    """The exact jobs behind one count: the pool, then the selected owner (or everyone), then the
+    selected category, in board order (Priority One first). Counts, lists and exports use this."""
+    known = {u.id for u in _engineers(cfg)}
+    test = _METRIC_TESTS[f.metric]
+    items = [
+        w
+        for w in board_pool(view, f)
+        if (f.engineer in (None, BOARD_ALL) or board_owner(w, known) == f.engineer) and test(w)
+    ]
+    return priority_first(items, _board_order)
+
+
+def clean_engineer(cfg: AppConfig, f: BoardFilters) -> BoardFilters:
+    """Forget a selected engineer who does not exist (a stale or edited address)."""
+    ids = {u.id for u in _engineers(cfg)} | {BOARD_UNASSIGNED, BOARD_ALL}
+    return f if f.engineer in ids or f.engineer is None else replace(f, engineer=None)
+
+
+def workload(view: DataView, cfg: AppConfig, f: BoardFilters) -> dict:
+    """One row per engineer, including those with no work, then Unassigned. The categories
+    overlap (a late Priority One job is in both), so they are never added together; `open` is the
+    only total and counts each job once."""
+    mine = markets_of(view, cfg)
+    engineers = _engineers(cfg)
+    known = {u.id for u in engineers}
+    by_owner: dict[str, list[WorkItem]] = defaultdict(list)
+    for w in board_pool(view, f):
+        by_owner[board_owner(w, known)].append(w)
+
+    def row(rid: str, name: str, markets: list[str]) -> dict:
+        items = by_owner.get(rid, [])
+        counts = {m: sum(1 for w in items if _METRIC_TESTS[m](w)) for m in WORKLOAD_METRICS}
+        waiting_with = {
+            c: sum(1 for w in items if w.court == c) for c in BOARD_COURTS if c != "engineer"
+        }
+        first = oldest([w for w in items if _METRIC_TESTS["review"](w)])
+        return {
+            "id": rid,
+            "name": name,
+            "markets": markets,
+            **counts,
+            "waiting_with": waiting_with,
+            "oldest_review": (
+                {
+                    "job_key": first.job_key,
+                    "job_id": first.job_id,
+                    "project_title": first.project_title,
+                    "age_days": first.age_days,
+                    "age_unit": first.age_unit,
+                    "age_is_at_least": first.age_is_at_least,
+                    "age_from": first.age_from,
+                }
+                if first
+                else None
+            ),
+        }
+
+    rows = [row(u.id, u.name, sorted(mine.markets_for(u.id))) for u in engineers]
+    rows.append(row(BOARD_UNASSIGNED, "Unassigned", []))
+    open_all = [w for w in view.work_items if w.court in BOARD_COURTS]
+    return {
+        "rows": rows,
+        "open_total": sum(r["open"] for r in rows),
+        "markets": sorted({w.market for w in open_all}),
+        "metrics": list(WORKLOAD_METRICS),
+        "filters": f.as_query(engineer=None, metric=None, page=None),
+    }
+
+
+def board_neighbours(view: DataView, cfg: AppConfig, job_key: str, query: dict) -> dict | None:
+    """Previous and next job in a board list, in the order the board shows them."""
+    items = board_jobs(view, cfg, clean_engineer(cfg, BoardFilters.from_query(query)))
+    keys = [w.job_key for w in items]
+    if job_key not in keys:
+        return None
+    i = keys.index(job_key)
+    return {
+        "pos": i + 1,
+        "n": len(items),
+        "prev": keys[i - 1] if i > 0 else None,
+        "next": keys[i + 1] if i + 1 < len(keys) else None,
+    }
+
+
 def engineer_board(
     view: DataView,
     cfg: AppConfig,
@@ -1241,28 +1434,19 @@ def engineer_board(
     market: str | None = None,
     late_only: bool = False,
     priority_only: bool = False,
+    q: str | None = None,
 ) -> dict:
     """One column per engineer with cards for their open jobs, earliest due first. A job sits in
     the column of its primary engineer (the first of assignees or, for jobs held by someone else,
     watchers), so a job in a shared market appears once. Jobs with nobody go in a last column.
     Filters narrow the cards and the tallies together."""
+    f = BoardFilters(court=court, market=market, late=late_only, priority=priority_only, q=q)
     mine = markets_of(view, cfg)
-    engineers = sorted(cfg.users.with_role("engineer"), key=lambda u: (u.name, u.id))
+    engineers = _engineers(cfg)
     known = {u.id for u in engineers}
-    pool = [w for w in view.work_items if w.court in BOARD_COURTS]
-    if court:
-        pool = [w for w in pool if w.court == court]
-    if market:
-        pool = [w for w in pool if w.market == market]
-    if late_only:
-        pool = [w for w in pool if w.is_stale]
-    if priority_only:
-        pool = [w for w in pool if w.priority_one]
     by_person: dict[str, list[WorkItem]] = defaultdict(list)
-    for w in pool:
-        people = w.assignees or w.watchers
-        who = people[0] if people and people[0] in known else BOARD_UNASSIGNED
-        by_person[who].append(w)
+    for w in board_pool(view, f):
+        by_person[board_owner(w, known)].append(w)
 
     def column(cid: str, name: str, markets: list[str], items: list[WorkItem]) -> dict:
         items = priority_first(items, _board_order)
@@ -1296,5 +1480,6 @@ def engineer_board(
             "market": market,
             "late_only": late_only,
             "priority_only": priority_only,
+            "q": q,
         },
     }
