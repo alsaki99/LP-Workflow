@@ -45,6 +45,7 @@ class AppContext:
     config: ConfigProvider
     reader: Reader
     auth: object
+    files: object = None  # a cadence.files.FileStore
 
     @property
     def cfg(self) -> AppConfig:

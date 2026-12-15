@@ -19,6 +19,7 @@ from starlette.middleware.sessions import SessionMiddleware
 
 from cadence import __version__
 from cadence.core.clock import Clock, SystemClock
+from cadence.files import make_file_store
 from cadence.services import ConfigProvider, Reader
 from cadence.settings import Settings, get_settings
 from cadence.store.db import create_all, make_engine, make_session_factory
@@ -179,7 +180,9 @@ def create_app(settings: Settings | None = None, clock: Clock | None = None) -> 
         redoc_url=None,
         openapi_url="/api/openapi.json",
     )
-    app.state.ctx = AppContext(settings, clock, sessions, config, reader, auth)
+    app.state.ctx = AppContext(
+        settings, clock, sessions, config, reader, auth, files=make_file_store(settings)
+    )
     try:  # build the in-memory view at startup so the first person does not wait for it
         reader.view()
     except Exception as e:  # an empty or not-yet-migrated database must not stop the app starting

@@ -15,9 +15,11 @@ from sqlalchemy import select
 from cadence.core.clock import BUSINESS_TZ
 from cadence.core.models import User
 from cadence.core.vocab import COURT_LABELS, EXCEPTION_CODES
+from cadence.files.samples import SAMPLE_LABELS
 from cadence.rules.aging import due_date
 from cadence.rules.config import AppConfig
 from cadence.rules.workitems import waiting_on
+from cadence.store import job_files
 from cadence.store.convert import row_to_record
 from cadence.store.tables import SnapshotRecord
 from cadence.web.deps import AccessDenied, AppContext, ctx, current_user, require_role
@@ -44,7 +46,7 @@ from cadence.web.reporting import (
     xlsx_response,
     xlsx_sections,
 )
-from cadence.workflow.logic import decision_result
+from cadence.workflow.logic import decision_result, group_files
 from cadence.workflow.model import FLAG_LABELS
 
 router = APIRouter(include_in_schema=False)
@@ -401,6 +403,8 @@ def render_job_page(
         return _job_export(d, c.settings.import_mode == "initial")
     steps = list_steps(user, view, c.cfg, job_key, back)
     today = c.clock.today()
+    with c.sessions() as s:
+        attached, removed = job_files.list_files(s, job_key)
     done = request.query_params.get("done", "")
     extra = {
         "pane": pane,
@@ -414,6 +418,12 @@ def render_job_page(
         "redline_due_preview": redline_due(c.cfg, d["effective"], today),
         "today": today,
         "record": record_defaults(c, d, today),
+        "file_groups": group_files(attached, removed),
+        "file_labels": job_files.SENT_LABELS,
+        "demo_files": c.settings.auth_mode == "demo",
+        "sample_labels": SAMPLE_LABELS,
+        "file_accept": ".pdf,.png,.jpg,.jpeg",
+        "file_limit_mb": c.settings.max_file_mb,
         "flagged": [f for f in request.query_params.get("flag", "").split(",") if f in FLAG_LABELS]
         if done in DONE_ACTIONS
         else [],

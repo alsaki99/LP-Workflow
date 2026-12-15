@@ -7,12 +7,14 @@ from __future__ import annotations
 
 import logging
 from collections import defaultdict
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date, datetime
 
 from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session, sessionmaker
 
+from cadence.store import job_files
 from cadence.store.tables import (
     CoverageChangeRow,
     DecisionRow,
@@ -375,6 +377,8 @@ def record_decision(
     seen_decision_id: int | None,
     *,
     assignment_id: int | None = None,
+    files: Sequence[job_files.NewFile] = (),
+    file_direction: str = job_files.MARKUP,
 ) -> int:
     """Append one decision to the chain. `seen_decision_id` is the latest decision on this job the
     person saw; if another one was recorded since, refuse instead of deciding twice. A repeat of a
@@ -389,8 +393,31 @@ def record_decision(
                 return earlier
         _check_unchanged(s, new, seen_decision_id, assignment_id)
         decision_id = _append_decision(s, new).id
+        job_files.attach_files(
+            s,
+            files,
+            job_key=new.job_key,
+            objectid=new.objectid,
+            job_id=new.job_id,
+            direction=file_direction,
+            by=new.decided_by,
+            at=new.decided_at,
+            decision_id=decision_id,
+        )
     log.info("decision recorded id=%s job=%s action=%s", decision_id, new.job_id, new.action)
     return decision_id
+
+
+def decision_for_request(
+    sessions: sessionmaker[Session], request_id: str, job_key: str
+) -> int | None:
+    """The decision this job's form already saved under that retry key, if any."""
+    with sessions() as s:
+        return s.scalar(
+            select(DecisionRow.id).where(
+                DecisionRow.request_id == request_id, DecisionRow.job_key == job_key
+            )
+        )
 
 
 @dataclass
@@ -425,6 +452,7 @@ def record_delivery(
     seen_decision_id: int | None,
     *,
     assignment_id: int | None = None,
+    files: Sequence[job_files.NewFile] = (),
 ) -> DeliveryResult:
     """Save a delivery and, unless it only repeats the revision already under review, the decision
     that moves the job. Both are written in one transaction under the same lock as every other
@@ -463,6 +491,19 @@ def record_delivery(
         s.add(row)
         s.flush()
         delivery_id = row.id
+        job_files.attach_files(
+            s,
+            files,
+            job_key=delivery.job_key,
+            objectid=delivery.objectid,
+            job_id=delivery.job_id,
+            direction=job_files.INCOMING,
+            by=delivery.recorded_by,
+            at=delivery.recorded_at,
+            decision_id=decision_id,
+            delivery_id=delivery_id,
+            revision=delivery.reference,
+        )
     log.info("delivery recorded id=%s job=%s outcome=%s", delivery_id, delivery.job_id, outcome)
     return DeliveryResult(outcome, decision_id, delivery_id)
 

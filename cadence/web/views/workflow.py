@@ -12,12 +12,15 @@ from dataclasses import replace
 from datetime import date, datetime, time, timedelta
 from urllib.parse import parse_qsl, quote, urlencode
 
-from fastapi import APIRouter, Depends, Form, HTTPException, Request
-from fastapi.responses import RedirectResponse
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
+from fastapi.responses import RedirectResponse, Response
 
 from cadence.core.clock import BUSINESS_TZ
 from cadence.core.models import User
+from cadence.files import StorageError
+from cadence.store import job_files
 from cadence.store import workflow as store
+from cadence.web import attachments
 from cadence.web.deps import AccessDenied, AppContext, check_csrf, ctx, current_user, require_role
 from cadence.web.queries import (
     QueueFilters,
@@ -157,6 +160,10 @@ def decide(
     seen_decision: str = Form(""),
     back: str = Form(""),
     pane: str = Form(""),
+    request_id: str = Form(""),
+    emailed: str = Form(""),
+    sample: list[str] = Form(default=[]),
+    files: list[UploadFile | str] = File(default=[]),  # an empty picker arrives as ""
     csrf: str = Form(""),
     user: User = Depends(current_user),
     c: AppContext = Depends(ctx),
@@ -164,6 +171,13 @@ def decide(
     check_csrf(request, csrf)
     in_pane = pane == "1"
     view, w, eff = _job(c, user, job_key)
+    sending_files = action == SEND_BACK
+    if sending_files and _request_key(request_id):
+        if store.decision_for_request(c.sessions, _request_key(request_id), job_key) is not None:
+            return _back_to_job(
+                job_key, back, pane=in_pane, done=action
+            )  # saved already: once only
+    typed_files = {"files": attachments.names_of(files)} if sending_files else {}
     allowed = job_actions(
         user, w, markets_of(view, c.cfg), eff, view.workflow_owned, c.cfg.rules.intake
     )
@@ -196,9 +210,32 @@ def decide(
             c,
             return_to=back,
             pane=in_pane,
-            form_error=JobFormError(action, str(exc.detail), reason_code, reason_text[:1000]),
+            form_error=JobFormError(
+                action, str(exc.detail), reason_code, reason_text[:1000], values=typed_files
+            ),
             status=exc.status_code,
         )
+    staged = attachments.Staged()
+    if sending_files:
+        try:
+            staged = attachments.stage(c, files, sample, emailed == "1")
+        except attachments.AttachmentError as exc:
+            return render_job_page(
+                request,
+                job_key,
+                user,
+                c,
+                return_to=back,
+                pane=in_pane,
+                form_error=JobFormError(
+                    action,
+                    exc.message + (" " + attachments.RESELECT if typed_files["files"] else ""),
+                    reason_code,
+                    reason_text[:1000],
+                    values=typed_files,
+                ),
+                status=400,
+            )
     today = c.clock.today()
     # Where "Review next" goes: the job after this one in the list the person came from, found
     # before the decision moves this job out of it. A stale save returned above, so it never gets here.
@@ -222,11 +259,13 @@ def decide(
         based_on_import_id=view.import_id,
         decided_by=user.id,
         decided_at=c.clock.now(),
+        request_id=_request_key(request_id) if sending_files else None,
     )
     try:
         assigned = max((a.id for a in view.records.assignments if a.job_key == job_key), default=0)
-        store.record_decision(c.sessions, new, seen, assignment_id=assigned)
+        store.record_decision(c.sessions, new, seen, assignment_id=assigned, files=staged.files)
     except store.Conflict:
+        attachments.release(c, staged)
         return render_job_page(
             request,
             job_key,
@@ -240,7 +279,78 @@ def decide(
             ),
             status=409,
         )
+    except Exception:
+        attachments.release(c, staged)
+        raise
+    attachments.release(c, staged)  # a repeated request saved nothing new: drop its bytes
     return _back_to_job(job_key, back, pane=in_pane, done=action, after=after)
+
+
+# ---- files attached to a job ---------------------------------------------------------------------
+
+
+def _viewable_file(c: AppContext, user: User, job_key: str, file_id: int):
+    view = c.view()
+    w = view.by_key.get(job_key)
+    if w is None:
+        raise HTTPException(404)
+    if not can_view_item(user, w, markets_of(view, c.cfg)):
+        raise AccessDenied(NO_ACCESS)
+    row = job_files.get_file(c.sessions, file_id)
+    if row is None or row.job_key != job_key:
+        raise HTTPException(404)
+    return row
+
+
+@router.get("/items/{job_key:path}/files/{file_id:int}")
+def download_file(
+    job_key: str,
+    file_id: int,
+    user: User = Depends(current_user),
+    c: AppContext = Depends(ctx),
+):
+    """Send one attached file. Access to the job is checked on every request; the storage id and
+    path are never shown, and the browser is told to save the file, not to display it."""
+    row = _viewable_file(c, user, job_key, file_id)
+    try:
+        data = c.files.read(row.storage_id)
+    except StorageError:
+        raise HTTPException(404, "This file is not available from storage.") from None
+    fallback = row.original_name.encode("ascii", "replace").decode().replace("?", "_")
+    return Response(
+        data,
+        media_type=row.content_type,
+        headers={
+            "Content-Disposition": f"attachment; filename=\"{fallback}\"; "
+            f"filename*=UTF-8''{quote(row.original_name, safe='')}",
+            "X-Content-Type-Options": "nosniff",
+            "Cache-Control": "private, no-store",
+        },
+    )
+
+
+@router.post("/items/{job_key:path}/files/{file_id:int}/remove")
+def remove_file(
+    request: Request,
+    job_key: str,
+    file_id: int,
+    reason_text: str = Form(""),
+    back: str = Form(""),
+    pane: str = Form(""),
+    csrf: str = Form(""),
+    user: User = Depends(current_user),
+    c: AppContext = Depends(ctx),
+):
+    """Mark a file as a mistake. The file stays in the record; this adds an event beside it."""
+    check_csrf(request, csrf)
+    _job(c, user, job_key)
+    row = _viewable_file(c, user, job_key, file_id)
+    if row.uploaded_by != user.id and not user.has_role("manager", "admin"):
+        raise AccessDenied(
+            "Only the person who added a file, or a manager, can mark it as a mistake."
+        )
+    job_files.mark_mistaken(c.sessions, row, user.id, c.clock.now(), store.clean_text(reason_text))
+    return _back_to_job(job_key, back, pane=pane == "1")
 
 
 # ---- deliveries and outside events -----------------------------------------------------------
@@ -296,6 +406,10 @@ def _recording_gate(request, c, user, view, w, eff, action, back, pane, *, permi
     return None
 
 
+def _request_key(value: str) -> str | None:
+    return "".join(ch for ch in value if ch.isalnum())[:64] or None
+
+
 def _seen(value: str) -> int | None:
     try:
         return int(value) if value.strip() else None
@@ -316,6 +430,8 @@ def record_delivery(
     seen_decision: str = Form(""),
     back: str = Form(""),
     pane: str = Form(""),
+    sample: list[str] = Form(default=[]),
+    files: list[UploadFile | str] = File(default=[]),  # an empty picker arrives as ""
     csrf: str = Form(""),
     user: User = Depends(current_user),
     c: AppContext = Depends(ctx),
@@ -336,6 +452,7 @@ def record_delivery(
         "reference": reference[:200],
         "received_at": received_at[:40],
         "note": note[:1000],
+        "files": attachments.names_of(files),
     }
     reference = " ".join((store.clean_text(reference, 120) or "").split())
     vendor_name = store.clean_text(vendor, 120)
@@ -371,6 +488,14 @@ def record_delivery(
     flags = receipt_flags(
         received, now, c.cfg.rules.intake, period_started=period_started, reviewer=reviewer
     )
+    staged = attachments.Staged()
+    try:
+        staged = attachments.stage(c, files, sample)
+    except attachments.AttachmentError as exc:
+        return _refuse(
+            request, c, user, job_key, back, in_pane, action,
+            exc.message + (" " + attachments.RESELECT if typed["files"] else ""), 400, **typed,
+        )  # fmt: skip
     steps = list_steps(user, view, c.cfg, job_key, back_link(request, "/", return_to=back))
     after = steps["next"] if steps else None
     outside = VIA_OUTSIDE if not natural_recorder(user, w, action) else None
@@ -409,14 +534,20 @@ def record_delivery(
     try:
         assigned = max((a.id for a in view.records.assignments if a.job_key == job_key), default=0)
         result = store.record_delivery(
-            c.sessions, delivery, decision, _seen(seen_decision), assignment_id=assigned
-        )
+            c.sessions, delivery, decision, _seen(seen_decision), assignment_id=assigned,
+            files=staged.files,
+        )  # fmt: skip
     except store.Conflict:
+        attachments.release(c, staged)
         return _refuse(
             request, c, user, job_key, back, in_pane, "",
             "This job's status or assignment just changed, or someone recorded a delivery a moment "
             "ago. Review the current handoff before trying again.",
         )  # fmt: skip
+    except Exception:
+        attachments.release(c, staged)
+        raise
+    attachments.release(c, staged)
     done = "duplicate" if result.outcome == "duplicate" else action
     return _back_to_job(
         job_key,

@@ -779,3 +779,17 @@ a.stale-pill:hover { outline: 2px solid var(--redline); }
 }
 /* Visually hidden text inside a sideways-scrolling table must not widen the page. */
 .workload-wrap, .workload-jobs .table-wrap { position: relative; }
+
+/* Attached files (prints and markups) */
+.file-field { border: 1px solid var(--rule); border-radius: var(--r-data); padding: .6rem .75rem; margin: 0; min-width: 0; display: flex; flex-direction: column; gap: .5rem; }
+.file-field legend { font-size: var(--fs-xs); font-weight: 600; color: var(--pencil); padding: 0 .25rem; }
+.act-card label.check, .file-field label.check { flex-direction: row; align-items: center; gap: .45rem; color: var(--ink); font-weight: 400; }
+.act-card label.check input { width: auto; flex: none; margin: 0; }
+.file-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: .35rem; }
+.file-list li { display: flex; align-items: center; justify-content: space-between; gap: .6rem; font-size: var(--fs-sm); overflow-wrap: anywhere; }
+.file-list:empty { display: none; }
+.file-reselect { margin: 0; font-size: var(--fs-sm); color: var(--ink); overflow-wrap: anywhere; }
+.file-round + .file-round { margin-top: 1.25rem; }
+.file-round h3 { margin: 0 0 .5rem; }
+.file-removed { text-decoration: line-through; }
+.file-list .btn, .file-table .btn { width: auto; margin: 0; align-self: center; }
