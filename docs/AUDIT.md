@@ -16,7 +16,7 @@ The rehearsal used the persistent synthetic pilot for first-import workflows, th
 
 The manager overview places urgent work ahead of downloads on phones and gives direct access to intake, follow-ups and weekly review. The transfer preview puts previous and proposed owners side by side. Weekly review opens the rows behind each count and keeps coverage and review ownership traceable.
 
-The 600-project history replay loaded 30 snapshots and exported all 606 current source rows with 46 columns. The director opened the team, workload, To-do, performance, changes, exceptions, intake, follow-up and import pages against that history.
+The 600-project history replay loaded 30 snapshots and exported all 606 current source rows with 46 columns. The director opened the team, workload, To-do, performance, changes, exceptions, intake, follow-up and import pages against that history. The recurring-export browser suite passed all 57 steps in Chromium, Firefox and WebKit.
 
 The focused PostgreSQL 16 run passed 75 tests. The Docker runtime passed config validation and returned a healthy response after upgrading an empty database.
 

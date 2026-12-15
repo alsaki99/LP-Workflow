@@ -415,10 +415,13 @@ async def workflow_journeys(browser, base, out: Path):
     await page.select_option("#cv-market", "MKTA1")
     await page.select_option("#cv-engineer", ENGINEER)
     await click_navigation(page, page.get_by_role("button", name="Add cover"))
-    ends = page.locator("form[action$='/end'] button")
-    check("a manager adds cover to a market", await ends.count() >= 1)
-    await click_navigation(page, ends.first)
-    check("and ends it again", await page.locator("form[action$='/end'] button").count() == 0)
+    end = page.locator("#m-MKTA1").get_by_role("link", name="Review end of cover")
+    check("a manager adds cover to a market", await end.count() == 1)
+    await click_navigation(page, end)
+    check("a manager can review the end of temporary cover",
+          await page.get_by_role("heading", name="Review end of cover").is_visible())
+    await click_navigation(page, page.get_by_role("button", name="Confirm end of cover"))
+    check("and ends it again", await end.count() == 0)
     await context.close()
 
 
