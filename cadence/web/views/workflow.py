@@ -23,9 +23,12 @@ from cadence.web.queries import (
     QueueFilters,
     base_markets_of,
     can_act,
+    can_record_construction,
     can_record_outside,
     can_view_item,
     clean_job_query,
+    construction_engineer,
+    construction_rows,
     find_job_matches,
     job_actions,
     known_vendors,
@@ -55,6 +58,7 @@ from cadence.web.reporting import (
     xlsx_sections,
 )
 from cadence.web.views.items import JobFormError, back_link, list_steps, render_job_page
+from cadence.workflow import construction as wc
 from cadence.workflow.logic import (
     ReceiptError,
     custom_reason_counts,
@@ -65,6 +69,13 @@ from cadence.workflow.logic import (
 from cadence.workflow.model import (
     ACTION_PAST,
     AS_BUILTS,
+    C_FIELD_CHANGE,
+    C_REVIEW,
+    C_START,
+    C_SUPP_ISSUED,
+    C_SUPP_REJECTED,
+    C_SUPP_SUBMITTED,
+    CONSTRUCTION_KINDS,
     DELIVERY_ACTIONS,
     DRAWINGS,
     FLAG_LABELS,
@@ -745,6 +756,136 @@ def note(
     return _back_to_job(job_key, back)
 
 
+# ---- construction and post-issuance rework --------------------------------------------------
+
+CONSTRUCTION_NEEDS_REFERENCE = (C_SUPP_SUBMITTED, C_SUPP_ISSUED, C_SUPP_REJECTED)
+
+
+@router.post("/items/{job_key:path}/construction")
+def record_construction(
+    request: Request,
+    job_key: str,
+    action: str = Form(""),
+    reason_category: str = Form(""),
+    detail: str = Form(""),
+    revision: str = Form(""),
+    source: str = Form(""),
+    owner: str = Form(""),
+    reference: str = Form(""),
+    routing: str = Form(""),
+    effective_on: str = Form(""),
+    request_id: str = Form(""),
+    seen_construction: str = Form(""),
+    back: str = Form(""),
+    csrf: str = Form(""),
+    user: User = Depends(current_user),
+    c: AppContext = Depends(ctx),
+):
+    """Record one step of an issued job's construction record: start, field change, engineering review
+    and routing, supplement filing, or closeout. The step must fit the record as it stands, and the
+    check runs again inside the transaction."""
+    check_csrf(request, csrf)
+    if action not in CONSTRUCTION_KINDS:
+        raise HTTPException(400, "Unknown construction step.")
+    view, w, eff = _job(c, user, job_key)
+    rules = c.cfg.rules.construction
+    if not can_record_construction(user, view, c.cfg, w):
+        raise AccessDenied(
+            "Only the engineer assigned to this job and managers can record construction. "
+            "Ask a manager about a job assignment."
+        )
+    panel = f"construction_{action}"
+    typed = {
+        "reason_category": reason_category[:40],
+        "detail": detail[:1000],
+        "revision": revision[:200],
+        "source": source[:200],
+        "owner": owner[:80],
+        "reference": reference[:200],
+        "routing": routing[:20],
+        "effective_on": effective_on[:20],
+    }
+
+    def refuse(message: str, status: int = 400):
+        return _refuse(request, c, user, job_key, back, False, panel, message, status, **typed)
+
+    blocked = record_block_reason(w, eff)
+    if blocked is None and w.construction_paused:
+        blocked = "Light Plan no longer shows this job as issued, so construction is paused."
+    if blocked:
+        return _refuse(request, c, user, job_key, back, False, "", blocked)
+    if action in (C_START, C_FIELD_CHANGE) and not wc.eligible_for_construction(eff):
+        return refuse("Construction can only be recorded once the permit is issued.", 409)
+    now = c.clock.now()
+    try:
+        day = date.fromisoformat(effective_on.strip()) if effective_on.strip() else now.date()
+    except ValueError:
+        return refuse("Enter the date this happened.")
+    if day > now.date():
+        return refuse("That date is in the future. Enter the day it actually happened.")
+    if day < now.date() - timedelta(days=730):
+        return refuse("That date is more than two years ago. Check the year.")
+    effective = now if day == now.date() else datetime.combine(day, time(12), tzinfo=BUSINESS_TZ)
+
+    def one_line(value: str, limit: int = 200) -> str | None:
+        return " ".join((store.clean_text(value, limit) or "").split()) or None
+
+    words, ref = store.clean_text(detail), one_line(reference, 120)
+    rev, src = one_line(revision, 120), one_line(source, 120)
+    owner = owner.strip()
+    if action == C_FIELD_CHANGE:
+        if rules.reason(reason_category) is None:
+            return refuse("Choose a reason category from the list.")
+        if not words:
+            return refuse("Describe the field change.")
+        if not rev:
+            return refuse("Enter the revision this change applies to.")
+        if not src:
+            return refuse("Say where the change came from (the field crew, an inspector...).")
+        if owner and owner not in markets_of(view, c.cfg).engineers_for(w.market):
+            return refuse("Pick an engineer on this job's market as the owner.")
+    elif action == C_REVIEW and routing not in wc.ROUTES:
+        return refuse("Record where this goes next: resume construction, or route it for refiling.")
+    elif action in CONSTRUCTION_NEEDS_REFERENCE and not ref:
+        return refuse("Enter the permit or authority reference that shows this happened.")
+    elif action == C_SUPP_REJECTED and not words:
+        return refuse("Say why the authority rejected the supplement.")
+    new = store.NewConstruction(
+        job_key=w.job_key,
+        objectid=w.objectid,
+        job_id=w.job_id,
+        market=w.market,
+        kind=action,
+        recorded_at=now,
+        actor=user.id,
+        request_id="".join(ch for ch in request_id if ch.isalnum())[:64] or uuid.uuid4().hex,
+        reason_category=reason_category if action == C_FIELD_CHANGE else None,
+        detail=words,
+        revision=rev if action in (C_FIELD_CHANGE, C_START) else None,
+        source=src if action in (C_FIELD_CHANGE, C_START) else None,
+        owner=(owner or construction_engineer(view, c.cfg, w))
+        if action in (C_FIELD_CHANGE, C_START)
+        else None,
+        reference=ref,
+        routing=routing if action == C_REVIEW else None,
+        effective_at=effective,
+        based_on_import_id=view.import_id,
+        via=VIA_OUTSIDE
+        if action in CONSTRUCTION_NEEDS_REFERENCE and not user.has_role("manager", "admin")
+        else None,
+    )
+    try:
+        store.record_construction(c.sessions, new, _seen(seen_construction), rules)
+    except store.Conflict:
+        return _refuse(
+            request, c, user, job_key, back, False, "",
+            "This job's construction record just changed. Review the current state before trying again.",
+        )  # fmt: skip
+    except wc.ConstructionError as exc:
+        return refuse(str(exc), 409)
+    return _back_to_job(job_key, back, done=panel)
+
+
 # ---- re-engineering --------------------------------------------------------------------------
 
 
@@ -782,39 +923,87 @@ def reengineering_page(
             )
         ):
             rows.append(r)
+    every_fc = construction_rows(user, view, c.cfg, show)
+    field_changes = _filter_field_changes(every_fc, params, names)
     if wants_csv(request):
-        return light_plan_csv((view.effective[r["w"].job_key] for r in rows), c.clock.now())
+        keys = dict.fromkeys(
+            [r["w"].job_key for r in rows] + [r["w"].job_key for r in field_changes]
+        )
+        return light_plan_csv((view.effective[k] for k in keys), c.clock.now())
     if wants_xlsx(request):
-        return xlsx_response(
+        return xlsx_sections(
             "lp-workflow-reengineering.xlsx",
             (
-                "Job ID",
-                "Project",
-                "Market",
-                "Town",
-                "Stage",
-                "Needed",
-                "Owner",
-                "Raised",
-                "Raised by",
-                "Reason",
-                "Details",
+                "Re-engineering",
+                (
+                    "Job ID",
+                    "Project",
+                    "Market",
+                    "Town",
+                    "Stage",
+                    "Needed",
+                    "Owner",
+                    "Raised",
+                    "Raised by",
+                    "Reason",
+                    "Details",
+                ),
+                (
+                    (
+                        r["w"].job_key,
+                        r["w"].project_title,
+                        r["w"].market,
+                        r["w"].municipality,
+                        r["label"],
+                        r["w"].action,
+                        names.get(r["e"].owner, r["e"].owner),
+                        r["e"].raised_at,
+                        names.get(r["e"].raised_by, r["e"].raised_by),
+                        r["e"].reason_code,
+                        r["e"].reason_text,
+                    )
+                    for r in rows
+                ),
             ),
             (
+                "Field changes",
                 (
-                    r["w"].job_key,
-                    r["w"].project_title,
-                    r["w"].market,
-                    r["w"].municipality,
-                    r["label"],
-                    r["w"].action,
-                    names.get(r["e"].owner, r["e"].owner),
-                    r["e"].raised_at,
-                    names.get(r["e"].raised_by, r["e"].raised_by),
-                    r["e"].reason_code,
-                    r["e"].reason_text,
-                )
-                for r in rows
+                    "Job ID",
+                    "Project",
+                    "Market",
+                    "Town",
+                    "Field change",
+                    "State",
+                    "Needed",
+                    "Owner",
+                    "Started",
+                    "Reason category",
+                    "Details",
+                    "Revision",
+                    "Source",
+                    "Routing",
+                    "Closed out",
+                ),
+                (
+                    (
+                        r["w"].job_key,
+                        r["w"].project_title,
+                        r["w"].market,
+                        r["w"].municipality,
+                        r["cycle"].number,
+                        r["label"],
+                        r["w"].action,
+                        r["owner"],
+                        r["cycle"].started_on,
+                        r["reason"],
+                        r["cycle"].detail,
+                        r["cycle"].revision,
+                        r["cycle"].source,
+                        r["route"],
+                        r["cycle"].ended_on,
+                    )
+                    for r in field_changes
+                ),
             ),
         )
     return render(
@@ -822,23 +1011,63 @@ def reengineering_page(
         "reengineering.html",
         {
             "rows": rows,
+            "field_changes": field_changes,
             "show": show,
             "names": names,
             "report_params": params,
             "report_fields": (
                 ("q", "Search escalations", None),
-                ("market", "Market", choices(r["w"].market for r in all_rows)),
-                ("stage", "Stage", sorted({(r["stage"], r["label"]) for r in all_rows})),
+                (
+                    "market",
+                    "Market",
+                    choices([r["w"].market for r in all_rows] + [r["w"].market for r in every_fc]),
+                ),
+                (
+                    "stage",
+                    "Stage",
+                    sorted(
+                        {(r["stage"], r["label"]) for r in all_rows}
+                        | {(r["stage"], r["label"]) for r in every_fc}
+                    ),
+                ),
                 (
                     "owner",
                     "Owner",
                     choices(
-                        names.get(r["e"].owner, r["e"].owner) or "Unassigned" for r in all_rows
+                        [names.get(r["e"].owner, r["e"].owner) or "Unassigned" for r in all_rows]
+                        + [r["owner"] for r in every_fc]
                     ),
                 ),
             ),
         },
     )
+
+
+def _filter_field_changes(rows: list, params: dict, names: dict) -> list:
+    """The report's filters, applied to field-change cycles the same way as to escalations."""
+    out = []
+    for r in rows:
+        w = r["w"]
+        if (
+            params.get("market", w.market) == w.market
+            and params.get("stage", r["stage"]) == r["stage"]
+            and params.get("owner", r["owner"]) == r["owner"]
+            and matches(
+                params.get("q"),
+                w.job_key,
+                w.project_title,
+                w.vendor,
+                w.municipality,
+                r["owner"],
+                r["label"],
+                r["reason"],
+                r["cycle"].detail,
+                r["cycle"].revision,
+                r["cycle"].source,
+            )
+        ):
+            out.append(r)
+    return out
 
 
 def _escalation(c: AppContext, user: User, escalation_id: int):

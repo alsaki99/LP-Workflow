@@ -13,7 +13,10 @@ from datetime import date, datetime
 from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session, sessionmaker
 
+from cadence.core.clock import BUSINESS_TZ
+from cadence.rules.config import ConstructionRules
 from cadence.store.tables import (
+    ConstructionEventRow,
     CoverageChangeRow,
     DecisionRow,
     DeliveryRow,
@@ -28,19 +31,23 @@ from cadence.store.tables import (
     SavedViewRow,
     VendorForecastRow,
 )
+from cadence.workflow.construction import check_event
 from cadence.workflow.logic import GENESIS, decision_hash, normal_reference, verify_chain
 from cadence.workflow.model import (
     AS_BUILTS,
     AS_BUILTS_LOGGED,
+    C_FIELD_CHANGE,
     DRAWINGS,
     DUPLICATE,
     PRIORITY_CLEAR,
     PRIORITY_RESOLVED,
     PRIORITY_SET,
+    RECEIVE_AS_BUILTS,
     REOPEN,
     RESOLVED_REOPENED,
     REVIEW_STARTED,
     Assignment,
+    ConstructionEvent,
     Cover,
     Decision,
     Delivery,
@@ -96,6 +103,7 @@ def signature(s: Session) -> tuple:
         PriorityEventRow,
         DeliveryRow,
         IntakeCaseRow,
+        ConstructionEventRow,
     )
     q = select(*[select(func.max(t.id)).scalar_subquery() for t in tables])
     return tuple(s.execute(q).one())
@@ -255,6 +263,10 @@ def load_records(s: Session) -> WorkflowRecords:
         )
         for r in s.scalars(select(IntakeCaseRow).order_by(IntakeCaseRow.id))
     ]
+    out.construction_events = [
+        _construction_event(r)
+        for r in s.scalars(select(ConstructionEventRow).order_by(ConstructionEventRow.id))
+    ]
     if out.decisions:
         oids = {d.objectid for d in out.decisions}
         since = min(d.based_on_import_id for d in out.decisions)
@@ -265,6 +277,32 @@ def load_records(s: Session) -> WorkflowRecords:
         )
         out.status_changes = {(o, v, i) for o, v, i in s.execute(q).all() if v}
     return out
+
+
+def _construction_event(r: ConstructionEventRow) -> ConstructionEvent:
+    return ConstructionEvent(
+        id=r.id,
+        job_key=r.job_key,
+        objectid=r.objectid,
+        job_id=r.job_id,
+        market=r.market,
+        kind=r.kind,
+        cycle=r.cycle,
+        reason_category=r.reason_category,
+        detail=r.detail,
+        revision=r.revision,
+        source=r.source,
+        owner=r.owner,
+        reference=r.reference,
+        routing=r.routing,
+        effective_at=r.effective_at,
+        recorded_at=r.recorded_at,
+        actor=r.actor,
+        source_kind=r.source_kind,
+        request_id=r.request_id,
+        based_on_import_id=r.based_on_import_id,
+        via=r.via,
+    )
 
 
 def _covers(rows: list[CoverageChangeRow]) -> list[Cover]:
@@ -739,3 +777,107 @@ def snapshot_counts_since(s: Session, since: datetime) -> list[tuple]:
         )
     )
     return [(t.date(), st, ps, bool(b), n) for t, st, ps, b, n in s.execute(q).all()]
+
+
+# ---- construction ----------------------------------------------------------------------------
+
+
+@dataclass
+class NewConstruction:
+    job_key: str
+    objectid: int
+    job_id: str
+    market: str
+    kind: str
+    recorded_at: datetime
+    actor: str
+    request_id: str
+    reason_category: str | None = None
+    detail: str | None = None
+    revision: str | None = None
+    source: str | None = None
+    owner: str | None = None
+    reference: str | None = None  # hook: task 06's attachments link to the event id instead
+    routing: str | None = None
+    effective_at: datetime | None = None
+    based_on_import_id: int | None = None
+    via: str | None = None
+    source_kind: str = "manual"
+
+
+@dataclass
+class ConstructionResult:
+    event_id: int
+    repeated: bool = False  # this request had already been saved; nothing was added
+
+
+def _job_receipts(s: Session, job_key: str) -> list:
+    """As-built receipts for one job, read inside the transaction (see workflow.construction)."""
+    out = [
+        (r.recorded_at, r.received_at.astimezone(BUSINESS_TZ).date())
+        for r in s.scalars(
+            select(DeliveryRow).where(DeliveryRow.job_key == job_key, DeliveryRow.kind == AS_BUILTS)
+        )
+    ]
+    out += [
+        (r.decided_at, (r.effective_at or r.decided_at).astimezone(BUSINESS_TZ).date())
+        for r in s.scalars(
+            select(DecisionRow).where(
+                DecisionRow.job_key == job_key, DecisionRow.action == RECEIVE_AS_BUILTS
+            )
+        )
+    ]
+    return out
+
+
+def record_construction(
+    sessions: sessionmaker[Session],
+    new: NewConstruction,
+    seen_event_id: int | None,
+    rules: ConstructionRules,
+) -> ConstructionResult:
+    """Append one construction step. Inside the lock it checks that nobody recorded a step on this job
+    since the person looked (`seen_event_id`), that the step still fits the job's record, and that a
+    repeat of the same request adds nothing. Raises Conflict, or ConstructionError with a message."""
+    with sessions.begin() as s:
+        _lock(s)
+        again = s.scalar(
+            select(ConstructionEventRow.id).where(ConstructionEventRow.request_id == new.request_id)
+        )
+        if again is not None:
+            return ConstructionResult(again, repeated=True)
+        rows = list(
+            s.scalars(
+                select(ConstructionEventRow)
+                .where(ConstructionEventRow.job_key == new.job_key)
+                .order_by(ConstructionEventRow.id)
+            )
+        )
+        latest = rows[-1].id if rows else None
+        if (latest or None) != (seen_event_id or None):
+            raise Conflict(new.job_key)
+        events = [_construction_event(r) for r in rows]
+        rec = check_event(
+            events,
+            _job_receipts(s, new.job_key),
+            rules,
+            new.kind,
+            reason_category=new.reason_category,
+            routing=new.routing,
+        )
+        cycle = (rec.cycle if rec else 0) + (1 if new.kind == C_FIELD_CHANGE else 0)
+        row = ConstructionEventRow(
+            **{
+                **new.__dict__,
+                "recorded_at": new.recorded_at.replace(microsecond=0),
+                "effective_at": new.effective_at.replace(microsecond=0)
+                if new.effective_at
+                else None,
+            },
+            cycle=cycle,
+        )
+        s.add(row)
+        s.flush()
+        event_id = row.id
+    log.info("construction recorded id=%s job=%s kind=%s", event_id, new.job_id, new.kind)
+    return ConstructionResult(event_id)

@@ -138,3 +138,13 @@ The plan that follows from these is `docs/PLAN.md`.
   permitting alone own these, with the engineer only as cover? Should a covering engineer ever record them?
 * **Unmatched deliveries.** Cases wait on the To-do page with no resolution step until task 10. Who owns matching them, and
   should an ID that matches several live rows ever be matched automatically?
+
+## Construction and field changes (task 07)
+
+* **Do GDBs run in parallel with construction?** The pilot treats GDB and as-built receipt as evidence for closeout, not as a separate stage the vendor holds. If GDBs are requested at issuance and arrive during construction, the as-built receipt may legitimately precede the last field change; confirm whether that receipt should count.
+* **What evidence permits closeout?** The pilot requires the explicit closeout action plus an as-built receipt entered after the current cycle began (`construction.closeout_evidence: receipt_in_cycle`). Alternatives: any receipt, a manager sign-off, or the Light Plan export showing as-builts. Set `explicit` in `rules.yaml` to require only the action.
+* **Which field-change categories need a new permit?** Supplement is routed to refiling, addendum to resume, redesign and other make the engineer choose. Confirm the categories, their labels and whether a supplement may ever resume directly.
+* **Where does a rejected supplement go?** Back to engineering review (default) or straight back to construction (`supplement_rejected_goes_to`).
+* **Who may record construction once non-engineers have access?** Pilot: the assigned engineer and managers. Confirm whether permitting should record supplement filings themselves.
+* **Should open construction ever count as late?** The defaults give in-construction work a 180 day clock, review two business days, supplement filing seven days and the authority 45 days. These are placeholders.
+

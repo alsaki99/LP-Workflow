@@ -210,7 +210,8 @@ def test_every_engineer_is_primary_on_a_market_with_open_jobs(built):
 
 def test_every_route_stop_is_represented(built):
     stages = {w.stage for w in built["view"].work_items}
-    assert set(STAGE_IDS) | {COMPLETE} <= stages
+    # Construction is reached only through an LP Flow construction record, which an export never has
+    assert (set(STAGE_IDS) - {"construction"}) | {COMPLETE} <= stages
 
 
 def test_most_engineer_items_are_on_time_but_some_are_late(built):

@@ -120,3 +120,25 @@ rules:
     action: Closed
     age_basis: none
 # Anything unmatched (including Pending Executed SOW) goes to needs_look.
+
+construction:                  # field changes after issuance (docs/implementation/07-construction.md)
+  enabled: true
+  engineer_records: true       # the job's responsible engineer may record construction events
+  # How a field change's engineering review may be routed: resume (straight back to construction),
+  # refile (a supplement goes back to permitting) or ask (the engineer must choose and say so).
+  reasons:
+    - {id: redesign, label: Redesign, route: ask}
+    - {id: supplement, label: Supplement, route: refile}
+    - {id: addendum, label: Addendum, route: resume}
+    - {id: other, label: Other, route: ask}
+  # Closeout always needs an explicit action. receipt_in_cycle also needs an as-built receipt entered
+  # and dated after this cycle began; an older receipt never closes a new cycle. (QUESTIONS.md: GDBs
+  # and closeout evidence are still open, so the pilot keeps the conservative choice.)
+  closeout_evidence: receipt_in_cycle
+  supplement_rejected_goes_to: field_review   # or: resume
+  states:                      # whose move each state is, what is needed, and when it is late
+    in_construction: {court: engineer, action: "Construction in progress: record a field change or the as-built receipt", stale_days: 180}
+    closeout_ready: {court: engineer, action: "As-builts received: confirm closeout", stale_days: 5, age_unit: business_days}
+    field_review: {court: engineer, action: "Review the field change", stale_days: 2, age_unit: business_days}
+    refile_ready: {court: permitting, action: "Submit the supplement for permitting", stale_days: 7}
+    refile_submitted: {court: authority, action: "Awaiting authority decision on the supplement", stale_days: 45}

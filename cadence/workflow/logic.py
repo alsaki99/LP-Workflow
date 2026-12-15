@@ -21,7 +21,8 @@ from datetime import UTC, date, datetime, timedelta
 from cadence.core.models import DQIssue, ItemState, Record, WorkItem
 from cadence.core.vocab import DECISION_NOT_IN_EXPORT
 from cadence.rules.aging import add_business_days
-from cadence.rules.config import IntakeRules, Market, MarketMap
+from cadence.rules.config import ConstructionRules, IntakeRules, Market, MarketMap
+from cadence.workflow.construction import eligible_for_construction, work_item_update
 from cadence.workflow.model import (
     APPROVE,
     CONFIRMED,
@@ -42,6 +43,7 @@ from cadence.workflow.model import (
     TARGET_PERMIT_STATUS,
     TARGET_STATUS,
     Assignment,
+    ConstructionRecord,
     Cover,
     Decision,
     Escalation,
@@ -512,6 +514,9 @@ def finish(
     *,
     eligible: dict[str, set[str]] | None = None,
     priority: dict[str, PriorityState] | None = None,
+    construction: dict[str, ConstructionRecord] | None = None,
+    construction_rules: ConstructionRules | None = None,
+    holidays: frozenset[date] = frozenset(),
 ) -> list[WorkItem]:
     """Add reassignments, forecasts, notes, decisions, coverage and re-engineering to each item."""
     chosen = latest_assignments(records.assignments)
@@ -528,6 +533,11 @@ def finish(
     out = []
     for w in work_items:
         it = effective.get(w.job_key)
+        rec = (construction or {}).get(w.job_key)
+        if rec is not None and construction_rules is not None and it is not None:
+            w = _with_construction(
+                w, it, rec, construction_rules, markets, eligible, today, holidays
+            )
         update: dict = {}
         eng = chosen.get((w.job_key, "engineer"))
         if (
@@ -601,6 +611,43 @@ def finish(
             update["escalation_open"] = stage not in ESC_DONE
         out.append(w.model_copy(update=update) if update else w)
     return out
+
+
+def _with_construction(
+    w: WorkItem,
+    it: ItemState,
+    rec: ConstructionRecord,
+    rules: ConstructionRules,
+    markets: MarketMap | None,
+    eligible: dict[str, set[str]] | None,
+    today: date,
+    holidays: frozenset[date],
+) -> WorkItem:
+    """Lay LP Flow's construction record over the Light Plan reading of an issued job. While Light Plan
+    shows the job as issued, an open construction state decides whose move it is. When Light Plan shows
+    something else (held, cancelled, reopened) the record is kept and shown as paused."""
+    if not rules.enabled:
+        return w
+    if not eligible_for_construction(it):
+        if rec.open:
+            return w.model_copy(
+                update={
+                    "construction_state": rec.state,
+                    "construction_cycle": rec.cycle,
+                    "construction_paused": True,
+                }
+            )
+        return w
+    if not rec.open:  # closed out: Light Plan's own reading applies again
+        return w.model_copy(
+            update={"construction_state": rec.state, "construction_cycle": rec.cycle}
+        )
+    people = list(markets.engineers_for(w.market)) if markets is not None else []
+    if rec.owner and (eligible is None or rec.owner in eligible["engineer"]):
+        people = [rec.owner] + [p for p in people if p != rec.owner]
+    return w.model_copy(
+        update=work_item_update(w, rec, rules, engineers=people, today=today, holidays=holidays)
+    )
 
 
 # ---- re-engineering detected in an export ----------------------------------------------------

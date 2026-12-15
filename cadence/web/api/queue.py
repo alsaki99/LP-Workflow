@@ -39,7 +39,7 @@ def queue(
     ),
     q: str | None = Query(None, description="Text in the job ID, town, vendor or permit number"),
     court: str | None = Query(None, description="Managers: any court. Others: within the tab"),
-    stage: str | None = Query(None, description="One of the six route stops"),
+    stage: str | None = Query(None, description="One of the seven route stops"),
     engineer: str | None = Query(None, description="Managers: one engineer's user ID"),
     project: str | None = Query(None, description="Job ID part 2, for example A01"),
     segment: str | None = Query(None, description="Job ID part 3; 4 finds 004"),

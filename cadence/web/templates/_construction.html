@@ -1,0 +1,98 @@
+{% from "_macros.html" import icon, job_form_error %}
+{# Construction and post-issuance rework: LP Flow's own record beside Light Plan's statuses. #}
+{% set con = construction %}
+{% if con.shown %}
+{% macro con_option(kind, label) %}
+    {% set panel = 'construction_' ~ kind %}
+    {% set draft = form_error if form_error and form_error.panel == panel else none %}
+    {% set typed = draft.values if draft else {} %}
+    <details class="stage-option" name="job-stage-action" data-stage-action="{{ panel }}"{% if draft %} open{% endif %}>
+      <summary>
+        <span class="stage-option-icon">{{ icon('pencil-ruler' if kind == 'field_change' else 'list-checks') }}</span>
+        <span class="stage-option-label">
+          <strong>{{ label }}</strong>
+          <span>{% if kind == 'field_change' %}Opens a rework cycle{% elif kind == 'review' %}Decide where the change goes next{% elif kind == 'closeout' %}Explicit action; nothing closes on its own{% elif kind == 'start' %}Marks the issued job as in construction{% else %}Happened outside LP Flow{% endif %}</span>
+        </span>
+        <span class="stage-option-chevron">{{ icon('chevron-right') }}</span>
+      </summary>
+      <form class="act-card stage-form" method="post" action="/items/{{ w.job_key|urlq }}/construction">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <input type="hidden" name="action" value="{{ kind }}">
+        <input type="hidden" name="request_id" value="{{ record.request_id }}">
+        <input type="hidden" name="seen_construction" value="{{ con.seen }}">
+        <input type="hidden" name="back" value="{{ back.url }}">
+        {% if draft %}{{ job_form_error(draft) }}{% endif %}
+        {% if kind == 'field_change' %}
+        <p class="muted small">Light Plan keeps showing the permit as issued. This opens a rework cycle in LP Flow; the original issuance and permit history stay as they are.</p>
+        <label for="cn-reason">Reason category
+          <select id="cn-reason" name="reason_category" required>
+            <option value="">Choose a category</option>
+            {% for rid, rlabel in con.reasons %}<option value="{{ rid }}"{% if typed.get('reason_category') == rid %} selected{% endif %}>{{ rlabel }}</option>{% endfor %}
+          </select></label>
+        <label for="cn-detail">What changed
+          <textarea id="cn-detail" name="detail" rows="3" maxlength="1000" required>{{ typed.get('detail', '') }}</textarea></label>
+        <label for="cn-rev">Revision
+          <input id="cn-rev" type="text" name="revision" value="{{ typed.get('revision', '') }}" maxlength="120" required></label>
+        <label for="cn-source">Where it came from
+          <input id="cn-source" type="text" name="source" value="{{ typed.get('source', '') }}" maxlength="120" placeholder="Field crew, inspector, customer" required></label>
+        <label for="cn-owner">Owner
+          <select id="cn-owner" name="owner">
+            {% for uid, name in con.engineers %}<option value="{{ uid }}"{% if (typed.get('owner') or con.default_owner) == uid %} selected{% endif %}>{{ name }}</option>{% endfor %}
+          </select></label>
+        <label for="cn-ref">Associated file or reference (optional)
+          <input id="cn-ref" type="text" name="reference" value="{{ typed.get('reference', '') }}" maxlength="120"></label>
+        {% elif kind == 'review' %}
+        <p class="muted small">Engineering has reviewed the field change{% if con.record and con.record.reason_category %} ({{ con.reason_labels.get(con.record.reason_category, con.record.reason_category) }}){% endif %}. {% if con.route_fixed %}This category settles the route.{% else %}This category does not settle the route, so choose it here; the choice is recorded.{% endif %}</p>
+        <label for="cn-route">Where it goes next
+          <select id="cn-route" name="routing" required>
+            {% if not con.route_fixed %}<option value="">Choose where it goes</option>{% endif %}
+            {% for rid, rlabel in con.routes %}<option value="{{ rid }}"{% if typed.get('routing') == rid %} selected{% endif %}>{{ rlabel }}</option>{% endfor %}
+          </select></label>
+        <label for="cn-note-{{ kind }}">Note (optional)
+          <textarea id="cn-note-{{ kind }}" name="detail" rows="2" maxlength="1000">{{ typed.get('detail', '') }}</textarea></label>
+        {% elif kind in ['supplement_submitted', 'supplement_issued', 'supplement_rejected'] %}
+        <p class="muted small">{{ user.name }} records this for the permit authority. The history shows both.</p>
+        <label for="cn-ref-{{ kind }}">Permit or authority reference
+          <input id="cn-ref-{{ kind }}" type="text" name="reference" value="{{ typed.get('reference', '') }}" maxlength="120" required></label>
+        <label for="cn-note-{{ kind }}">{{ 'Why it was rejected' if kind == 'supplement_rejected' else 'Note (optional)' }}
+          <textarea id="cn-note-{{ kind }}" name="detail" rows="2" maxlength="1000"{% if kind == 'supplement_rejected' %} required{% endif %}>{{ typed.get('detail', '') }}</textarea></label>
+        {% else %}
+        <label for="cn-note-{{ kind }}">Note (optional)
+          <textarea id="cn-note-{{ kind }}" name="detail" rows="2" maxlength="1000">{{ typed.get('detail', '') }}</textarea></label>
+        {% endif %}
+        <label for="cn-date-{{ kind }}">Date it happened
+          <input id="cn-date-{{ kind }}" type="date" name="effective_on" value="{{ typed.get('effective_on') or record.today }}" max="{{ record.today }}" required></label>
+        <button class="btn btn-primary" type="submit" data-once>{{ label }} {{ icon('chevron-right') }}</button>
+      </form>
+    </details>
+{% endmacro %}
+<section class="stage-actions construction-panel" aria-labelledby="con-h">
+  <h2 id="con-h" tabindex="-1">Construction and field changes</h2>
+  {% if con.record %}
+  <p class="construction-state"><strong>{{ con.state_label }}</strong>{% if con.record.cycle %} (field change {{ con.record.cycle }}){% endif %}. {{ w.action if w.construction_state and not w.construction_paused else '' }}</p>
+  {% if w.construction_paused %}<div class="alert alert-info" role="status">{{ icon('clock') }}<div>The record is kept but paused while Light Plan does not show this job as issued.</div></div>{% endif %}
+  {% else %}
+  <p class="muted">Light Plan shows the permit issued. LP Flow has no construction record for this job yet, so it keeps its Light Plan reading. Record construction or a field change to track it here.</p>
+  {% endif %}
+  {% if con.block and not w.construction_paused %}<p class="muted">{{ con.block }}</p>{% endif %}
+  {% if con.kinds %}
+  <div class="stage-options">
+  {% for kind, label in con.kinds %}{{ con_option(kind, label) }}{% endfor %}
+  </div>
+  {% elif con.can and not con.block and con.record and con.record.open %}<p class="muted small">Nothing to record on this job right now.</p>
+  {% endif %}
+  {% if con.closeout_hint %}<p class="muted small">{{ con.closeout_hint }}</p>{% endif %}
+  {% if con.cycles %}
+  <div class="table-wrap" tabindex="0" role="region" aria-label="Construction cycles"><table class="grid dense">
+    <caption class="sr-only">Construction cycles, newest first</caption>
+    <thead><tr><th scope="col">Cycle</th><th scope="col">Step</th><th scope="col">When</th><th scope="col">By</th><th scope="col">Detail</th></tr></thead>
+    <tbody>
+    {% for cy in con.cycles %}{% for e in cy.events|reverse %}
+    <tr><td>{{ 'Original construction' if cy.number == 0 else 'Field change ' ~ cy.number }}</td>
+      <td><strong>{{ con.past[e.kind] }}</strong></td><td class="nowrap">{{ e.effective_at|datetime if e.effective_at else e.recorded_at|datetime }}</td>
+      <td>{{ con.names.get(e.actor, e.actor) }}</td><td>{{ con.event_text[e.id] or 'No detail' }}</td></tr>
+    {% endfor %}{% endfor %}
+    </tbody></table></div>
+  {% endif %}
+</section>
+{% endif %}
