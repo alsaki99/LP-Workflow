@@ -214,7 +214,9 @@ def test_back_returns_to_the_same_tab_filters_and_page(client):
         )
         .text
     )
-    assert 'href="/?tab=waiting&amp;stale=hide&amp;page=1"' in html and "Back to the list" in html
+    assert (
+        'href="/?tab=waiting&amp;stale=hide&amp;page=1#row-' in html and "Back to results" in html
+    )
 
 
 @pytest.mark.parametrize(
@@ -232,14 +234,18 @@ def test_back_returns_to_the_same_tab_filters_and_page(client):
 def test_back_link_only_ever_points_inside_the_app(client, ref, expect):
     key = keys(client, MANAGER, "court=engineer")[0]
     html = as_user(client, MANAGER).get(f"/items/{enc(key)}", headers={"referer": ref}).text
-    assert f'<p class="crumb"><a {expect}' in html
+    # a link to the list also names the row to return to (#row-N)
+    assert f'<p class="crumb"><a {expect[:-1]}' in html
+    assert re.search(r'<p class="crumb"><a href="[^"#]*(#row-\d+)?" class="back-results"', html)
 
 
 def test_from_parameter_is_validated_too(client):
     key = keys(client, MANAGER, "court=engineer")[0]
     for bad in ("//evil.example", "https://evil.example/", "/admin/imports", "javascript:alert(1)"):
         html = as_user(client, MANAGER).get(f"/items/{enc(key)}?from={quote(bad, safe='')}").text
-        assert '<p class="crumb"><a href="/">' in html, bad
+        assert re.search(
+            r'<p class="crumb"><a href="/(#row-\d+)?" class="back-results">', html
+        ), bad
 
 
 # ---- Previous and next walk the list you came from -------------------------------------------

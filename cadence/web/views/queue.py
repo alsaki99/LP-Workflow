@@ -2,13 +2,13 @@
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, Form, Request
 from fastapi.responses import RedirectResponse
 
 from cadence.core.models import User
 from cadence.core.vocab import COURT_LABELS, ENG_STATUSES, PERMIT_STATUSES
 from cadence.rules.stages import COMPLETE, STAGES
-from cadence.web.deps import AppContext, ctx, current_user, optional_user
+from cadence.web.deps import AppContext, check_csrf, ctx, current_user, optional_user
 from cadence.web.queries import (
     QueueFilters,
     markets_of,
@@ -21,6 +21,7 @@ from cadence.web.rendering import render
 from cadence.web.reporting import wants_csv
 from cadence.web.views.completed import completed_work
 from cadence.web.views.export import export_queue
+from cadence.web.views.items import back_link
 
 router = APIRouter(include_in_schema=False)
 
@@ -150,3 +151,24 @@ def my_list(
             "names": names,
         },
     )
+
+
+@router.post("/preferences/density")
+def set_density(
+    request: Request,
+    density: str = Form(""),
+    back: str = Form(""),
+    csrf: str = Form(""),
+    user: User = Depends(current_user),
+):
+    """Remember compact or comfortable rows for this viewer, then return to the same page."""
+    check_csrf(request, csrf)
+    response = RedirectResponse(back_link(request, "/", return_to=back)["url"], status_code=303)
+    response.set_cookie(
+        "lpf_density",
+        "compact" if density == "compact" else "comfortable",
+        max_age=60 * 60 * 24 * 365,
+        samesite="lax",
+        path="/",
+    )
+    return response

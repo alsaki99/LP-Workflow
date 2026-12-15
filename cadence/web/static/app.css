@@ -599,6 +599,62 @@ a.stale-pill:hover { outline: 2px solid var(--redline); }
   .table-wrap.sticky-head { overflow: visible; }
 }
 
+/* ---- Review workspace: list, review pane, density ------------------------------------ */
+.queue-tools { flex-wrap: wrap; align-items: center; }
+.density-toggle { display: inline-flex; gap: .25rem; flex: none; margin-inline-start: auto; }
+.density-toggle .btn[aria-pressed="true"] { background: var(--select-bg); color: var(--select-ink); border-color: var(--primary); }
+.menu-caption { margin: .45rem .6rem .1rem; color: var(--pencil); font-size: var(--fs-xs); font-weight: 650; }
+.priority-tag { display: inline-flex; align-items: center; gap: .25rem; margin-inline-start: .5rem; padding: 0 .5rem; border-radius: var(--r-pill); background: var(--redline-soft); color: var(--redline); font-size: var(--fs-xs); font-weight: 700; }
+.due { display: inline-flex; flex-wrap: wrap; align-items: center; gap: .15rem .45rem; }
+.job-link { font-weight: 650; text-decoration: none; overflow-wrap: anywhere; }
+.job-link:hover { text-decoration: underline; }
+.grid tbody tr.is-selected { background: var(--select-bg); box-shadow: inset 3px 0 0 var(--primary); }
+.handled-tag { color: var(--pencil); font-style: italic; }
+.review-pane { display: none; }
+.pane-id { display: none; }
+.pane-body { display: block; }
+.pane-head { position: sticky; top: 0; z-index: 3; display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: .5rem .8rem; padding: .85rem 1rem; background: var(--sheet); border-bottom: 1px solid var(--rule); }
+.pane-identity { min-width: 0; }
+.pane-identity h2 { font-size: var(--fs-lg); overflow-wrap: anywhere; }
+.pane-identity h2:focus-visible { outline-offset: 3px; }
+.pane-tools { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; }
+.pane-section { margin: .8rem 1rem; }
+.pane-more { font-size: var(--fs-sm); }
+.pane-body .review-summary, .pane-body .stage-actions, .pane-body .section { margin-inline: 1rem; }
+.pane-body .stage-options { grid-template-columns: minmax(0, 1fr); }
+.pane-body .section h2 { font-size: var(--fs-lg); }
+.review-summary { margin: .9rem 0 1.1rem; }
+.job-sheet .review-summary { margin: 0 1.5rem 1.25rem; }
+.review-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .65rem 1.2rem; margin: 0; }
+.review-facts > div { min-width: 0; }
+.review-facts dt { color: var(--pencil); font-size: var(--fs-xs); font-weight: 600; }
+.review-facts dd { margin: .1rem 0 0; overflow-wrap: anywhere; }
+.review-done { margin: 0; }
+.review-done-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin: .55rem 0 0; }
+.more-actions { margin-top: .7rem; }
+.more-actions > summary { display: inline-flex; align-items: center; min-height: 2.4rem; padding: .3rem .8rem; border: 1px solid var(--rule-strong); border-radius: var(--r-control); background: var(--sheet); cursor: pointer; font-weight: 600; font-size: var(--fs-sm); }
+.more-actions[open] > summary { margin-bottom: .65rem; }
+.empty-routes { display: flex; flex-wrap: wrap; justify-content: center; gap: .5rem; }
+@media (min-width: 1024px) {
+  .review-split.has-pane { display: grid; grid-template-columns: minmax(0, 1fr) minmax(25rem, 34rem); gap: 1.1rem; align-items: start; }
+  .review-split .review-pane:not([hidden]) { display: block; position: sticky; top: calc(var(--top-height) + .5rem); max-height: calc(100vh - var(--top-height) - 1rem); overflow-y: auto; background: var(--sheet); border: 1px solid var(--rule); border-radius: var(--r-data); }
+  /* With the pane open the list narrows to project, due date and next action; the ID moves under the project. */
+  .has-pane .col-received, .has-pane .col-holder, .has-pane .col-eng, .has-pane .col-id { display: none; }
+  .has-pane .pane-id { display: block; font-family: var(--font-data); }
+  .review-split.has-pane { grid-template-columns: minmax(0, 1fr) minmax(23rem, 31rem); }
+  .review-split .review-pane:not([hidden]) { z-index: 4; }
+}
+@media (max-width: 720px) {
+  .crumb a.back-results { display: inline-flex; min-height: 2.75rem; align-items: center; font-weight: 600; }
+  .density-toggle { margin-inline-start: 0; }
+  .review-facts { grid-template-columns: minmax(0, 1fr); }
+  .job-sheet .review-summary { margin-inline: .8rem; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .review-pane:not([hidden]) { animation: page-in var(--duration) var(--ease) both; }
+  .grid tbody tr { transition: background var(--duration) var(--ease); }
+}
+
 /* ---- Print: an engineer may print a list ---------------------------------------------- */
 @media print {
   .print-only { display: block; margin: 0 0 0.75rem; font-size: 0.8rem; }

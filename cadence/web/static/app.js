@@ -1,28 +1,28 @@
 /* LP-Workflow: progressive enhancement only. Every page works without this file.
-   No dependencies, no network calls, nothing stored but the density choice. */
+   No dependencies, no network calls, the only thing kept is the row density, in a cookie. */
 (function () {
   "use strict";
 
-  var DENSITY_KEY = "cadence.density";
   var root = document.documentElement;
   root.classList.add("js");
 
-  function readDensity() {
-    try { return window.localStorage.getItem(DENSITY_KEY); } catch (e) { return null; }
-  }
-  function writeDensity(v) {
-    try { window.localStorage.setItem(DENSITY_KEY, v); } catch (e) { /* private mode: ignore */ }
-  }
-  function applyDensity(v) {
+  // Row density is kept in a cookie (the server also reads it, so the page renders right the first
+  // time). The buttons are a plain form that works without scripts; this only skips the reload.
+  function applyDensity(form, v) {
     root.classList.toggle("compact-rows", v === "compact");
-    var btn = document.getElementById("density");
-    if (btn) {
-      btn.setAttribute("aria-pressed", v === "compact" ? "true" : "false");
-      var label = btn.querySelector("[data-label]");
-      if (label) { label.textContent = v === "compact" ? "Comfortable rows" : "Compact rows"; }
-    }
+    form.querySelectorAll("button[name=density]").forEach(function (b) {
+      b.setAttribute("aria-pressed", b.value === v ? "true" : "false");
+    });
   }
-  applyDensity(readDensity());
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest ? e.target.closest("[data-density-form] button[name=density]") : null;
+    if (!b) { return; }
+    e.preventDefault();
+    try {
+      document.cookie = "lpf_density=" + b.value + "; path=/; max-age=31536000; samesite=lax";
+    } catch (err) { /* cookies blocked: the form still works */ }
+    applyDensity(b.form, b.value);
+  });
 
   // Keep the menu visible at desktop sizes and let the native disclosure handle narrow screens.
   var navigation = document.querySelector("details.nav-disclosure");
@@ -37,11 +37,6 @@
   document.addEventListener("click", function (e) {
     var t = e.target.closest ? e.target.closest("button, a") : null;
     if (!t) { return; }
-    if (t.id === "density") {
-      var next = root.classList.contains("compact-rows") ? "comfortable" : "compact";
-      writeDensity(next);
-      applyDensity(next);
-    }
     if (t.hasAttribute("data-copy")) {
       var text = t.getAttribute("data-copy");
       var done = function () {
@@ -86,23 +81,142 @@
     });
   });
 
-  document.querySelectorAll("form[data-custom-reason]").forEach(function (form) {
-    var reason = form.elements.reason_code;
-    if (!reason) { return; }
-    var note = form.elements.reason_text;
-    var label = form.querySelector("[data-custom-reason-label]");
-    function syncReason() {
-      var custom = reason.value === "other";
-      note.required = custom;
-      note.setCustomValidity(custom && note.value && !note.value.trim() ? "Enter the reason for this update." : "");
-      label.textContent = custom ? "Details (required)" : "Details (optional)";
-    }
-    reason.addEventListener("change", syncReason);
-    note.addEventListener("input", syncReason);
-    syncReason();
+  function initForms(scope) {
+    scope.querySelectorAll("form[data-custom-reason]").forEach(function (form) {
+      var reason = form.elements.reason_code;
+      if (!reason) { return; }
+      var note = form.elements.reason_text;
+      var label = form.querySelector("[data-custom-reason-label]");
+      function syncReason() {
+        var custom = reason.value === "other";
+        note.required = custom;
+        note.setCustomValidity(custom && note.value && !note.value.trim() ? "Enter the reason for this update." : "");
+        label.textContent = custom ? "Details (required)" : "Details (optional)";
+      }
+      reason.addEventListener("change", syncReason);
+      note.addEventListener("input", syncReason);
+      syncReason();
+    });
+    var formError = scope.querySelector("[data-job-form-error]");
+    if (formError) { formError.focus(); }
+  }
+  initForms(document);
+
+  // A save is confirmed once: the button is spent as soon as the form is sent.
+  document.addEventListener("submit", function (e) {
+    var form = e.target;
+    if (!form.querySelector || !form.querySelector("[data-once]")) { return; }
+    if (form.getAttribute("data-busy")) { e.preventDefault(); return; }
+    form.setAttribute("data-busy", "1");
+    window.setTimeout(function () {
+      form.querySelectorAll("[data-once]").forEach(function (b) { b.setAttribute("aria-disabled", "true"); b.classList.add("is-disabled"); });
+    }, 0);
   });
-  var formError = document.querySelector("[data-job-form-error]");
-  if (formError) { formError.focus(); }
+
+  // Review pane (wide screens): a job opens beside the list. The pane is the same server-rendered
+  // partial the full job page is built from, so every link and form also works with no script.
+  var split = document.querySelector("[data-review-split]");
+  var pane = document.getElementById("review-pane");
+  var wide = window.matchMedia("(min-width: 1024px)");
+  var paneReady = !!(split && pane && window.fetch && window.history && window.history.pushState && window.URL);
+  function paneRequest(href) {
+    var u = new URL(href, window.location.href);
+    u.searchParams.set("pane", "1");
+    return u.pathname + u.search;
+  }
+  function fullHref(href) {
+    var u = new URL(href, window.location.href);
+    u.searchParams.delete("pane");
+    return u.pathname + u.search;
+  }
+  function markSelected(rowId) {
+    document.querySelectorAll("table.grid[data-rows] tbody tr").forEach(function (tr) {
+      var on = tr.id === rowId;
+      tr.classList.toggle("is-selected", on);
+      if (on) { tr.setAttribute("aria-current", "true"); } else { tr.removeAttribute("aria-current"); }
+    });
+  }
+  function showPane(html, focus) {
+    pane.innerHTML = html;
+    pane.hidden = false;
+    split.classList.add("has-pane");
+    initForms(pane);
+    var body = pane.querySelector(".pane-body");
+    markSelected(body ? body.getAttribute("data-row") : "");
+    pane.scrollTop = 0;
+    if (focus && !pane.querySelector("[data-job-form-error]")) {
+      var title = pane.querySelector("#pane-title");
+      if (title) { title.focus({ preventScroll: true }); }
+    }
+  }
+  function closePane(push) {
+    var row = pane.querySelector(".pane-body") ? pane.querySelector(".pane-body").getAttribute("data-row") : "";
+    pane.hidden = true;
+    pane.innerHTML = "";
+    split.classList.remove("has-pane");
+    markSelected("");
+    if (push) { window.history.pushState({ list: true }, "", split.getAttribute("data-list-url")); }
+    var link = row && document.getElementById(row) ? document.getElementById(row).querySelector("a") : null;
+    if (link) { link.focus({ preventScroll: true }); }
+  }
+  function loadPane(href, push) {
+    return window.fetch(paneRequest(href), { credentials: "same-origin", headers: { "X-Requested-With": "fetch" } })
+      .then(function (r) { return r.text().then(function (t) { return { ok: r.ok, text: t }; }); })
+      .then(function (res) {
+        if (!res.ok) { window.location.href = fullHref(href); return; }  // the full page explains the problem
+        showPane(res.text, true);
+        if (push) { window.history.pushState({ pane: true }, "", fullHref(href)); }
+      })
+      .catch(function () { window.location.href = fullHref(href); });
+  }
+  if (paneReady) {
+    document.addEventListener("click", function (e) {
+      var a = e.target.closest ? e.target.closest("a[data-pane-link]") : null;
+      if (a && wide.matches && e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
+        e.preventDefault();
+        loadPane(a.href, true);
+        return;
+      }
+      var close = e.target.closest ? e.target.closest("[data-pane-close]") : null;
+      if (close) { closePane(true); }
+    });
+    pane.addEventListener("submit", function (e) {
+      var form = e.target;
+      e.preventDefault();
+      if (form.getAttribute("data-pane-busy")) { return; }
+      form.setAttribute("data-pane-busy", "1");
+      var body = pane.querySelector(".pane-body");
+      var rowId = body ? body.getAttribute("data-row") : "";
+      window.fetch(form.getAttribute("action"), { method: "POST", body: new FormData(form), credentials: "same-origin", headers: { "X-Requested-With": "fetch" } })
+        .then(function (r) { return r.text().then(function (t) { return { ok: r.ok, url: r.url, text: t }; }); })
+        .then(function (res) {
+          if (res.text.indexOf("pane-body") === -1) { window.location.href = body ? body.getAttribute("data-full-url") : window.location.href; return; }
+          showPane(res.text, true);
+          if (res.ok && res.url.indexOf("/items/") !== -1) {
+            window.history.pushState({ pane: true }, "", fullHref(res.url));
+            var tr = rowId ? document.getElementById(rowId) : null;
+            if (tr && !tr.querySelector(".handled-tag")) {
+              tr.classList.add("is-handled");
+              var cell = tr.querySelector("td");
+              if (cell) {
+                var tag = document.createElement("span");
+                tag.className = "sub waiting-on handled-tag";
+                tag.textContent = "Updated, no longer on this list after a refresh";
+                cell.appendChild(tag);
+              }
+            }
+          }
+        })
+        .catch(function (err) { window.console.error("pane submit failed", err); form.removeAttribute("data-pane-busy"); form.submit(); });
+    });
+    pane.addEventListener("keydown", function (e) {
+      if (e.key === "Escape" && !typing(e.target)) { closePane(true); }
+    });
+    window.addEventListener("popstate", function () {
+      if (window.location.pathname.indexOf("/items/") === 0 && wide.matches) { loadPane(window.location.pathname + window.location.search, false); }
+      else if (!pane.hidden) { closePane(false); }
+    });
+  }
 
   // Keyboard: j/k move through rows, Enter or o opens, / searches, ? shows help.
   var rows = Array.prototype.slice.call(document.querySelectorAll("table.grid[data-rows] tbody tr"));
@@ -137,7 +251,7 @@
     }
     else if ((e.key === "o") && rows[current]) {
       var a = rows[current].querySelector("a");
-      if (a) { window.location.href = a.href; }
+      if (a) { a.click(); }
     }
     else if (e.key === "/") {
       var q = document.getElementById("find-q") || document.getElementById("find-main") || document.getElementById("q");

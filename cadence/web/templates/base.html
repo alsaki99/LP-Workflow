@@ -11,7 +11,7 @@
 <a href="{{ href }}"{% if active %} aria-current="page"{% endif %}>{{ icon(glyph) }}{{ label }}{% if count %} <span class="count">{{ count }}</span>{% endif %}</a>
 {% endmacro %}
 <!doctype html>
-<html lang="en">
+<html lang="en"{% if density == 'compact' %} class="compact-rows"{% endif %}>
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">

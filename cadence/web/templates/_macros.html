@@ -3,9 +3,9 @@
 {%- endmacro %}
 
 {# A job ID with its structure visible: the market leads, the rest recedes. #}
-{% macro jid(key, link=false, title=none, href=none) -%}
+{% macro jid(key, link=false, title=none, href=none, pane=false) -%}
 {% set p = key|jid -%}
-{% if link %}<a class="jid" href="{{ href or ('/items/' ~ (key|urlq)) }}">{% else %}<span class="jid">{% endif -%}
+{% if link %}<a class="jid" href="{{ href or ('/items/' ~ (key|urlq)) }}"{% if pane %} data-pane-link{% endif %}>{% else %}<span class="jid">{% endif -%}
 {% if title %}<span class="job-name">{{ title }}</span>{% endif -%}
 <span class="jid-m">{{ p.market }}</span><span class="jid-r">{% for part in p.parts %}.<wbr>{{ part }}{% endfor %}</span>
 {%- if p.dup %} <span class="jid-dup">duplicate row {{ p.dup }}</span>{% endif -%}
@@ -13,8 +13,8 @@
 {%- endmacro %}
 
 {# Priority One: a red flag and the words. Late (amber clock) can show beside it. #}
-{% macro priority_tag() -%}
-<span class="priority-tag">{{ icon('flag') }}Priority One</span>
+{% macro priority_tag(w=none) -%}
+{% if w is none or w.priority_one|default(false) %}<span class="priority-tag">{{ icon('flag') }}Priority One</span>{% endif %}
 {%- endmacro %}
 
 {# The visible on/off control for Priority One. Managers and admins only; the server checks again. #}
@@ -119,4 +119,43 @@
   </li>
   {% endfor %}
 </ol>
+{%- endmacro %}
+
+
+{# The date a job is due, with a separate Late label when it is past due. #}
+{% macro due_info(w) -%}
+{% set d = w.redline_due or w.vendor_forecast or w.due_on %}
+<span class="due">{% if d %}{{ d|date }}{% else %}<span class="muted">No date</span>{% endif %}{% if w.is_stale %}<span class="stale-tag">{{ icon('flag') }}Late</span>{% endif %}</span>
+{%- endmacro %}
+
+{# Previous and Next through the filtered list. In the review pane the links load in place. #}
+{% macro stepper(steps, back, pane=false) -%}
+<nav class="stepper" aria-label="Move through this list">
+  {% if steps.prev %}<a class="btn btn-sm" rel="prev" href="/items/{{ steps.prev|urlq }}?from={{ back.url|urlq }}"{% if pane %} data-pane-link{% endif %}>{{ icon('chevron-left') }}Previous</a>{% else %}<span class="btn btn-sm is-disabled" aria-disabled="true">{{ icon('chevron-left') }}Previous</span>{% endif %}
+  <span class="pager-info">Job {{ steps.pos }} of {{ steps.n }}</span>
+  {% if steps.next %}<a class="btn btn-sm" rel="next" href="/items/{{ steps.next|urlq }}?from={{ back.url|urlq }}"{% if pane %} data-pane-link{% endif %}>Next{{ icon('chevron-right') }}</a>{% else %}<span class="btn btn-sm is-disabled" aria-disabled="true">Next{{ icon('chevron-right') }}</span>{% endif %}
+</nav>
+{%- endmacro %}
+
+{# One download menu for every list. Groups say what each file contains. #}
+{% macro download_menu(groups) -%}
+<details class="list-options download-menu">
+  <summary class="btn">{{ icon('download') }}Download {{ icon('chevron-right') }}</summary>
+  <div class="list-options-panel">
+    {% for caption, links in groups %}
+    <p class="menu-caption">{{ caption }}</p>
+    {% for href, label, glyph in links %}<a class="btn btn-ghost" href="{{ href }}">{{ icon(glyph) }}{{ label }}</a>{% endfor %}
+    {% endfor %}
+  </div>
+</details>
+{%- endmacro %}
+
+{# Compact or comfortable rows. A form, so it works without scripts and is kept for the viewer in a cookie. #}
+{% macro density_toggle(density, back, csrf) -%}
+<form class="density-toggle" method="post" action="/preferences/density" role="group" aria-label="Row density" data-density-form>
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="back" value="{{ back }}">
+  <button class="btn btn-sm" type="submit" name="density" value="comfortable" aria-pressed="{{ 'true' if density != 'compact' else 'false' }}">Comfortable</button>
+  <button class="btn btn-sm" type="submit" name="density" value="compact" aria-pressed="{{ 'true' if density == 'compact' else 'false' }}">Compact</button>
+</form>
 {%- endmacro %}

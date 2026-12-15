@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import icon, jid, age, court, pager, work_tabs %}
+{% from "_macros.html" import icon, jid, age, court, pager, work_tabs, priority_tag, due_info, download_menu, density_toggle %}
 {% block title %}{{ 'My list' if not (user.sees_everything and (f.court or f.stage)) else 'Items' }}{% endblock %}
 {% block page_class %}queue-page{% endblock %}
 {% block content %}
@@ -8,6 +8,7 @@
 {% set own = user.has_role('engineer') %}
 {% set who = 'you' if (not user.sees_everything or (own and not f.engineer)) else (engineer_name or 'the engineers') %}
 {% set can_save_view = filtered or f.court == 'any' %}
+{% set here = request.url.path ~ ('?' ~ request.url.query if request.url.query else '') %}
 <div class="page-head">
   <div>
     <h1>{% if f.engineer and engineer_name %}{{ engineer_name }}{% elif manager_view %}{% if f.stage %}{{ stage_names[f.stage] }}{% else %}{{ f.court|court }}{% endif %}{% elif user.sees_everything and not own %}All engineering work{% else %}My list{% endif %}</h1>
@@ -48,15 +49,11 @@
     <input id="q" type="search" name="q" value="{{ f.q or '' }}" placeholder="Search this list" autocomplete="off">
     <button class="btn btn-ghost" type="submit" aria-label="Search this list">{{ icon('search') }}</button>
   </form>
-  <details class="list-options">
-    <summary class="btn">List options {{ icon('chevron-right') }}</summary>
-    <div class="list-options-panel">
-      {% if own %}<a class="btn btn-ghost" href="/export/assigned-light-plan.json">{{ icon('download') }}Light Plan JSON (all assigned)</a>{% endif %}
-      <a class="btn btn-ghost" href="/export/queue.csv?{{ urlencode(params) }}">{{ icon('download') }}Download Light Plan CSV</a>
-      <a class="btn btn-ghost" href="/api/queue?{{ urlencode(params) }}">{{ icon('file-json') }}Open as JSON</a>
-      <button class="btn btn-ghost" type="button" id="density" aria-pressed="false">{{ icon('rows-3') }}<span data-label>Compact rows</span></button>
-    </div>
-  </details>
+  {{ density_toggle(density, here, csrf) }}
+  {% set list_scope = 'This filtered list' if filtered else 'This list' %}
+  {% set groups = [(list_scope, [('/export/queue.csv?' ~ urlencode(params), 'Download Light Plan CSV', 'download'), ('/api/queue?' ~ urlencode(params), 'Open as JSON', 'file-json')])] %}
+  {% if own %}{% set groups = groups + [('All assigned jobs, ignores filters', [('/export/assigned-light-plan.json', 'Light Plan JSON (all assigned)', 'download')])] %}{% endif %}
+  {{ download_menu(groups) }}
 </div>
 
 {% include "_queue_filters.html" %}
@@ -100,24 +97,27 @@
 {% endif %}
 
 {% if rows %}
+<div class="review-split" data-review-split data-list-url="{{ here }}">
+<div class="review-list">
 <div class="table-wrap sticky-head" tabindex="0" role="region" aria-label="Work items">
 <table class="grid stack" data-rows role="table">
   <caption class="sr-only">{{ total }} items, oldest first</caption>
   <thead><tr role="row">
-    <th scope="col">Project / job ID</th><th scope="col">What is needed</th><th scope="col">Vendor</th>
-    {% if f.tab == 'waiting' or user.sees_everything %}<th scope="col">With</th>{% endif %}
-    {% if user.sees_everything %}<th scope="col">Engineer</th>{% endif %}
-    <th scope="col" class="num">Waiting</th>
+    <th scope="col">Project</th><th scope="col" class="col-id">Job ID</th><th scope="col" class="col-holder">Holder</th>
+    {% if user.sees_everything %}<th scope="col" class="col-eng">Engineer</th>{% endif %}
+    <th scope="col" class="col-received">Received</th><th scope="col">Due</th><th scope="col">Next action</th>
   </tr></thead>
   <tbody>
   {% for w in rows %}
-  <tr role="row" class="{% if w.is_stale %}row-stale{% endif %}{% if w.priority_one %} row-priority{% endif %}">
-    <td class="queue-job" data-label="Job ID">{{ jid(w.job_key, true, w.project_title or w.municipality) }}</td>
-    <td data-label="Needed"><span><strong>{{ w.action }}</strong>{% if w.decision_sync == 'pending' %}<span class="sub waiting-on">Decided in LP Flow, waiting for Light Plan</span>{% endif %}{% if w.vendor_forecast %}<span class="sub waiting-on">Vendor's date {{ w.vendor_forecast|date }}</span>{% endif %}{% if w.redline_due %}<span class="sub waiting-on">Due back {{ w.redline_due|date }}</span>{% endif %}{% if w.note %}<span class="sub waiting-on">Note: {{ w.note }}</span>{% endif %}{% if user.id in w.covered_by %}<span class="sub waiting-on">You are covering this market</span>{% endif %}</span><div class="sub">{{ w.status|sentence }}, {{ w.permit_status|permit }}</div></td>
-    <td class="nowrap" data-label="Vendor">{{ w.vendor or 'No vendor' }}</td>
-    {% if f.tab == 'waiting' or user.sees_everything %}<td data-label="With"><span>{{ court(w.court) }}{% if w.waiting_on and w.waiting_on != w.vendor %}<span class="sub waiting-on">{{ w.waiting_on }}</span>{% endif %}</span></td>{% endif %}
-    {% if user.sees_everything %}{% set eng = (w.assignees or w.watchers or [none])[0] %}<td data-label="Engineer">{% if eng %}{{ names.get(eng, eng) }}{% if w.court != 'engineer' %}<span class="sub waiting-on">waiting on others</span>{% endif %}{% elif w.court in ('engineer', 'vendor', 'permitting', 'authority') %}Unassigned{% else %}None{% endif %}</td>{% endif %}
-    <td class="num" data-label="Waiting">{{ age(w) }}</td>
+  {% set open_href = '/items/' ~ (w.job_key|urlq) ~ '?from=' ~ (here|urlq) %}
+  <tr role="row" id="row-{{ w.objectid }}" class="{% if w.is_stale %}row-stale{% endif %}{% if w.priority_one|default(false) %} row-priority{% endif %}">
+    <td class="queue-job" data-label="Project"><a class="job-link" href="{{ open_href }}" data-pane-link><span class="job-name">{{ w.project_title or w.municipality or w.job_key }}</span></a>{{ priority_tag(w) }}<span class="sub waiting-on">{{ w.vendor or 'No vendor' }}</span><span class="sub waiting-on pane-id">{{ w.job_key }}</span></td>
+    <td class="col-id" data-label="Job ID">{{ jid(w.job_key, true, none, open_href, true) }}</td>
+    <td class="col-holder" data-label="Holder"><span>{{ court(w.court) }}{% if w.waiting_on and w.waiting_on != w.vendor %}<span class="sub waiting-on">{{ w.waiting_on }}</span>{% endif %}</span></td>
+    {% if user.sees_everything %}{% set eng = (w.assignees or w.watchers or [none])[0] %}<td class="col-eng" data-label="Engineer">{% if eng %}{{ names.get(eng, eng) }}{% if w.court != 'engineer' %}<span class="sub waiting-on">waiting on others</span>{% endif %}{% elif w.court in ('engineer', 'vendor', 'permitting', 'authority') %}Unassigned{% else %}None{% endif %}</td>{% endif %}
+    <td class="col-received nowrap" data-label="Received">{{ w.received_on|date if w.received_on else 'Not recorded' }}</td>
+    <td class="nowrap" data-label="Due">{{ due_info(w) }}</td>
+    <td data-label="Next action"><span><strong>{{ w.action }}</strong>{% if w.decision_sync == 'pending' %}<span class="sub waiting-on">Decided in LP Flow, waiting for Light Plan</span>{% endif %}{% if w.vendor_forecast %}<span class="sub waiting-on">Vendor's date {{ w.vendor_forecast|date }}</span>{% endif %}{% if w.redline_due %}<span class="sub waiting-on">Due back {{ w.redline_due|date }}</span>{% endif %}{% if w.note %}<span class="sub waiting-on">Note: {{ w.note }}</span>{% endif %}{% if user.id in w.covered_by %}<span class="sub waiting-on">You are covering this market</span>{% endif %}</span><div class="sub">{{ w.status|sentence }}, {{ w.permit_status|permit }}. Waiting <span class="age-n">{{ w.age_days|age(w.age_is_at_least, w.age_unit == 'business_days') }}</span></div></td>
   </tr>
   {% endfor %}
   </tbody>
@@ -125,13 +125,18 @@
 </div>
 <p class="muted small">{{ total }} item{{ 's' if total != 1 }}{% if pages > 1 %}, 50 per page{% endif %}. Press <kbd>?</kbd> for keyboard shortcuts.</p>
 {{ pager(page, pages, params) }}
+</div>
+<aside class="review-pane" id="review-pane" aria-label="Review pane" tabindex="-1" hidden></aside>
+</div>
 {% else %}
 <div class="empty">
   {% if not has_data %}<h2>Nothing imported yet</h2><p>{% if user.has_role('admin') %}Import a Light Plan export to fill this list.{% else %}Ask an admin to import a Light Plan export.{% endif %}</p>
     {% if user.has_role('admin') %}<a class="btn btn-primary" href="/admin/imports">Go to Imports</a>{% endif %}
   {% elif filtered %}<h2>No items match these filters</h2><p>Loosen a filter or clear them all to see the full list.</p>
   {% elif f.tab == 'waiting' %}<h2>All clear</h2><p>None of your jobs are waiting on another team right now.</p>
-  {% else %}<h2>All clear</h2><p>{% if workflow_owned %}New work appears here when a job is assigned or handed to you.{% else %}Jobs appear here when a new export shows work for you.{% endif %}</p>{% endif %}
+    <a class="btn btn-primary" href="?tab=actions">Back to my actions</a>
+  {% else %}<h2>All clear</h2><p>{% if workflow_owned %}New work appears here when a job is assigned or handed to you.{% else %}Jobs appear here when a new export shows work for you.{% endif %}</p>
+    {% if own and not manager_view %}<div class="empty-routes"><a class="btn btn-primary" href="?tab=waiting">See jobs waiting on others ({{ r.tab_counts.waiting }})</a> <a class="btn" href="?tab=completed">Open my completed work</a></div>{% endif %}{% endif %}
 </div>
 {% endif %}
 {% endblock %}
