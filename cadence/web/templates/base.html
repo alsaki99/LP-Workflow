@@ -1,6 +1,6 @@
 {% from "_macros.html" import icon %}
 {% macro brand() %}
-<a class="brand" href="/" aria-label="LP-Workflow home">
+<a class="brand" href="/" aria-label="LP Flow home">
   <span class="brand-mark" aria-hidden="true">
     <svg viewBox="0 0 24 24" focusable="false"><path d="M5 18.5V12l6.8-4v6.5L5 18.5Zm6.8-4V8l7.2-4.2V10.4l-7.2 4.1Z"/><path d="M11.8 20.2v-2.8l7.2-4.2V16l-7.2 4.2Z"/></svg>
   </span>
@@ -16,7 +16,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light dark">
-  <title>{% block title %}LP-Workflow{% endblock %} - LP-Workflow</title>
+  <title>{% block title %}LP Flow{% endblock %} - LP Flow</title>
   <link rel="preload" href="/static/fonts/ibm-plex-sans-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="{{ asset('tokens.css') }}">
   <link rel="stylesheet" href="{{ asset('app.css') }}">
@@ -98,27 +98,27 @@
     {% if not has_data %}
       {{ icon('info') }}<span><strong>No data yet.</strong> An admin needs to import a Light Plan export.</span>
     {% elif workflow_owned %}
-      {{ icon('shield-check') }}<span>Initial Light Plan export from {{ data_as_of|datetime }}. Later updates are recorded in LP-Workflow.</span>
+      {{ icon('shield-check') }}<span>Initial Light Plan export from {{ data_as_of|datetime }}. Later updates are recorded in LP Flow.</span>
     {% elif data_is_stale %}
       {{ icon('clock') }}<span><strong>Data may be out of date.</strong> The latest export is from {{ data_as_of|datetime }}, more than {{ stale_hours }} hours ago. Check Light Plan before acting.</span>
     {% else %}
-      {{ icon('shield-check') }}<span>Data as of {{ data_as_of|datetime }}. Read-only: LP-Workflow never changes Light Plan.</span>
+      {{ icon('shield-check') }}<span>Data as of {{ data_as_of|datetime }}. Read-only: LP Flow never changes Light Plan.</span>
     {% endif %}
   </div>
 </div>
 {% endif %}
 {% if config_problem %}
 <div class="freshness is-stale" role="alert">
-  <div class="freshness-inner">{{ icon('triangle-alert') }}<span><strong>The settings files have a problem, so LP-Workflow is using the last working settings.</strong>
+  <div class="freshness-inner">{{ icon('triangle-alert') }}<span><strong>The settings files have a problem, so LP Flow is using the last working settings.</strong>
     {{ config_problem[0] }}{% if config_problem|length > 1 %} (and {{ config_problem|length - 1 }} more){% endif %}. Run <code>cadence config check</code> to see them all.</span></div>
 </div>
 {% endif %}
 <main id="main" class="page {% block page_class %}{% endblock %}">
-{% if user and has_data %}<p class="print-only">LP-Workflow list printed from the app. Data as of {{ data_as_of|datetime }}, plus decisions made in LP-Workflow.</p>{% endif %}
+{% if user and has_data %}<p class="print-only">LP Flow list printed from the app. Data as of {{ data_as_of|datetime }}, plus decisions made in LP Flow.</p>{% endif %}
 {% block content %}{% endblock %}
 </main>
 <footer class="foot">
-  <span>LP-Workflow {{ version }}{% if demo_mode %}. Sample data. Changes are temporary.{% endif %}</span>
+  <span>LP Flow {{ version }}{% if demo_mode %}. Sample data. Changes are temporary.{% endif %}</span>
   {% if user %}<div class="foot-links"><a href="/api/docs">API documentation</a> <button class="btn btn-ghost btn-sm" type="button" data-open-dialog="shortcuts">{{ icon('keyboard') }}Keyboard shortcuts</button></div>{% endif %}
 </footer>
 {% if user %}

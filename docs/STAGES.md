@@ -196,4 +196,4 @@ Rows that cannot be placed cleanly are never dropped; they are listed on the Exc
 | `NO_ENGINEER_FOR_MARKET` | The market has no engineer in markets.yaml. |
 | `MISSING_AGE_DATE` | The date used for age is blank, so time in state was used instead. |
 | `DUPLICATE_OBJECTID` | The same object ID appears more than once in the file. The most recently edited row was kept. |
-| `DECISION_NOT_IN_EXPORT` | A decision made in LP-Workflow is not what the latest Light Plan export shows. Check Light Plan and decide again if needed. |
+| `DECISION_NOT_IN_EXPORT` | A decision made in LP Flow is not what the latest Light Plan export shows. Check Light Plan and decide again if needed. |

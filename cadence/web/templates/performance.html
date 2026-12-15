@@ -47,7 +47,7 @@
 {% if performance_section in ('', 'engineers') %}
 <section class="section" aria-labelledby="eng-h">
   <h2 id="eng-h">Engineers</h2>
-  <p class="muted">Decisions are counted when made, in LP-Workflow or seen in an export. Median days: business days from received to decision (target {{ targets.review_days }}). Permit rejected later: of their approvals that reached a permit decision, the share the authority rejected. Reopened: of their approvals, the share sent back for re-engineering.</p>
+  <p class="muted">Decisions are counted when made, in LP Flow or seen in an export. Median days: business days from received to decision (target {{ targets.review_days }}). Permit rejected later: of their approvals that reached a permit decision, the share the authority rejected. Reopened: of their approvals, the share sent back for re-engineering.</p>
   {% if engineers %}<div class="table-wrap" tabindex="0" role="region" aria-label="Engineer KPIs"><table class="grid stack">
     <thead><tr>
       <th scope="col">Engineer</th><th scope="col" class="num">Decisions</th><th scope="col" class="num">Median days</th>
@@ -74,7 +74,7 @@
 {% if performance_section in ('', 'vendors') %}
 <section class="section" aria-labelledby="ven-h">
   <h2 id="ven-h">Vendors</h2>
-  <p class="muted">Redlines are due back in {{ targets.return_days }} business days. "Met their own date" counts jobs where the vendor gave a forecast in LP-Workflow.</p>
+  <p class="muted">Redlines are due back in {{ targets.return_days }} business days. "Met their own date" counts jobs where the vendor gave a forecast in LP Flow.</p>
   {% if vendors %}
   <div class="table-wrap" tabindex="0" role="region" aria-label="Vendor KPIs"><table class="grid stack">
     <thead><tr><th scope="col">Vendor</th><th scope="col" class="num">Jobs with them now</th><th scope="col" class="num">Submissions decided</th><th scope="col" class="num">Sent back</th><th scope="col" class="num">Median days to return a redline</th><th scope="col" class="num">Returned within {{ targets.return_days }} days</th><th scope="col" class="num">Met their own date</th></tr></thead>
@@ -96,7 +96,7 @@
 {% if show_trends %}
 <section class="section" aria-labelledby="tr-h">
   <h2 id="tr-h">Trends</h2>
-  <p class="muted">Week by week, worked out by LP-Workflow from the daily exports. Hover a point for its value, or open the numbers under each chart.</p>
+  <p class="muted">Week by week, worked out by LP Flow from the daily exports. Hover a point for its value, or open the numbers under each chart.</p>
   <div class="chart-grid">
     {% for c in charts %}{{ line_chart(c, loop.index) }}{% endfor %}
   </div>

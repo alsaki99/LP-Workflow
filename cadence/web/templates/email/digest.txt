@@ -1,4 +1,4 @@
-LP-Workflow, {{ digest_date|date }}
+LP Flow, {{ digest_date|date }}
 Good morning, {{ user.name }}.
 {% if data_is_stale %}
 
@@ -31,4 +31,4 @@ Oldest first:
 {% endif %}
 {% endif %}
 
-Data as of {{ data_as_of|datetime }}. Open LP-Workflow: {{ base_url }}/
+Data as of {{ data_as_of|datetime }}. Open LP Flow: {{ base_url }}/

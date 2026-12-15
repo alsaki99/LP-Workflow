@@ -55,7 +55,7 @@ SYNC_LABELS = {
     PENDING: "Waiting for Light Plan",
     CONFIRMED: "Confirmed by a Light Plan export",
     CONTRADICTED: "Light Plan shows something else",
-    RECORDED: "Recorded in LP-Workflow",
+    RECORDED: "Recorded in LP Flow",
 }
 
 # Re-engineering stages (docs/PLAN.md). Closed and re-approved end an escalation.
@@ -212,7 +212,7 @@ ROLE_LABELS = {"engineer": "Engineer", "permitting": "Permitting member", "vendo
 
 @dataclass
 class WorkflowRecords:
-    """Everything LP-Workflow has recorded, as loaded from the database."""
+    """Everything LP Flow has recorded, as loaded from the database."""
 
     decisions: list[Decision] = field(default_factory=list)
     forecasts: list[Forecast] = field(default_factory=list)

@@ -41,7 +41,7 @@ def queue(
     section: str | None = Query(None, description="Job ID part 4; 1 finds 0001"),
     letter: str | None = Query(None, description="Job ID part 5, the permit letter"),
     permitting: str | None = Query(None, description="A permitting member's user ID"),
-    status: str | None = Query(None, description="Engineering status, as LP-Workflow sees it"),
+    status: str | None = Query(None, description="Engineering status, as LP Flow sees it"),
     permit: str | None = Query(None, description="Permit status"),
     town: str | None = Query(None, description="Municipality, exactly"),
     decision: str | None = Query(None, description="pending, contradicted or any"),

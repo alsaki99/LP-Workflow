@@ -2,7 +2,7 @@
 {% from "_macros.html" import icon, pager, report_tools %}
 {% block title %}Imports{% endblock %}
 {% block content %}
-<div class="page-head"><div><h1>Imports</h1><p class="lead">{% if demo_mode %}Practice loading the first Light Plan export with sample data.{% elif workflow_owned %}Load the initial Light Plan engineering export. Record later changes in LP-Workflow.{% else %}Load a Light Plan engineering export. LP-Workflow reads the file only; nothing is written back to Light Plan.{% endif %}</p></div></div>
+<div class="page-head"><div><h1>Imports</h1><p class="lead">{% if demo_mode %}Practice loading the first Light Plan export with sample data.{% elif workflow_owned %}Load the initial Light Plan engineering export. Record later changes in LP Flow.{% else %}Load a Light Plan engineering export. LP Flow reads the file only; nothing is written back to Light Plan.{% endif %}</p></div></div>
 {% if outcome %}
 {% set kind = {'ok': 'ok', 'skipped': 'info', 'refused': 'warn', 'failed': 'error'}[outcome.status] %}
 <div class="alert alert-{{ kind }}" role="alert">
@@ -42,7 +42,7 @@
     <input id="export-file" type="file" name="file" accept=".json,.csv,.xlsx" required></label>
   <button class="btn btn-primary" type="submit">{{ icon('upload') }}Import file</button>
 </form>
-<p class="muted small">{% if workflow_owned %}Choose the export that represents the opening queue. Preserve the original export date in its file name.{% else %}Import files oldest first. The date comes from the file name (engineering_editor-MM-DD-YYYY_HH_MM_SS); without one, LP-Workflow uses the file's modified time.{% endif %}</p>
+<p class="muted small">{% if workflow_owned %}Choose the export that represents the opening queue. Preserve the original export date in its file name.{% else %}Import files oldest first. The date comes from the file name (engineering_editor-MM-DD-YYYY_HH_MM_SS); without one, LP Flow uses the file's modified time.{% endif %}</p>
 {% endif %}
 
 <section class="section" aria-labelledby="hist-h">

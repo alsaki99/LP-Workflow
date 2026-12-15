@@ -1,4 +1,4 @@
-# LP-Workflow
+# LP Flow
 
 Start with the [LP Flow engineering pilot implementation guide](docs/LP_FLOW_IMPLEMENTATION.md) for the 15 development tasks, UI requirements and release checks.
 
@@ -6,7 +6,7 @@ For a hosted, synthetic director preview, see [the Vercel demo guide](docs/VERCE
 For a realistic invented team (600 projects, 8 engineers, 30 days of history), run `make seed-demo`; see
 [seed/README.md](seed/README.md). Free places to host a test copy: [docs/HOSTING.md](docs/HOSTING.md).
 
-(Formerly called Cadence. The Python package, the `cadence` command and the `CADENCE_*` settings keep that
+(The repository is still named `LP-Workflow` and the product was formerly called Cadence. The Python package, the `cadence` command and the `CADENCE_*` settings keep that
 name so existing setups keep working; `lp-workflow` is the same command.)
 
 An internal work-queue and decision tool for OSP (outside plant) engineering. It reads a daily export of the
@@ -83,6 +83,38 @@ day three unimported so you can upload it on the **Imports** page and watch the 
 
 Runs on SQLite (default) or Postgres 16 (`requirements-postgres.txt`, see `docs/RUNBOOK.md` section 11).
 
+## The persistent local pilot (initial import)
+
+Three synthetic environments exist and they are different. Pick by what you want to test:
+
+| Environment | Mode | Data | Use it to |
+|---|---|---|---|
+| **Persistent pilot** (this section) | `CADENCE_IMPORT_MODE=initial` | 15 invented jobs, 8 engineers, imported **once** | Work the process for days: every change is recorded in the app and survives a restart |
+| `make seed-demo` | `recurring` replay | 600 invented projects, 30 daily files | Historical volumes, trends and the performance page |
+| Hosted demo (Vercel) | password gate, five personas | 21 jobs, temporary | A shared preview with role switching and an isolated Admin practice import |
+
+```bash
+make pilot                              # build data/pilot.db: migrate, import the opening export once
+make pilot-run                          # start the app at http://127.0.0.1:8000 (same command to restart)
+make pilot-fresh TARGET=data/pilot-2.db # a NEW trial in a NEW file; never overwrites anything
+```
+
+The same without `make`: `bash scripts/pilot.sh make`, `bash scripts/pilot.sh run`,
+`bash scripts/pilot.sh fresh data/pilot-2.db` (add a path after `make` or `run` to use another file).
+Each run is `cadence pilot make --target FILE` or `uvicorn` with `CADENCE_DATABASE_URL=sqlite:///FILE
+CADENCE_CONFIG_DIR=pilot/config CADENCE_IMPORT_MODE=initial`. Sign in with the role picker: Marta Lindqvist
+(manager and admin), Ava Brightwell or Chloe Dunmore (engineers), Noel Pryce (permitting) or Vera Stanhope (vendor).
+
+* **Restarting** reads the saved database. Nothing is imported or reset on start; `pilot-run` only applies a newer
+  schema (`cadence db upgrade`) and keeps every row.
+* **Build refuses an existing file**, so a running trial cannot be wiped by mistake. To start over, give a new
+  path, or delete the old file yourself on purpose.
+* The opening import locks: a failed file leaves the Imports page open, a good one closes it, and a second load is refused.
+* The cast (`pilot/config`, `cadence/pilot.py`): eight engineers, one shared market (Chloe and Dev), a specialist
+  (Gwen), an engineer with an empty queue (Farid), an unassigned job, an overdue review, a job at each key stage, a
+  vendor-held job for the full walkthrough, a job that can go through two revisions and a vendor commitment that has
+  already passed. Dates are relative to the day you build it. All names and `@example.com` addresses are invented.
+
 ## Commands
 
 | Command | What it does |
@@ -98,6 +130,7 @@ Runs on SQLite (default) or Postgres 16 (`requirements-postgres.txt`, see `docs/
 | `cadence lp-updates [--out FILE.csv]` | Decisions Light Plan does not show yet, with the exact field changes |
 | `cadence decisions verify` | Check that no decision was changed or removed (hash chain) |
 | `cadence fixtures make / evolve` | Synthetic exports for testing |
+| `cadence pilot make --target FILE` | Build a new persistent pilot database (refuses an existing file) |
 
 `make` targets: `install`, `check`, `test`, `fmt`, `run`, `db`, `fixtures`, `demo`, `ui-audit`, `brute-force`,
 `journeys`, `test-postgres`, `scale`, `image-sim`, `clean`.

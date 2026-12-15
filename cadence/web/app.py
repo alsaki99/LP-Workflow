@@ -172,7 +172,7 @@ def create_app(settings: Settings | None = None, clock: Clock | None = None) -> 
         auth = DevAuthProvider(users_fn)
 
     app = FastAPI(
-        title="LP-Workflow",
+        title="LP Flow",
         version=__version__,
         description="Read-only work queues for OSP engineering. Light Plan is the source of truth.",
         docs_url="/api/docs",
@@ -402,7 +402,7 @@ def create_app(settings: Settings | None = None, clock: Clock | None = None) -> 
             request,
             "error.html",
             {
-                "title": "That link has a value LP-Workflow cannot use",
+                "title": "That link has a value LP Flow cannot use",
                 "message": "Go back and use the filters on the page, or start again from your list.",
             },
             400,

@@ -79,7 +79,7 @@ def _precheck(
     if initial_only and prev is not None:
         return ImportOutcome(
             "refused",
-            "The initial export is already loaded. Record further changes in LP-Workflow.",
+            "The initial export is already loaded. Record further changes in LP Flow.",
             source_name=name,
         )
     taken = taken_at_for(path)

@@ -1,0 +1,40 @@
+# People for the persistent local pilot (LP Flow). ALL INVENTED; ids are example.com addresses.
+# Roles: engineer, manager, permitting, vendor, admin.
+users:
+  - id: ava.brightwell@example.com
+    name: Ava Brightwell
+    roles: [engineer]
+  - id: ben.castellano@example.com
+    name: Ben Castellano
+    roles: [engineer]
+  - id: chloe.dunmore@example.com
+    name: Chloe Dunmore
+    roles: [engineer]
+  - id: dev.okonkwo@example.com
+    name: Dev Okonkwo
+    roles: [engineer]
+  - id: elena.farrow@example.com
+    name: Elena Farrow
+    roles: [engineer]
+  - id: farid.haldane@example.com
+    name: Farid Haldane
+    roles: [engineer]
+  - id: gwen.ibarra@example.com
+    name: Gwen Ibarra
+    roles: [engineer]     # the specialist: owns the one market that needs specialist knowledge
+  - id: hugo.jessop@example.com
+    name: Hugo Jessop
+    roles: [engineer]
+  - id: marta.lindqvist@example.com
+    name: Marta Lindqvist
+    roles: [manager, admin]
+  - id: noel.pryce@example.com
+    name: Noel Pryce
+    roles: [permitting]
+  - id: opal.quincey@example.com
+    name: Opal Quincey
+    roles: [permitting]
+  - id: vera.stanhope@example.com
+    name: Vera Stanhope
+    roles: [vendor]
+    vendor: Pilot Vendor

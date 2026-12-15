@@ -71,7 +71,7 @@
       <select id="f-town" name="town"><option value="">Any town</option>
         {% for s in r.towns %}<option {% if f.town == s %}selected{% endif %}>{{ s }}</option>{% endfor %}
       </select></label>
-    <label for="f-decision">Decided in LP-Workflow
+    <label for="f-decision">Decided in LP Flow
       <select id="f-decision" name="decision">
         <option value="">Either</option>
         <option value="any" {% if f.decision == 'any' %}selected{% endif %}>Any decision</option>

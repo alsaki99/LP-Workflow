@@ -139,7 +139,7 @@ def test_approving_moves_the_job_on_at_once(client):
     assert now["decision_action"] == "approve" and now["decision_sync"] == "pending"
     assert job["job_key"] not in [i["job_key"] for i in items(client, ENGINEER, "tab=actions")]
     html = as_user(client, ENGINEER).get(f"/items/{enc(job['job_key'])}").text
-    assert "Approved in LP-Workflow by Engineer One" in html and "Recorded in LP-Workflow" in html
+    assert "Approved in LP Flow by Engineer One" in html and "Recorded in LP Flow" in html
 
 
 def test_sending_back_needs_a_reason_and_sets_a_two_business_day_clock(client, clock):

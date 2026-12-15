@@ -185,7 +185,7 @@ def pages(client):
 def test_every_page_has_the_basics(client):
     for uid, url in pages(client):
         p = parse(as_user(client, uid).get(url).text)
-        assert p.lang == "en" and p.title.strip().endswith("LP-Workflow"), url
+        assert p.lang == "en" and p.title.strip().endswith("LP Flow"), url
         assert p.skip and p.landmarks.count("main") == 1, url
         assert (
             p.headings and p.headings[0] == 1 and p.headings.count(1) == 1

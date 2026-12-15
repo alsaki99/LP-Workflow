@@ -1,4 +1,4 @@
-.PHONY: install check test fmt run db fixtures demo seed-demo clean ui-audit brute-force journeys test-postgres scale image-sim
+.PHONY: pilot pilot-run pilot-fresh install check test fmt run db fixtures demo seed-demo clean ui-audit brute-force journeys test-postgres scale image-sim
 
 install:
 	pip install -r requirements-dev.txt
@@ -28,6 +28,15 @@ fixtures:
 
 demo:
 	bash scripts/demo.sh
+
+pilot:  ## persistent local pilot, built once in data/pilot.db (refuses if it exists)
+	bash scripts/pilot.sh make
+
+pilot-run:  ## start (or restart) the pilot on data/pilot.db, or TARGET=path
+	bash scripts/pilot.sh run $(TARGET)
+
+pilot-fresh:  ## a NEW pilot trial; needs TARGET=data/pilot-2.db (a path that does not exist)
+	bash scripts/pilot.sh fresh $(TARGET)
 
 seed-demo:  ## realistic invented backlog with 30 days of history, in data/seed.db
 	bash scripts/seed_demo.sh

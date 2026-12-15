@@ -73,7 +73,7 @@ class QueueFilters:
     letter: str | None = None
     # "More filters" (M2)
     permitting: str | None = None  # a permitting member
-    status: str | None = None  # engineering status as LP-Workflow sees it
+    status: str | None = None  # engineering status as LP Flow sees it
     permit: str | None = None  # permit status
     town: str | None = None
     decision: str | None = None  # pending | contradicted | any

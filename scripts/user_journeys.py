@@ -264,7 +264,7 @@ async def manager_journeys(browser, base, out: Path):
 
 
 async def workflow_journeys(browser, base, out: Path):
-    print("\nDeciding in LP-Workflow")
+    print("\nDeciding in LP Flow")
     context, page = await sign_in(browser, base, ENGINEER, viewport={"width": 1280, "height": 900})
     await page.goto(f"{base}/?action=Review+submission")
     before = await page.locator("table.grid tbody tr").count()
@@ -289,7 +289,7 @@ async def workflow_journeys(browser, base, out: Path):
     await page.select_option("#r-send_back", index=1)
     await click_navigation(page, page.locator("form.act-card:has(#r-send_back) button[type=submit]"))
     body = await page.inner_text("body")
-    check("a send-back shows as decided and waiting for Light Plan", "Sent back in LP-Workflow" in body)
+    check("a send-back shows as decided and waiting for Light Plan", "Sent back in LP Flow" in body)
     check("the redline due date is on the job page", "Redline due back" in body)
     await page.goto(f"{base}/?action=Review+submission")
     after = await page.locator("table.grid tbody tr").count()
@@ -297,7 +297,7 @@ async def workflow_journeys(browser, base, out: Path):
     await page.goto(f"{base}{job}")
     check(
         "the decision is in the job's record",
-        "Recorded in LP-Workflow" in await page.inner_text("body"),
+        "Recorded in LP Flow" in await page.inner_text("body"),
     )
     await context.close()
 

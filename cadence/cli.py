@@ -13,7 +13,7 @@ from cadence.core.clock import SystemClock
 from cadence.settings import get_settings
 
 app = typer.Typer(
-    help="LP-Workflow: work queues and decisions for OSP engineering.", no_args_is_help=True
+    help="LP Flow: work queues and decisions for OSP engineering.", no_args_is_help=True
 )
 fixtures_app = typer.Typer(help="Synthetic test data.", no_args_is_help=True)
 config_app = typer.Typer(help="Configuration.", no_args_is_help=True)
@@ -322,7 +322,7 @@ def seed_make(
 
 @seed_app.command("records")
 def seed_records(seed: int = typer.Option(7)):
-    """Add a few LP-Workflow records (vendor forecasts, notes) to the loaded database."""
+    """Add a few LP Flow records (vendor forecasts, notes) to the loaded database."""
     from cadence import seed as seeder
 
     reader, cfg = _reader()
@@ -330,3 +330,32 @@ def seed_records(seed: int = typer.Option(7)):
         _sessions(), reader.view(), cfg.get(), SystemClock(get_settings().timezone), seed
     )
     typer.echo(f"Added {n_f} vendor forecasts and {n_n} notes.")
+
+
+pilot_app = typer.Typer(help="A persistent local pilot on invented data.", no_args_is_help=True)
+app.add_typer(pilot_app, name="pilot")
+
+
+@pilot_app.command("make")
+def pilot_make(
+    target: Path = typer.Option(..., help="New SQLite file, for example data/pilot.db"),
+    config: Path = typer.Option(Path("pilot/config"), help="Team and markets for the pilot"),
+):
+    """Build a NEW pilot database: migrate, then import the invented opening export once.
+
+    Refuses a target that already exists, so a running trial is never reset by mistake."""
+    from cadence import pilot
+
+    s = get_settings()
+    try:
+        result = pilot.build_pilot(target, config, SystemClock(s.timezone))
+    except pilot.PilotTargetExists as e:
+        typer.echo(str(e))
+        raise typer.Exit(1) from None
+    typer.echo(f"Pilot database ready: {result.target} ({result.jobs} invented jobs).")
+    typer.echo(f"  {result.import_message}")
+    typer.echo("Start it (and restart it the same way; nothing is imported again):")
+    typer.echo(
+        f"  CADENCE_DATABASE_URL=sqlite:///{result.target} CADENCE_CONFIG_DIR={config} "
+        "CADENCE_IMPORT_MODE=initial make run"
+    )

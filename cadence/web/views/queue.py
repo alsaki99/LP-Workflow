@@ -41,7 +41,7 @@ FILTER_LABELS = {
     "status": "Engineering status",
     "permit": "Permit status",
     "town": "Town",
-    "decision": "LP-Workflow decision",
+    "decision": "LP Flow decision",
     "reeng": "Re-engineering",
     "older": "Waiting more than (days)",
     "received_from": "Received from",

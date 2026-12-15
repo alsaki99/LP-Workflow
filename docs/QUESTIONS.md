@@ -117,3 +117,6 @@ The plan that follows from these is `docs/PLAN.md`.
   `docs/PROGRESS.md` still need a person with the real export.
 * **Daily-report buckets.** `cadence reconcile` approximates the daily report's buckets from export fields. The
   logic behind the real report is not known, so expect differences on the first real run.
+
+* **Specialist coverage (pilot).** The pilot models the specialist as the sole engineer of one market. Does the team
+  want a specialist role or skill tag that routes jobs across markets? Until decided the pilot uses market ownership.

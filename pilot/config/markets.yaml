@@ -1,0 +1,39 @@
+# Market code -> engineers (first listed is primary) and permitting members. ALL INVENTED.
+# MKPZ9 is deliberately unmapped so the pilot shows an unassigned job.
+# MKPC1 has an engineer but no jobs, so the pilot shows an empty queue.
+markets:
+  - code: MKPN1
+    name: North Pilot
+    region: East
+    engineers: [ava.brightwell@example.com]
+    permitting: [noel.pryce@example.com]
+  - code: MKPS1
+    name: South Pilot
+    region: East
+    engineers: [ben.castellano@example.com]
+    permitting: [noel.pryce@example.com]
+  - code: MKPE1
+    name: Shared East Pilot
+    region: East
+    engineers: [chloe.dunmore@example.com, dev.okonkwo@example.com]
+    permitting: [opal.quincey@example.com]
+  - code: MKPW1
+    name: West Pilot
+    region: West
+    engineers: [elena.farrow@example.com]
+    permitting: [opal.quincey@example.com]
+  - code: MKPC1
+    name: Central Pilot
+    region: West
+    engineers: [farid.haldane@example.com]
+    permitting: [opal.quincey@example.com]
+  - code: MKPX1
+    name: Specialist Pilot
+    region: West
+    engineers: [gwen.ibarra@example.com]
+    permitting: [noel.pryce@example.com]
+  - code: MKPH1
+    name: Harbor Pilot
+    region: East
+    engineers: [hugo.jessop@example.com]
+    permitting: [noel.pryce@example.com]

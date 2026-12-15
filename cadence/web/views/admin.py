@@ -197,7 +197,7 @@ async def upload(
             c,
             ImportOutcome(
                 "refused",
-                "The initial export is already loaded. Record further changes in LP-Workflow.",
+                "The initial export is already loaded. Record further changes in LP Flow.",
             ),
             409,
         )

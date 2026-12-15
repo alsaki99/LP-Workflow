@@ -102,7 +102,7 @@
 <section class="section" aria-labelledby="ex-h">
   <h2 id="ex-h">Exceptions</h2>
   {% if s.exceptions_by_code %}
-  <p class="muted">Rows LP-Workflow could not place cleanly. Open a code to see the rows.</p>
+  <p class="muted">Rows LP Flow could not place cleanly. Open a code to see the rows.</p>
   <ul class="plain also">{% for code, n in s.exceptions_by_code.items() %}<li><a href="/exceptions?{{ urlencode(report_params | dict_merge({'code': code})) }}">{{ code }}</a> {{ n }}</li>{% endfor %}</ul>
   {% else %}<p class="muted">No exceptions in the latest import.</p>{% endif %}
 </section>

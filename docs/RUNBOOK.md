@@ -1,10 +1,10 @@
 # Runbook
 
-How to set LP-Workflow up, feed it real exports, check its numbers and run it day to day.
+How to set LP Flow up, feed it real exports, check its numbers and run it day to day.
 
 ## 1. Before real users: the sign-in caveat
 
-LP-Workflow has **no company sign-in yet**. Local development uses a no-password page where anyone picks
+LP Flow has **no company sign-in yet**. Local development uses a no-password page where anyone picks
 a user from `config/users.yaml`; company single sign-on is still a later `AuthProvider`. A separate hosted
 director demo is available only with synthetic data:
 
@@ -98,7 +98,7 @@ cadence import "path/to/engineering_editor-MM-DD-YYYY_HH_MM_SS.json"
 * Initial intake closes after the first successful import. Failed imports are recorded and may be corrected and retried.
 * `.csv` and `.xlsx` files with the same column names work too.
 * Or sign in as an admin and use the **Imports** page (up to 20 MB).
-* After opening the queue, record job progress in LP-Workflow. **Download Light Plan CSV** exports the selected job records with the same columns and dates as the engineering-editor JSON, including the source engineering notes and redline summaries. On Team, the download follows the selected market. The admin **Light Plan update file** exports changed jobs for manual entry. Summary and history downloads use Excel.
+* After opening the queue, record job progress in LP Flow. **Download Light Plan CSV** exports the selected job records with the same columns and dates as the engineering-editor JSON, including the source engineering notes and redline summaries. On Team, the download follows the selected market. The admin **Light Plan update file** exports changed jobs for manual entry. Summary and history downloads use Excel.
 
 Historical exports can still be replayed against a separate test database with `CADENCE_IMPORT_MODE=recurring`. In that mode, load exports oldest first or use `cadence import-latest`.
 
@@ -127,7 +127,7 @@ the daily Engineering Export Report.
   reason it is there, its dates and its history.
 * **Managers:** `/manager` shows who has what and where work sits; `/exceptions` shows everything that
   could not be placed cleanly.
-* **Everyone:** `/lessons` keeps rejection reasons. Managers can tag them (kept in LP-Workflow only).
+* **Everyone:** `/lessons` keeps rejection reasons. Managers can tag them (kept in LP Flow only).
 * **Find a job:** the box at the top of every page (press `/`) searches every job you may see, including
   finished and on-hold ones, by ID (any case; dashes or spaces for dots), town, vendor or permit number.
   One match opens the job; several list them.
@@ -139,7 +139,7 @@ the daily Engineering Export Report.
 * **Moving through a queue:** open a job from a list, then use Previous and Next (or `j` and `k`). Back returns
   to the same tab, filters and page.
 * **Download CSV** on any list gives every row of the current filters, for a spreadsheet or a meeting.
-* **A settings problem:** if someone breaks a file in `config/` while LP-Workflow is running, it keeps using the last
+* **A settings problem:** if someone breaks a file in `config/` while LP Flow is running, it keeps using the last
   working settings and admins see a red banner with the first problem. `/health` shows `"config_ok": false`.
   Fix the file; the banner clears on its own.
 * **A banner means stale data.** If the latest export is more than `CADENCE_STALE_DATA_HOURS` old
@@ -152,7 +152,7 @@ the daily Engineering Export Report.
   approved job (and **Send back** when the permit was rejected). Engineers on the job's market (including
   covering engineers) and managers can decide. A reason is needed to send back or reopen: pick one from the
   list or choose Other and write it.
-* A decision takes effect in LP-Workflow at once (the job moves to the next person) and is marked "Waiting for
+* A decision takes effect in LP Flow at once (the job moves to the next person) and is marked "Waiting for
   Light Plan". The next export that shows it confirms it. If an export shows something else, the job goes on the
   Exceptions page as `DECISION_NOT_IN_EXPORT`.
 * **Decisions cannot be edited or deleted.** A mistake is corrected with a new decision. `cadence decisions
@@ -186,7 +186,7 @@ the daily Engineering Export Report.
 * **Reassign one job** from its page ("Who has it"): its engineer, its permitting member, or its vendor. A reason
   is needed unless nobody held the job. A vendor change goes into the Light Plan update file and shows "Waiting for
   Light Plan" until an export shows it.
-* **More filters** on any list: permitting member, engineering and permit status, town, decided in LP-Workflow,
+* **More filters** on any list: permitting member, engineering and permit status, town, decided in LP Flow,
   re-engineering, waiting more than N days, received between two dates, and (managers) engineer and assignment.
   **Save view** keeps the current filters under a name, for you only.
 * **Performance** (`/performance`): see "Team performance" below.
@@ -195,8 +195,8 @@ the daily Engineering Export Report.
 
 Over the chosen period (7, 30, 90 or 365 days):
 
-* **Decisions**: submissions approved or sent back, in LP-Workflow or seen in an export (Engineering Received to
-  Approved or Redline). Each counts once. It belongs to whoever decided in LP-Workflow, otherwise to the job's
+* **Decisions**: submissions approved or sent back, in LP Flow or seen in an export (Engineering Received to
+  Approved or Redline). Each counts once. It belongs to whoever decided in LP Flow, otherwise to the job's
   engineer now.
 * **Median days**: business days from received to the decision. **Within 2 days**: the share decided within the
   target (`kpis.yaml`).
@@ -248,7 +248,7 @@ cadence digest run --user someone@example.com --date 2026-11-24
   or use `sqlite3 data/cadence.db ".backup 'backup.db'"`, then copy the result. Keep the original
   export files too.
 * **Back the database up daily.** Re-importing the exports rebuilds the snapshots and history, but **not** the
-  decisions, forecasts, notes, coverage or re-engineering recorded in LP-Workflow. Those exist only in the
+  decisions, forecasts, notes, coverage or re-engineering recorded in LP Flow. Those exist only in the
   database, and the decision log is the official engineering record.
 * To rebuild snapshots from scratch: restore the latest backup; only if there is none, delete the database,
   `cadence db upgrade`, then import the files oldest first (the workflow records are then lost).
@@ -279,6 +279,14 @@ On a company container host, use its scheduled-job feature to run `cadence diges
 **The real build has not been run** (no registry access where this was built). `make image-sim` rebuilds what the
 image adds on top of its base (only the copied files, only `requirements.txt`, a non-root user, a read-only app
 folder) and runs the app, an import and a digest; the CI `image` job does the real build.
+
+## Persistent local pilot (initial import)
+
+For a trial that keeps its history across restarts, use the invented pilot, not the replay demo:
+`make pilot` (once, builds `data/pilot.db` in `CADENCE_IMPORT_MODE=initial`), `make pilot-run` (start and every
+restart), `make pilot-fresh TARGET=data/pilot-2.db` (a brand new trial; the path must not exist). Nothing is
+re-imported on restart. `make seed-demo` is the separate recurring replay with 30 days of history, and the hosted
+21-job demo is unchanged. The cast and the exact commands are in the README section "The persistent local pilot".
 
 ## 10. Checks and tests
 
@@ -339,7 +347,7 @@ Then import it and run `cadence reconcile`.
 * Work that arrives only as an email (a vendor's plans, a field issue) is **invisible** until someone
   updates Light Plan. The queue is built from the export, so it cannot show it.
 * The `Engineering in Progress` status spans several steps in the swimlane (due diligence, PO, polygons,
-  design). LP-Workflow cannot split them.
+  design). LP Flow cannot split them.
 * Ages depend on the dates in the export. Items already in a state when you first import show "14+ days"
   style ages ("at least"), because the true start is unknown.
 * `estimated_issued` and other forecast dates are not checked against today.

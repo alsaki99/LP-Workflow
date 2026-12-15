@@ -1,4 +1,4 @@
-"""Forms that record things in LP-Workflow: decisions, vendor forecasts, notes, coverage and
+"""Forms that record things in LP Flow: decisions, vendor forecasts, notes, coverage and
 re-engineering. Every one checks the form token and the person's access on the server, and every
 record is appended (nothing is changed or removed)."""
 

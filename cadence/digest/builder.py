@@ -75,13 +75,11 @@ def build_digest(
         "digest_date": digest_date,
     }
     if actions:
-        subject = (
-            f"LP-Workflow: {len(actions)} item{'s' if len(actions) != 1 else ''} waiting on you"
-        )
+        subject = f"LP Flow: {len(actions)} item{'s' if len(actions) != 1 else ''} waiting on you"
         if ctx["stale_count"]:
             subject += f" ({ctx['stale_count']} late)"
     else:
-        subject = "LP-Workflow: nothing waiting on you today"
+        subject = "LP Flow: nothing waiting on you today"
     if view.data_is_stale:
         subject = "[Data may be out of date] " + subject
     return DigestMessage(
