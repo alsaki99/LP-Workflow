@@ -197,6 +197,14 @@ class DecisionRow(Base):
     decided_at: Mapped[datetime] = mapped_column(UTCDateTime())
     prev_hash: Mapped[str] = mapped_column(String(64))
     row_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    # Outside events (0007): when it really happened, its revision or permit reference, whether an
+    # engineer recorded it for someone else, and the form's retry key. Old rows leave these empty.
+    effective_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+    reference: Mapped[str | None] = mapped_column(Text, nullable=True)
+    via: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    request_id: Mapped[str | None] = mapped_column(
+        String(64), nullable=True, unique=True, index=True
+    )
 
 
 class VendorForecastRow(Base):
@@ -328,6 +336,46 @@ class PriorityEventRow(Base):
     recorded_at: Mapped[datetime] = mapped_column(UTCDateTime())
 
 
+class DeliveryRow(Base):
+    """A vendor delivery entered by hand. Both times are kept: when it arrived and when it was
+    entered. A same-revision forward is kept too (outcome=duplicate) but starts no review."""
+
+    __tablename__ = "deliveries"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    job_key: Mapped[str] = mapped_column(Text, index=True)
+    objectid: Mapped[int] = mapped_column(BigInteger)
+    job_id: Mapped[str] = mapped_column(Text)
+    kind: Mapped[str] = mapped_column(String(16))  # drawings | as_builts
+    vendor: Mapped[str | None] = mapped_column(Text, nullable=True)
+    reference: Mapped[str] = mapped_column(Text)
+    received_at: Mapped[datetime] = mapped_column(UTCDateTime())
+    recorded_at: Mapped[datetime] = mapped_column(UTCDateTime())
+    recorded_by: Mapped[str] = mapped_column(String(255))
+    source: Mapped[str] = mapped_column(String(16))
+    outcome: Mapped[str] = mapped_column(String(16))  # review_started | duplicate | as_builts
+    decision_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    flags: Mapped[str] = mapped_column(Text, default="")  # comma-separated reasons for a manager
+    note: Mapped[str | None] = mapped_column(Text, nullable=True)
+    request_id: Mapped[str] = mapped_column(String(64), unique=True)
+
+
+class IntakeCaseRow(Base):
+    """A delivery whose job ID matched nothing (or several jobs). Durable, for a manager."""
+
+    __tablename__ = "intake_cases"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    job_text: Mapped[str] = mapped_column(Text)
+    reason: Mapped[str] = mapped_column(String(16))  # not_found | ambiguous
+    vendor: Mapped[str | None] = mapped_column(Text, nullable=True)
+    reference: Mapped[str] = mapped_column(Text)
+    received_at: Mapped[datetime] = mapped_column(UTCDateTime())
+    recorded_at: Mapped[datetime] = mapped_column(UTCDateTime())
+    recorded_by: Mapped[str] = mapped_column(String(255))
+    source: Mapped[str] = mapped_column(String(16))
+    note: Mapped[str | None] = mapped_column(Text, nullable=True)
+    request_id: Mapped[str] = mapped_column(String(64), unique=True)
+
+
 class SavedViewRow(Base):
     """A person's saved list filters (M2). A preference, not a record: people may delete their own."""
 
@@ -349,6 +397,8 @@ APPEND_ONLY_TABLES = (
     "market_changes",
     "job_assignments",
     "priority_events",
+    "deliveries",
+    "intake_cases",
 )
 
 

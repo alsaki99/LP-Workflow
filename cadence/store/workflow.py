@@ -16,9 +16,11 @@ from sqlalchemy.orm import Session, sessionmaker
 from cadence.store.tables import (
     CoverageChangeRow,
     DecisionRow,
+    DeliveryRow,
     EscalationRow,
     EscalationStepRow,
     EventRow,
+    IntakeCaseRow,
     ItemNoteRow,
     JobAssignmentRow,
     MarketChangeRow,
@@ -26,18 +28,25 @@ from cadence.store.tables import (
     SavedViewRow,
     VendorForecastRow,
 )
-from cadence.workflow.logic import GENESIS, decision_hash, verify_chain
+from cadence.workflow.logic import GENESIS, decision_hash, normal_reference, verify_chain
 from cadence.workflow.model import (
+    AS_BUILTS,
+    AS_BUILTS_LOGGED,
+    DRAWINGS,
+    DUPLICATE,
     PRIORITY_CLEAR,
     PRIORITY_RESOLVED,
     PRIORITY_SET,
     REOPEN,
     RESOLVED_REOPENED,
+    REVIEW_STARTED,
     Assignment,
     Cover,
     Decision,
+    Delivery,
     Escalation,
     Forecast,
+    IntakeCase,
     MarketChange,
     Note,
     PriorityEvent,
@@ -85,6 +94,8 @@ def signature(s: Session) -> tuple:
         MarketChangeRow,
         JobAssignmentRow,
         PriorityEventRow,
+        DeliveryRow,
+        IntakeCaseRow,
     )
     q = select(*[select(func.max(t.id)).scalar_subquery() for t in tables])
     return tuple(s.execute(q).one())
@@ -108,6 +119,10 @@ def _decision(r: DecisionRow) -> Decision:
         decided_at=r.decided_at,
         prev_hash=r.prev_hash,
         row_hash=r.row_hash,
+        effective_at=r.effective_at,
+        reference=r.reference,
+        via=r.via,
+        request_id=r.request_id,
     )
 
 
@@ -203,6 +218,43 @@ def load_records(s: Session) -> WorkflowRecords:
         )
         for r in s.scalars(select(PriorityEventRow).order_by(PriorityEventRow.id))
     ]
+    out.deliveries = [
+        Delivery(
+            r.id,
+            r.job_key,
+            r.objectid,
+            r.job_id,
+            r.kind,
+            r.vendor,
+            r.reference,
+            r.received_at,
+            r.recorded_at,
+            r.recorded_by,
+            r.source,
+            r.outcome,
+            r.decision_id,
+            tuple(f for f in r.flags.split(",") if f),
+            r.note,
+            r.request_id,
+        )
+        for r in s.scalars(select(DeliveryRow).order_by(DeliveryRow.id))
+    ]
+    out.intake_cases = [
+        IntakeCase(
+            r.id,
+            r.job_text,
+            r.reason,
+            r.vendor,
+            r.reference,
+            r.received_at,
+            r.recorded_at,
+            r.recorded_by,
+            r.source,
+            r.note,
+            r.request_id,
+        )
+        for r in s.scalars(select(IntakeCaseRow).order_by(IntakeCaseRow.id))
+    ]
     if out.decisions:
         oids = {d.objectid for d in out.decisions}
         since = min(d.based_on_import_id for d in out.decisions)
@@ -262,6 +314,59 @@ class NewDecision:
     based_on_import_id: int
     decided_by: str
     decided_at: datetime
+    effective_at: datetime | None = None  # when it really happened, if that is not `decided_at`
+    reference: str | None = None
+    via: str | None = None
+    request_id: str | None = None  # the form's retry key: a repeat of it appends nothing
+
+
+def _check_unchanged(s: Session, new: NewDecision, seen: int | None, assignment_id: int | None):
+    """Call inside the lock: refuse when the job has a newer decision or assignment than the one the
+    person looked at."""
+    latest_here = s.scalar(
+        select(func.max(DecisionRow.id)).where(DecisionRow.job_key == new.job_key)
+    )
+    if (latest_here or None) != (seen or None):
+        raise Conflict(new.job_key)
+    if assignment_id is not None:
+        assigned = s.scalar(
+            select(func.max(JobAssignmentRow.id)).where(JobAssignmentRow.job_key == new.job_key)
+        )
+        if (assigned or 0) != assignment_id:
+            raise Conflict(new.job_key)
+
+
+def _append_decision(s: Session, new: NewDecision) -> DecisionRow:
+    last = s.scalars(select(DecisionRow).order_by(DecisionRow.id.desc()).limit(1)).first()
+    prev = last.row_hash if last else GENESIS
+    fields = new.__dict__ | {
+        "decided_at": new.decided_at.replace(microsecond=0),
+        "effective_at": new.effective_at.replace(microsecond=0) if new.effective_at else None,
+        "prev_hash": prev,
+    }
+    row = DecisionRow(**fields, row_hash=decision_hash(fields))
+    s.add(row)
+    s.flush()
+    if new.action == REOPEN:
+        # a reopened cycle starts without Priority One
+        _end_priority(
+            s, new.job_key, new.objectid, new.job_id, RESOLVED_REOPENED, fields["decided_at"]
+        )
+        s.add(
+            EscalationRow(
+                job_key=new.job_key,
+                objectid=new.objectid,
+                job_id=new.job_id,
+                market=new.market,
+                source="decision",
+                decision_id=row.id,
+                reason_code=new.reason_code,
+                reason_text=new.reason_text,
+                raised_by=new.decided_by,
+                raised_at=fields["decided_at"],
+            )
+        )
+    return row
 
 
 def record_decision(
@@ -272,51 +377,111 @@ def record_decision(
     assignment_id: int | None = None,
 ) -> int:
     """Append one decision to the chain. `seen_decision_id` is the latest decision on this job the
-    person saw; if another one was recorded since, refuse instead of deciding twice."""
+    person saw; if another one was recorded since, refuse instead of deciding twice. A repeat of a
+    request that was already saved returns the first decision instead of adding another."""
     with sessions.begin() as s:
         _lock(s)
-        latest_here = s.scalar(
-            select(func.max(DecisionRow.id)).where(DecisionRow.job_key == new.job_key)
-        )
-        if (latest_here or None) != (seen_decision_id or None):
-            raise Conflict(new.job_key)
-        if assignment_id is not None:
-            assigned = s.scalar(
-                select(func.max(JobAssignmentRow.id)).where(JobAssignmentRow.job_key == new.job_key)
+        if new.request_id:
+            earlier = s.scalar(
+                select(DecisionRow.id).where(DecisionRow.request_id == new.request_id)
             )
-            if (assigned or 0) != assignment_id:
-                raise Conflict(new.job_key)
-        last = s.scalars(select(DecisionRow).order_by(DecisionRow.id.desc()).limit(1)).first()
-        prev = last.row_hash if last else GENESIS
-        fields = new.__dict__ | {
-            "decided_at": new.decided_at.replace(microsecond=0),
-            "prev_hash": prev,
-        }
-        row = DecisionRow(**fields, row_hash=decision_hash(fields))
-        s.add(row)
-        s.flush()
-        if new.action == REOPEN:
-            # a reopened cycle starts without Priority One
-            _end_priority(
-                s, new.job_key, new.objectid, new.job_id, RESOLVED_REOPENED, fields["decided_at"]
-            )
-            s.add(
-                EscalationRow(
-                    job_key=new.job_key,
-                    objectid=new.objectid,
-                    job_id=new.job_id,
-                    market=new.market,
-                    source="decision",
-                    decision_id=row.id,
-                    reason_code=new.reason_code,
-                    reason_text=new.reason_text,
-                    raised_by=new.decided_by,
-                    raised_at=fields["decided_at"],
-                )
-            )
-        decision_id = row.id
+            if earlier is not None:
+                return earlier
+        _check_unchanged(s, new, seen_decision_id, assignment_id)
+        decision_id = _append_decision(s, new).id
     log.info("decision recorded id=%s job=%s action=%s", decision_id, new.job_id, new.action)
     return decision_id
+
+
+@dataclass
+class NewDelivery:
+    job_key: str
+    objectid: int
+    job_id: str
+    kind: str
+    vendor: str | None
+    reference: str
+    received_at: datetime
+    recorded_at: datetime
+    recorded_by: str
+    note: str | None
+    request_id: str
+    flags: tuple[str, ...] = ()
+    source: str = "manual"
+
+
+@dataclass
+class DeliveryResult:
+    outcome: str
+    decision_id: int | None
+    delivery_id: int
+    repeated: bool = False  # this request had already been saved; nothing was added
+
+
+def record_delivery(
+    sessions: sessionmaker[Session],
+    delivery: NewDelivery,
+    decision: NewDecision,
+    seen_decision_id: int | None,
+    *,
+    assignment_id: int | None = None,
+) -> DeliveryResult:
+    """Save a delivery and, unless it only repeats the revision already under review, the decision
+    that moves the job. Both are written in one transaction under the same lock as every other
+    decision, so two people submitting at once produce one review period, not two."""
+    with sessions.begin() as s:
+        _lock(s)
+        again = s.scalar(select(DeliveryRow).where(DeliveryRow.request_id == delivery.request_id))
+        if again is not None:
+            return DeliveryResult(again.outcome, again.decision_id, again.id, repeated=True)
+        _check_unchanged(s, decision, seen_decision_id, assignment_id)
+        outcome = AS_BUILTS_LOGGED if delivery.kind == AS_BUILTS else REVIEW_STARTED
+        decision_id = None
+        if delivery.kind == DRAWINGS and decision.based_on_status == "Engineering Received":
+            previous = s.scalars(
+                select(DeliveryRow)
+                .where(
+                    DeliveryRow.job_key == delivery.job_key,
+                    DeliveryRow.kind == DRAWINGS,
+                    DeliveryRow.outcome == REVIEW_STARTED,
+                )
+                .order_by(DeliveryRow.id.desc())
+                .limit(1)
+            ).first()
+            if previous is not None and normal_reference(previous.reference) == normal_reference(
+                delivery.reference
+            ):
+                outcome = DUPLICATE  # the same revision again: the clock keeps running
+        if outcome != DUPLICATE:
+            decision_id = _append_decision(s, decision).id
+        row = DeliveryRow(
+            **{k: v for k, v in delivery.__dict__.items() if k != "flags"},
+            outcome=outcome,
+            decision_id=decision_id,
+            flags=",".join(delivery.flags),
+        )
+        s.add(row)
+        s.flush()
+        delivery_id = row.id
+    log.info("delivery recorded id=%s job=%s outcome=%s", delivery_id, delivery.job_id, outcome)
+    return DeliveryResult(outcome, decision_id, delivery_id)
+
+
+def add_intake_case(sessions, **kw) -> int:
+    """Keep a delivery that matched no job for a manager. A repeat of the same request adds nothing."""
+    with sessions.begin() as s:
+        _lock(s)
+        earlier = s.scalar(
+            select(IntakeCaseRow.id).where(IntakeCaseRow.request_id == kw["request_id"])
+        )
+        if earlier is not None:
+            return earlier
+        row = IntakeCaseRow(**kw)
+        s.add(row)
+        s.flush()
+        case_id = row.id
+    log.info("intake case recorded id=%s", case_id)
+    return case_id
 
 
 def _flagged(s: Session, job_key: str) -> bool:

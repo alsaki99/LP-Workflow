@@ -7,13 +7,15 @@ from __future__ import annotations
 import csv
 import io
 import re
+import uuid
 from dataclasses import replace
-from datetime import date, timedelta
+from datetime import date, datetime, time, timedelta
 from urllib.parse import parse_qsl, quote, urlencode
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import RedirectResponse
 
+from cadence.core.clock import BUSINESS_TZ
 from cadence.core.models import User
 from cadence.store import workflow as store
 from cadence.web.deps import AccessDenied, AppContext, check_csrf, ctx, current_user, require_role
@@ -21,16 +23,23 @@ from cadence.web.queries import (
     QueueFilters,
     base_markets_of,
     can_act,
+    can_record_outside,
     can_view_item,
+    clean_job_query,
+    find_job_matches,
     job_actions,
     known_vendors,
     lp_update_rows,
     manager_todo,
     market_rows,
     markets_of,
+    natural_recorder,
     performance,
+    record_block_reason,
     redline_due,
     reengineering_rows,
+    responsible_engineer,
+    stamp,
     unlinked_markets,
 )
 from cadence.web.rendering import render
@@ -46,8 +55,27 @@ from cadence.web.reporting import (
     xlsx_sections,
 )
 from cadence.web.views.items import JobFormError, back_link, list_steps, render_job_page
-from cadence.workflow.logic import custom_reason_counts, latest_assignments
-from cadence.workflow.model import ACTION_PAST, OTHER, SEND_BACK, UPDATES_WITH_REASON
+from cadence.workflow.logic import (
+    ReceiptError,
+    custom_reason_counts,
+    latest_assignments,
+    parse_received,
+    receipt_flags,
+)
+from cadence.workflow.model import (
+    ACTION_PAST,
+    AS_BUILTS,
+    DELIVERY_ACTIONS,
+    DRAWINGS,
+    FLAG_LABELS,
+    OTHER,
+    PERMIT_EVENTS,
+    RECORD_ACTIONS,
+    SEND_BACK,
+    SUBMIT_DRAWINGS,
+    UPDATES_WITH_REASON,
+    VIA_OUTSIDE,
+)
 
 router = APIRouter(include_in_schema=False)
 
@@ -72,7 +100,13 @@ def _job(c: AppContext, user: User, job_key: str):
 
 
 def _back_to_job(
-    job_key: str, back: str, *, pane: bool = False, done: str = "", after: str | None = None
+    job_key: str,
+    back: str,
+    *,
+    pane: bool = False,
+    done: str = "",
+    after: str | None = None,
+    flag: str = "",
 ) -> RedirectResponse:
     url = f"/items/{quote(job_key, safe='')}"
     query = []
@@ -82,6 +116,8 @@ def _back_to_job(
         query.append(f"done={quote(done, safe='')}")
         if after:
             query.append(f"after={quote(after, safe='')}")
+        if flag:
+            query.append(f"flag={quote(flag, safe=',')}")
     if pane:
         query.append("pane=1")
     return RedirectResponse(url + (f"?{'&'.join(query)}" if query else ""), status_code=303)
@@ -128,7 +164,14 @@ def decide(
     check_csrf(request, csrf)
     in_pane = pane == "1"
     view, w, eff = _job(c, user, job_key)
-    if action not in job_actions(user, w, markets_of(view, c.cfg), eff, view.workflow_owned):
+    allowed = job_actions(
+        user, w, markets_of(view, c.cfg), eff, view.workflow_owned, c.cfg.rules.intake
+    )
+    if action not in allowed or (
+        action in RECORD_ACTIONS
+        and not user.has_role("manager", "admin")
+        and not natural_recorder(user, w, action)
+    ):  # an engineer records outside events with the delivery and permit forms, never here
         return render_job_page(
             request,
             job_key,
@@ -198,6 +241,405 @@ def decide(
             status=409,
         )
     return _back_to_job(job_key, back, pane=in_pane, done=action, after=after)
+
+
+# ---- deliveries and outside events -----------------------------------------------------------
+
+
+def _refuse(request, c, user, job_key, back, pane, panel, message, status=409, **values):
+    """Show the job again with the problem next to the form, keeping what the person typed."""
+    return render_job_page(
+        request,
+        job_key,
+        user,
+        c,
+        return_to=back,
+        pane=pane,
+        form_error=JobFormError(panel, message, values=values),
+        status=status,
+    )
+
+
+def _recording_gate(request, c, user, view, w, eff, action, back, pane, *, permit):
+    """Shared checks for the delivery and outside-event forms. Returns an error page, or None.
+    Held and cancelled jobs get their plain message first; then who you are (403) before the
+    job's state (409)."""
+    intake = c.cfg.rules.intake
+    # Anyone who may act on the job is told plainly when it is held or cancelled.
+    blocked = record_block_reason(w, eff)
+    if blocked:
+        return _refuse(request, c, user, w.job_key, back, pane, "", blocked)
+    if not (
+        natural_recorder(user, w, action) or can_record_outside(user, w, intake, permit=permit)
+    ):
+        who = (
+            "the engineer assigned to this job"
+            if user.has_role("engineer")
+            else "the people responsible"
+        )
+        raise AccessDenied(
+            f"Only {who} and managers can record this. Ask a manager about a job assignment."
+        )
+    if action not in job_actions(
+        user, w, markets_of(view, c.cfg), eff, view.workflow_owned, intake
+    ):
+        return _refuse(
+            request,
+            c,
+            user,
+            w.job_key,
+            back,
+            pane,
+            "",
+            "The job changed before this could be saved. Review the current handoff.",
+        )
+    return None
+
+
+def _seen(value: str) -> int | None:
+    try:
+        return int(value) if value.strip() else None
+    except ValueError:
+        return None
+
+
+@router.post("/items/{job_key:path}/delivery")
+def record_delivery(
+    request: Request,
+    job_key: str,
+    action: str = Form(SUBMIT_DRAWINGS),
+    vendor: str = Form(""),
+    reference: str = Form(""),
+    received_at: str = Form(""),
+    note: str = Form(""),
+    request_id: str = Form(""),
+    seen_decision: str = Form(""),
+    back: str = Form(""),
+    pane: str = Form(""),
+    csrf: str = Form(""),
+    user: User = Depends(current_user),
+    c: AppContext = Depends(ctx),
+):
+    """Record that a vendor delivered drawings (or as-builts), entered by hand. The delivery's own
+    time is what dates the review; the time it was entered is kept beside it."""
+    check_csrf(request, csrf)
+    in_pane = pane == "1"
+    if action not in DELIVERY_ACTIONS:
+        raise HTTPException(400, "Unknown delivery type.")
+    view, w, eff = _job(c, user, job_key)
+    refused = _recording_gate(request, c, user, view, w, eff, action, back, in_pane, permit=False)
+    if refused is not None:
+        return refused
+    now = c.clock.now()
+    typed = {
+        "vendor": vendor[:200],
+        "reference": reference[:200],
+        "received_at": received_at[:40],
+        "note": note[:1000],
+    }
+    reference = " ".join((store.clean_text(reference, 120) or "").split())
+    vendor_name = store.clean_text(vendor, 120)
+    if not reference:
+        return _refuse(
+            request, c, user, job_key, back, in_pane, action,
+            "Enter the revision or reference that came with the delivery.", 400, **typed,
+        )  # fmt: skip
+    if not vendor_name:
+        return _refuse(
+            request,
+            c,
+            user,
+            job_key,
+            back,
+            in_pane,
+            action,
+            "Enter the vendor that sent it.",
+            400,
+            **typed,
+        )
+    try:
+        received = parse_received(received_at, now)
+    except ReceiptError as exc:
+        return _refuse(request, c, user, job_key, back, in_pane, action, str(exc), 400, **typed)
+    request_key = "".join(ch for ch in request_id if ch.isalnum())[:64] or uuid.uuid4().hex
+    reviewer = responsible_engineer(w)
+    period_started = (
+        eff.engineering_received
+        if action == SUBMIT_DRAWINGS and eff.status == "Engineering Received"
+        else None
+    )
+    flags = receipt_flags(
+        received, now, c.cfg.rules.intake, period_started=period_started, reviewer=reviewer
+    )
+    steps = list_steps(user, view, c.cfg, job_key, back_link(request, "/", return_to=back))
+    after = steps["next"] if steps else None
+    outside = VIA_OUTSIDE if not natural_recorder(user, w, action) else None
+    decision = store.NewDecision(
+        job_key=w.job_key,
+        objectid=w.objectid,
+        job_id=w.job_id,
+        market=w.market,
+        action=action,
+        reason_code=None,
+        reason_text=store.clean_text(note),
+        redline_due_on=None,
+        based_on_status=eff.status,
+        based_on_permit_status=eff.permit_status,
+        based_on_import_id=view.import_id,
+        decided_by=user.id,
+        decided_at=now,
+        effective_at=received,
+        reference=reference,
+        via=outside,
+    )
+    delivery = store.NewDelivery(
+        job_key=w.job_key,
+        objectid=w.objectid,
+        job_id=w.job_id,
+        kind=DRAWINGS if action == SUBMIT_DRAWINGS else AS_BUILTS,
+        vendor=vendor_name,
+        reference=reference,
+        received_at=received.replace(microsecond=0),
+        recorded_at=now.replace(microsecond=0),
+        recorded_by=user.id,
+        note=store.clean_text(note),
+        request_id=request_key,
+        flags=flags,
+    )
+    try:
+        assigned = max((a.id for a in view.records.assignments if a.job_key == job_key), default=0)
+        result = store.record_delivery(
+            c.sessions, delivery, decision, _seen(seen_decision), assignment_id=assigned
+        )
+    except store.Conflict:
+        return _refuse(
+            request, c, user, job_key, back, in_pane, "",
+            "This job's status or assignment just changed, or someone recorded a delivery a moment "
+            "ago. Review the current handoff before trying again.",
+        )  # fmt: skip
+    done = "duplicate" if result.outcome == "duplicate" else action
+    return _back_to_job(
+        job_key,
+        back,
+        pane=in_pane,
+        done=done,
+        after=after,
+        flag=",".join(flags) if not result.repeated else "",
+    )
+
+
+@router.post("/items/{job_key:path}/outside")
+def record_outside_event(
+    request: Request,
+    job_key: str,
+    action: str = Form(""),
+    reference: str = Form(""),
+    effective_on: str = Form(""),
+    reason_code: str = Form(""),
+    reason_text: str = Form(""),
+    request_id: str = Form(""),
+    seen_decision: str = Form(""),
+    back: str = Form(""),
+    pane: str = Form(""),
+    csrf: str = Form(""),
+    user: User = Depends(current_user),
+    c: AppContext = Depends(ctx),
+):
+    """Record a permit event that happened outside LP Flow (submitted, approved, rejected, issued),
+    with its reference and the date it really happened. The transition rules are the existing ones."""
+    check_csrf(request, csrf)
+    in_pane = pane == "1"
+    if action not in PERMIT_EVENTS:
+        raise HTTPException(400, "Unknown permit event.")
+    view, w, eff = _job(c, user, job_key)
+    refused = _recording_gate(request, c, user, view, w, eff, action, back, in_pane, permit=True)
+    if refused is not None:
+        return refused
+    now = c.clock.now()
+    typed = {"reference": reference[:200], "effective_on": effective_on[:20]}
+    ref = " ".join((store.clean_text(reference, 120) or "").split())
+    if not ref:
+        return _refuse(
+            request, c, user, job_key, back, in_pane, action,
+            "Enter the permit or authority reference that shows this happened.", 400, **typed,
+        )  # fmt: skip
+    try:
+        day = date.fromisoformat(effective_on.strip()) if effective_on.strip() else now.date()
+    except ValueError:
+        return _refuse(
+            request,
+            c,
+            user,
+            job_key,
+            back,
+            in_pane,
+            action,
+            "Enter the date this happened.",
+            400,
+            **typed,
+        )
+    if day > now.date():
+        return _refuse(
+            request, c, user, job_key, back, in_pane, action,
+            "That date is in the future. Enter the day it actually happened.", 400, **typed,
+        )  # fmt: skip
+    if day < now.date() - timedelta(days=730):
+        return _refuse(
+            request, c, user, job_key, back, in_pane, action,
+            "That date is more than two years ago. Check the year.", 400, **typed,
+        )  # fmt: skip
+    try:
+        code, words = _reason(
+            c.cfg, action, reason_code, reason_text, required=action in UPDATES_WITH_REASON
+        )
+    except HTTPException as exc:
+        return _refuse(
+            request, c, user, job_key, back, in_pane, action, str(exc.detail), exc.status_code,
+            reason_text=reason_text[:1000], **typed,
+        )  # fmt: skip
+    # A date alone has no time of day: today counts from now, an earlier day from noon Eastern.
+    effective = now if day == now.date() else datetime.combine(day, time(12), tzinfo=BUSINESS_TZ)
+    steps = list_steps(user, view, c.cfg, job_key, back_link(request, "/", return_to=back))
+    after = steps["next"] if steps else None
+    new = store.NewDecision(
+        job_key=w.job_key,
+        objectid=w.objectid,
+        job_id=w.job_id,
+        market=w.market,
+        action=action,
+        reason_code=code,
+        reason_text=words,
+        redline_due_on=None,
+        based_on_status=eff.status,
+        based_on_permit_status=eff.permit_status,
+        based_on_import_id=view.import_id,
+        decided_by=user.id,
+        decided_at=now,
+        effective_at=effective,
+        reference=ref,
+        via=VIA_OUTSIDE if not natural_recorder(user, w, action) else None,
+        request_id="".join(ch for ch in request_id if ch.isalnum())[:64] or uuid.uuid4().hex,
+    )
+    try:
+        assigned = max((a.id for a in view.records.assignments if a.job_key == job_key), default=0)
+        store.record_decision(c.sessions, new, _seen(seen_decision), assignment_id=assigned)
+    except store.Conflict:
+        return _refuse(
+            request, c, user, job_key, back, in_pane, "",
+            "This job's status or assignment just changed. Review the current handoff before trying again.",
+        )  # fmt: skip
+    return _back_to_job(job_key, back, pane=in_pane, done=action, after=after)
+
+
+# ---- a delivery for a job that cannot be found -----------------------------------------------
+
+INTAKE_ROLES = ("engineer", "manager", "admin")
+
+
+def _intake_user(user: User = Depends(current_user)) -> User:
+    if not user.has_role(*INTAKE_ROLES):
+        raise AccessDenied("Only engineers and managers can record deliveries.")
+    return user
+
+
+@router.get("/intake")
+def intake_page(
+    request: Request,
+    job_id: str = "",
+    kept: str = "",
+    user: User = Depends(_intake_user),
+    c: AppContext = Depends(ctx),
+):
+    """Look a job up by its ID to record a delivery. One match opens the job's own form; no match
+    (or several) offers to keep the delivery for a manager."""
+    view = c.view()
+    typed = clean_job_query(job_id)[:200]
+    matches_ = find_job_matches(user, view, c.cfg, typed) if typed else []
+    if len(matches_) == 1:
+        key = quote(matches_[0].job_key, safe="")
+        return RedirectResponse(f"/items/{key}?from=%2F#act-h", status_code=303)
+    return _render_intake(request, c, user, typed, matches_, kept=kept == "1")
+
+
+def _render_intake(
+    request, c, user, typed, matches_, *, error="", values=None, status=200, kept=False
+):
+    now = c.clock.now()
+    return render(
+        request,
+        "intake.html",
+        {
+            "job_id": typed,
+            "matches": matches_,
+            "searched": bool(typed),
+            "kept": kept,
+            "error": error,
+            "values": values or {},
+            "now_local": now.strftime("%Y-%m-%dT%H:%M"),
+            "request_id": uuid.uuid4().hex,
+        },
+        status,
+    )
+
+
+@router.post("/intake/unmatched")
+def keep_unmatched(
+    request: Request,
+    job_id: str = Form(""),
+    vendor: str = Form(""),
+    reference: str = Form(""),
+    received_at: str = Form(""),
+    note: str = Form(""),
+    request_id: str = Form(""),
+    csrf: str = Form(""),
+    user: User = Depends(_intake_user),
+    c: AppContext = Depends(ctx),
+):
+    """Keep a delivery that matched no job (or several) as a durable case for a manager."""
+    check_csrf(request, csrf)
+    view = c.view()
+    now = c.clock.now()
+    typed_id = (clean_job_query(job_id) or "")[:200]
+    values = {
+        "vendor": vendor[:200],
+        "reference": reference[:200],
+        "received_at": received_at[:40],
+        "note": note[:1000],
+    }
+    ref = " ".join((store.clean_text(reference, 120) or "").split())
+    problem = ""
+    received = None
+    if not typed_id:
+        problem = "Enter the job ID that came with the delivery."
+    elif not ref:
+        problem = "Enter the revision or reference that came with the delivery."
+    else:
+        try:
+            received = parse_received(received_at, now)
+        except ReceiptError as exc:
+            problem = str(exc)
+    if problem:
+        return _render_intake(
+            request, c, user, typed_id, [], error=problem, values=values, status=400
+        )
+    found = find_job_matches(user, view, c.cfg, typed_id)
+    if len(found) == 1:  # it exists after all: use the job's own form so the job moves
+        key = quote(found[0].job_key, safe="")
+        return RedirectResponse(f"/items/{key}?from=%2F#act-h", status_code=303)
+    store.add_intake_case(
+        c.sessions,
+        job_text=typed_id,
+        reason="ambiguous" if found else "not_found",
+        vendor=store.clean_text(vendor, 120),
+        reference=ref,
+        received_at=received.replace(microsecond=0),
+        recorded_at=now.replace(microsecond=0),
+        recorded_by=user.id,
+        source="manual",
+        note=store.clean_text(note),
+        request_id="".join(ch for ch in request_id if ch.isalnum())[:64] or uuid.uuid4().hex,
+    )
+    return RedirectResponse("/intake?kept=1", status_code=303)
 
 
 # ---- vendor forecasts and notes --------------------------------------------------------------
@@ -904,6 +1346,8 @@ TODO_SECTIONS = {
     "cover_ending": "Coverage ending",
     "vendor_waiting": "Vendor changes waiting for Light Plan",
     "custom_reasons": "Custom reasons",
+    "intake_unmatched": "Deliveries without a matching job",
+    "intake_check": "Deliveries to check",
 }
 
 
@@ -973,6 +1417,43 @@ def _todo_entries(data, market_by_object, names):
                 None,
                 None,
                 cover.ends_on,
+                None,
+            ),
+        )
+    for case in data["intake_unmatched"]:
+        yield (
+            "intake_unmatched",
+            case,
+            (
+                None,
+                case.job_text,
+                None,
+                names.get(case.recorded_by, case.recorded_by),
+                case.vendor,
+                f"{case.reference}. Arrived {stamp(case.received_at)}. "
+                + (
+                    "Several jobs match this ID."
+                    if case.reason == "ambiguous"
+                    else "No job has this ID."
+                ),
+                None,
+                case.recorded_at,
+                None,
+            ),
+        )
+    for r in data["intake_check"]:
+        yield (
+            "intake_check",
+            r,
+            (
+                r["w"].market,
+                r["w"].job_key,
+                r["w"].project_title,
+                names.get(r["d"].recorded_by, r["d"].recorded_by),
+                r["d"].vendor,
+                f"{r['d'].reference}: " + "; ".join(FLAG_LABELS[f] for f in r["d"].flags),
+                None,
+                r["d"].recorded_at,
                 None,
             ),
         )
@@ -1066,7 +1547,10 @@ def todo_page(
         groups
         | {
             "limit": data["limit"],
-            "actionable": sum(len(groups[key]) for key in list(TODO_SECTIONS)[:5]),
+            "actionable": sum(
+                len(groups[key])
+                for key in (*list(TODO_SECTIONS)[:5], "intake_unmatched", "intake_check")
+            ),
             "selected_section": params.get("section"),
             "report_params": params,
             "report_fields": (
@@ -1078,6 +1562,7 @@ def todo_page(
             "permitting": sorted(c.cfg.users.with_role("permitting"), key=lambda u: u.name),
             "names": names,
             "action_past": ACTION_PAST,
+            "delivery_flags": FLAG_LABELS,
         },
     )
 
