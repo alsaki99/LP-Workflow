@@ -145,10 +145,12 @@
 
 {# Compact or comfortable rows. A form, so it works without scripts and is kept for the viewer in a cookie. #}
 {% macro density_toggle(density, back, csrf) -%}
-<form class="density-toggle" method="post" action="/preferences/density" role="group" aria-label="Row density" data-density-form>
+<form class="density-toggle" method="post" action="/preferences/density" data-density-form>
   <input type="hidden" name="csrf" value="{{ csrf }}">
   <input type="hidden" name="back" value="{{ back }}">
+  <div class="density-buttons" role="group" aria-label="Row density">
   <button class="btn btn-sm" type="submit" name="density" value="comfortable" aria-pressed="{{ 'true' if density != 'compact' else 'false' }}">Comfortable</button>
   <button class="btn btn-sm" type="submit" name="density" value="compact" aria-pressed="{{ 'true' if density == 'compact' else 'false' }}">Compact</button>
+  </div>
 </form>
 {%- endmacro %}

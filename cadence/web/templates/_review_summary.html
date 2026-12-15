@@ -1,6 +1,13 @@
 {% from "_macros.html" import icon, court, due_info, priority_tag %}
 {# Owner, deadline, latest note and file revision: the facts above the actions, on the page and in the pane. #}
 {% set w = work_item %}
+  {% if w.decision_sync == 'pending' %}
+  <div class="alert alert-info decision-state" role="status">{{ icon('clock') }}<div><strong>{{ action_past[w.decision_action] }} in LP Flow by {{ names.get(w.decision_by, w.decision_by) }} on {{ w.decision_on|date }}.</strong> Waiting for the next Light Plan export to confirm it.</div></div>
+  {% elif w.decision_sync == 'recorded' %}
+  <div class="alert alert-ok decision-state" role="status">{{ icon('circle-check') }}<div><strong>{{ action_past[w.decision_action] }}</strong> by {{ names.get(w.decision_by, w.decision_by) }} on {{ w.decision_on|date }}.</div></div>
+  {% elif w.decision_sync == 'contradicted' %}
+  <div class="alert alert-error decision-state" role="alert">{{ icon('triangle-alert') }}<div><strong>Light Plan shows something other than the decision made here.</strong> {{ action_past[w.decision_action] }} by {{ names.get(w.decision_by, w.decision_by) }} on {{ w.decision_on|date }}. Check Light Plan before deciding again.</div></div>
+  {% endif %}
 <section class="review-summary" aria-labelledby="summary-h">
   <h2 id="summary-h" class="sr-only">Who has it and when it is due</h2>
   <dl class="review-facts">

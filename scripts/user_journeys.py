@@ -20,7 +20,7 @@ import io
 import re
 import sys
 from pathlib import Path
-from urllib.parse import urljoin
+from urllib.parse import unquote, urljoin
 
 ENGINEER = "engineer.two@example.com"
 MANAGER = "manager.one@example.com"
@@ -82,7 +82,34 @@ async def engineer_journeys(browser, base, out: Path):
     )
     rows = await page.locator("table.grid tbody tr").count()
     check("the filtered list has something to walk through", rows >= 2, f"{rows} rows")
-    await click_navigation(page, page.locator("a.jid").first)
+    # On a wide screen a job opens in the review pane beside the list, and Previous and Next load in place.
+    await page.locator("a.jid").first.click()
+    pane = page.locator("#review-pane .pane-body")
+    await pane.wait_for()
+    check(
+        "a job opens in the review pane beside the list",
+        await page.locator("table.grid").is_visible() and f"Job 1 of {rows}" in await pane.inner_text(),
+        page.url,
+    )
+    check(
+        "the address bar names the job and keeps the list",
+        "/items/" in page.url and "tab=waiting" in unquote(page.url) and "stale=only" in unquote(page.url),
+        page.url,
+    )
+    await page.locator("#review-pane a[rel=next]").click()
+    await pane.locator(".pager-info", has_text="Job 2 of").wait_for()
+    check("Next in the pane opens the second job in that list", f"Job 2 of {rows}" in await pane.inner_text())
+    await page.locator("#review-pane a[rel=prev]").click()
+    await pane.locator(".pager-info", has_text="Job 1 of").wait_for()
+    check("Previous in the pane goes back to the first", f"Job 1 of {rows}" in await pane.inner_text())
+    await page.keyboard.press("Escape")
+    await page.locator("#review-pane").wait_for(state="hidden")
+    check("Escape closes the pane and keeps the filtered list", "stale=only" in unquote(page.url), page.url)
+
+    # The full job page is still there: Open full page, Back, Next, and k.
+    await page.locator("a.jid").first.click()
+    await pane.wait_for()
+    await click_navigation(page, page.get_by_role("link", name="Open full page"))
     check(
         "the job page says where you are in the list",
         f"Job 1 of {rows}" in await page.inner_text("body"),
@@ -219,7 +246,10 @@ async def manager_journeys(browser, base, out: Path):
     await vlink.click()
     await page.wait_for_load_state("networkidle")
     rows = await page.locator("table.grid tbody tr").count()
-    vend_cells = await page.locator("table.grid tbody tr td[data-label=Vendor]").all_inner_texts()
+    # The vendor is the first line under the project name.
+    vend_cells = await page.locator(
+        "table.grid tbody tr td.queue-job .sub.waiting-on:not(.pane-id)"
+    ).evaluate_all("els => els.map(e => e.textContent)")
     check(
         "a vendor's count opens that vendor's jobs",
         rows == int(n) and set(v.strip() for v in vend_cells) == {vendor},
@@ -236,8 +266,29 @@ async def manager_journeys(browser, base, out: Path):
         f"{len(rows_csv) - 1} vs {rows}",
     )
 
-    # 3b. the engineer board: columns side by side; a card opens its job
+    # 3b. the workload comparison: a count opens exactly those jobs
     await page.goto(f"{base}/board")
+    check(
+        "the board opens on the workload comparison",
+        "Workload" in await page.inner_text("h1") and await page.locator("table.workload").count() == 1,
+        page.url,
+    )
+    wl_link = page.locator("table.workload tbody td.num a").first
+    if await wl_link.count():
+        wl_n = (await wl_link.inner_text()).strip()
+        await click_navigation(page, wl_link)
+        wl_rows = await page.locator("#jobs table.grid tbody tr").count()
+        wl_total = re.search(r"(\d+) jobs?\b", await page.locator("#jobs table.grid caption").inner_text())
+        check(
+            "a workload count opens the matching jobs",
+            wl_rows >= 1 and wl_total and wl_total.group(1) == wl_n and wl_rows <= int(wl_n),
+            f"count {wl_n}, rows {wl_rows}, caption {wl_total and wl_total.group(1)}",
+        )
+    else:
+        check("a workload count opens the matching jobs", False, "no counts in the comparison")
+
+    # 3c. the engineer board: columns side by side; a card opens its job
+    await page.goto(f"{base}/board?view=columns")
     columns = await page.locator(".board .board-col").count()
     check("the engineer board shows engineer columns", columns >= 1, f"{columns} columns")
     card = page.locator(".board-card a.jid").first
@@ -247,6 +298,27 @@ async def manager_journeys(browser, base, out: Path):
         check("a board card opens its job page", "/items/" in page.url, page.url)
     else:
         check("a board card opens its job page", False, "no cards on the board")
+
+    # 3d. Priority One: set on a job and it comes first in its column
+    await page.goto(f"{base}/board?view=columns")
+    col = page.locator(".board-col:has(.board-card:nth-child(2))").first
+    cards = col.locator(".board-card")
+    target = cards.nth(1)
+    target_key = (await target.locator("a.jid").first.get_attribute("href")).split("?")[0]
+    await target.locator("input[name=reason]").fill("Journey check")
+    await click_navigation(page, target.get_by_role("button", name="Set Priority One"))
+    first_card = page.locator(f".board-col:has(a.jid[href^='{target_key}']) .board-card").first
+    first_href = (await first_card.locator("a.jid").first.get_attribute("href")).split("?")[0]
+    check(
+        "a Priority One job is first in its column and tagged",
+        first_href == target_key and await first_card.locator(".priority-tag").count() >= 1,
+        f"{first_href} vs {target_key}",
+    )
+    await click_navigation(page, first_card.get_by_role("button", name="Clear Priority One"))
+    check(
+        "Priority One can be cleared again",
+        await page.locator(f".board-card:has(a.jid[href^='{target_key}']) .priority-tag").count() == 0,
+    )
 
     # 5. an item from exceptions goes back to exceptions
     await page.goto(f"{base}/exceptions?code=DUPLICATE_ACTIVE_JOB_ID")
@@ -274,12 +346,12 @@ async def workflow_journeys(browser, base, out: Path):
         return
     job = await page.locator("a.jid").first.get_attribute("href")
     await page.locator("a.jid").first.click()
-    await page.wait_for_load_state("networkidle")
-    await page.get_by_role("link", name="Update job").click()
-    check("Update job goes to the decision forms", page.url.endswith("#act-h"))
-    approval = page.locator('[data-stage-action="approve"] > summary')
-    return_action = page.locator('[data-stage-action="send_back"] > summary')
-    check("the job page offers Approve and Send back", await approval.is_visible() and await return_action.is_visible())
+    pane = page.locator("#review-pane .pane-body")
+    await pane.wait_for()
+    check("the decision forms are in the pane beside the list", await pane.locator(".stage-actions").is_visible())
+    approval = pane.locator('[data-stage-action="approve"] > summary')
+    return_action = pane.locator('[data-stage-action="send_back"] > summary')
+    check("the pane offers Approve and Send back", await approval.is_visible() and await return_action.is_visible())
     await approval.press("Enter")
     check("approval previews its next handoff", await page.get_by_role("button", name="Confirm approval").is_visible())
     await return_action.press("Enter")
@@ -287,10 +359,24 @@ async def workflow_journeys(browser, base, out: Path):
     await page.select_option("#r-send_back", value="other")
     check("a custom redline requires a note", await page.locator("#t-send_back").get_attribute("required") is not None)
     await page.select_option("#r-send_back", index=1)
-    await click_navigation(page, page.locator("form.act-card:has(#r-send_back) button[type=submit]"))
-    body = await page.inner_text("body")
+    await pane.locator("form.act-card:has(#r-send_back) button[type=submit]").click()
+    await page.locator("[data-review-done]").wait_for()
+    check(
+        "saving shows who has the job now",
+        "This job is now with" in await page.locator("[data-review-done]").inner_text(),
+    )
+    body = await page.locator("#review-pane").inner_text()
     check("a send-back shows as decided and waiting for Light Plan", "Sent back in LP Flow" in body)
-    check("the redline due date is on the job page", "Redline due back" in body)
+    check("the redline due date is shown", "Redline due back" in body)
+    if before >= 2:
+        done_title = await page.locator("#pane-title").inner_text()
+        await page.get_by_role("link", name="Review next").click()
+        await page.locator("[data-review-done]").wait_for(state="detached")
+        check(
+            "Review next opens a different job in the pane",
+            await page.locator("#review-pane .stage-actions").is_visible()
+            and await page.locator("#pane-title").inner_text() != done_title,
+        )
     await page.goto(f"{base}/?action=Review+submission")
     after = await page.locator("table.grid tbody tr").count()
     check("the job leaves the engineer's list at once", after == before - 1, f"{before} -> {after}")

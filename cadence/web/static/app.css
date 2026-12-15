@@ -602,6 +602,7 @@ a.stale-pill:hover { outline: 2px solid var(--redline); }
 /* ---- Review workspace: list, review pane, density ------------------------------------ */
 .queue-tools { flex-wrap: wrap; align-items: center; }
 .density-toggle { display: inline-flex; gap: .25rem; flex: none; margin-inline-start: auto; }
+.density-buttons { display: inline-flex; gap: .25rem; }
 .density-toggle .btn[aria-pressed="true"] { background: var(--select-bg); color: var(--select-ink); border-color: var(--primary); }
 .menu-caption { margin: .45rem .6rem .1rem; color: var(--pencil); font-size: var(--fs-xs); font-weight: 650; }
 .priority-tag { display: inline-flex; align-items: center; gap: .25rem; margin-inline-start: .5rem; padding: 0 .5rem; border-radius: var(--r-pill); background: var(--redline-soft); color: var(--redline); font-size: var(--fs-xs); font-weight: 700; }
