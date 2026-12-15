@@ -31,6 +31,7 @@ FILTER_LABELS = {
     "vendor": "Vendor",
     "stage": "Route stop",
     "stale": "Age",
+    "priority": "Priority One",
     "action": "Needed",
     "engineer": "Engineer",
     "project": "Project",
@@ -56,6 +57,7 @@ def applied_filters(
     labels = {
         "court": COURT_LABELS,
         "stale": {"only": "Late only", "hide": "Hide late"},
+        "priority": {"only": "Priority One only", "hide": "Hide Priority One"},
         "stage": stages,
         "engineer": names,
         "permitting": names,

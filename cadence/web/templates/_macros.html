@@ -12,11 +12,34 @@
 {% if link %}</a>{% else %}</span>{% endif %}
 {%- endmacro %}
 
+{# Priority One: a red flag and the words. Late (amber clock) can show beside it. #}
+{% macro priority_tag() -%}
+<span class="priority-tag">{{ icon('flag') }}Priority One</span>
+{%- endmacro %}
+
+{# The visible on/off control for Priority One. Managers and admins only; the server checks again. #}
+{% macro priority_toggle(w, csrf, back, uid, compact=false) -%}
+<form class="priority-form{% if compact %} is-compact{% endif %}" method="post" action="/items/{{ w.job_key|urlq }}/priority">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="back" value="{{ back }}">
+  {% if w.priority_one %}
+  <input type="hidden" name="state" value="off">
+  <button class="btn btn-sm" type="submit">{{ icon('flag') }}Clear Priority One</button>
+  {% else %}
+  <input type="hidden" name="state" value="on">
+  <label for="pr-{{ uid }}" class="priority-reason">Reason (optional)
+    <input id="pr-{{ uid }}" type="text" name="reason" maxlength="200" autocomplete="off"></label>
+  <button class="btn btn-sm" type="submit">{{ icon('flag') }}Set Priority One</button>
+  {% endif %}
+</form>
+{%- endmacro %}
+
 {% macro age(w) -%}
 <span class="age{% if w.is_stale %} is-stale{% endif %}">
   {% if w.age_days is not none %}<svg class="meter" viewBox="0 0 100 6" aria-hidden="true" focusable="false"><rect class="track" width="100" height="6"></rect><rect class="fill" width="{{ w.age_days|meter(w.stale_days) }}" height="6"></rect></svg>{% endif %}
   <span class="age-n">{{ w.age_days|age(w.age_is_at_least, w.age_unit == 'business_days') }}</span>
-  {% if w.is_stale %}<span class="stale-tag">{{ icon('flag') }}Late</span>{% endif %}
+  {% if w.is_stale %}<span class="stale-tag">{{ icon('clock') }}Late</span>{% endif %}
+  {% if w.priority_one %}{{ priority_tag() }}{% endif %}
 </span>
 {%- endmacro %}
 

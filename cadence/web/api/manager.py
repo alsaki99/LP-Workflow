@@ -88,16 +88,20 @@ def todo_api(user: User = Depends(require_role("manager", "admin")), c: AppConte
     }
 
 
-@router.get("/board", summary="One column per engineer with their open jobs, earliest due first")
+@router.get(
+    "/board",
+    summary="One column per engineer with their open jobs: Priority One first, then earliest due",
+)
 def board_api(
     court: str | None = None,
     market: str | None = None,
     late_only: bool = False,
+    priority_only: bool = False,
     user: User = Depends(require_role("manager", "admin")),
     c: AppContext = Depends(ctx),
 ):
     if court is not None and court not in BOARD_COURTS:
         raise HTTPException(422, f"court must be one of {', '.join(BOARD_COURTS)}")
     return jsonable_encoder(
-        engineer_board(c.view(), c.cfg, court or None, market or None, late_only)
+        engineer_board(c.view(), c.cfg, court or None, market or None, late_only, priority_only)
     )

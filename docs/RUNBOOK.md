@@ -176,6 +176,11 @@ the daily Engineering Export Report.
   market, or late only. A card's due date is the day the wait started plus the late threshold (business days where
   the rule counts them); a vendor's forecast or a send-back's return date replaces it. The same numbers are at
   `/api/manager/board`.
+* **Priority One**: a manager (or admin) can set or clear it from a board card or the job page, with an optional
+  short reason. Flagged jobs are listed first in the list, the board and the API (inside the flag, the usual order
+  stays: longest wait in lists, earliest due on the board). It changes no due date, wait, owner or late status, and
+  "oldest wait" ignores it. It ends when the job completes, is cancelled or is reopened. Filter with
+  `priority=only|hide` (`priority_only=true` on the board API); who set it and when is in the job's history.
 * **To-do** (`/todo`, with a count in the menu): jobs nobody holds (assign them in place), markets in the export
   that nobody is linked to, decisions or vendor changes Light Plan disagrees with, re-engineering with no owner,
   late engineer jobs with no note, cover ending in the next 3 days, vendor changes waiting for Light Plan, and the

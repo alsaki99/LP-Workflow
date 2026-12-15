@@ -25,13 +25,18 @@ def me(user: User = Depends(current_user), c: AppContext = Depends(ctx)):
     }
 
 
-@router.get("/queue", summary="Work items for the signed-in user, oldest first")
+@router.get(
+    "/queue", summary="Work items for the signed-in user: Priority One first, then oldest first"
+)
 def queue(
     tab: Literal["actions", "waiting"] = "actions",
     market: str | None = None,
     vendor: str | None = None,
     action: str | None = None,
     stale: Literal["only", "hide", "all"] = "all",
+    priority: Literal["only", "hide"] | None = Query(
+        None, description="only: Priority One jobs. hide: everything else"
+    ),
     q: str | None = Query(None, description="Text in the job ID, town, vendor or permit number"),
     court: str | None = Query(None, description="Managers: any court. Others: within the tab"),
     stage: str | None = Query(None, description="One of the six route stops"),
@@ -61,7 +66,7 @@ def queue(
 ):
     view = c.view()
     f = QueueFilters.clean(
-        tab=tab, market=market, vendor=vendor, action=action, stale=stale, q=q, court=court,
+        tab=tab, market=market, vendor=vendor, action=action, stale=stale, priority=priority, q=q, court=court,
         stage=stage, engineer=engineer, project=project, segment=segment, section=section,
         letter=letter, permitting=permitting, status=status, permit=permit, town=town,
         decision=decision, reeng=reeng, older=older, received_from=received_from,

@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import icon, jid, age, court, download_csv, job_form_error, report_tools %}
+{% from "_macros.html" import icon, jid, age, court, priority_tag, priority_toggle, download_csv, job_form_error, report_tools %}
 {% block title %}{{ work_item.job_key }}{% endblock %}
 {% block content %}
 {% set w = work_item %}
@@ -34,6 +34,15 @@
     </div>
     {% if can_update %}<a class="btn btn-primary" href="#{{ 'act-h' if actions else 'job-notes' }}">Update job {{ icon('chevron-right') }}</a>{% endif %}
   </section>
+  {% if w.priority_one or can_prioritize %}
+  <section class="priority-panel{% if w.priority_one %} is-on{% endif %}" aria-labelledby="priority-h">
+    <div>
+      <h2 id="priority-h">{% if w.priority_one %}{{ priority_tag() }}{% else %}Priority One{% endif %}</h2>
+      <p class="muted small">{% if w.priority_one %}Set by {{ names.get(w.priority_by, w.priority_by) }} on {{ w.priority_at|datetime }}{% if w.priority_reason %}: {{ w.priority_reason }}{% endif %}. It puts this job first in lists and does not change its due date, owner or late status.{% else %}Not flagged.{% if can_prioritize %} A manager can move this job ahead without changing its due date.{% endif %}{% endif %}</p>
+    </div>
+    {% if can_prioritize %}{{ priority_toggle(w, csrf, back.url, 'job') }}{% endif %}
+  </section>
+  {% endif %}
   {% if w.decision_sync == 'pending' %}
   <div class="alert alert-info decision-state" role="status">{{ icon('clock') }}<div><strong>{{ action_past[w.decision_action] }} in LP Flow by {{ names.get(w.decision_by, w.decision_by) }} on {{ w.decision_on|date }}.</strong> Waiting for the next Light Plan export to confirm it.</div></div>
   {% elif w.decision_sync == 'recorded' %}

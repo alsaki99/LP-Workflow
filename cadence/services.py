@@ -24,7 +24,7 @@ from cadence.store import workflow as wf_store
 from cadence.store.state import latest_import, load_current_items
 from cadence.store.tables import DQIssueRow, ImportRow
 from cadence.workflow import logic as wf
-from cadence.workflow.model import Decision, WorkflowRecords
+from cadence.workflow.model import Decision, PriorityState, WorkflowRecords
 
 log = logging.getLogger("cadence.config")
 
@@ -52,6 +52,9 @@ class DataView:
         None  # the Markets & people page (or markets.yaml), without cover
     )
     workflow_owned: bool = False
+    priority: dict[str, PriorityState] = field(default_factory=dict)  # Priority One, per job
+    # flagged jobs that have finished and still need a "resolved" event written
+    priority_unresolved: list[tuple[str, int, str, str]] = field(default_factory=list)
 
     @property
     def by_key(self) -> dict[str, WorkItem]:
@@ -146,6 +149,12 @@ class Reader:
                     self._view.data_is_stale = self._is_stale(latest)
                     return self._view
             view = self._build(s, latest, cfg)
+            if view.priority_unresolved:
+                # a flagged job finished: record the resolution, then read it back once
+                wf_store.resolve_priority(self.sessions, view.priority_unresolved, self.clock.now())
+                key = key[:3] + (wf_store.signature(s),)
+                s.expire_all()
+                view = self._build(s, latest, cfg)
         with self._lock:
             self._key, self._view = key, view
         return view
@@ -192,6 +201,7 @@ class Reader:
             if work_item.job_id in self.project_titles:
                 work_item.project_title = self.project_titles[work_item.job_id]
         effective = {i.job_key: i for i in vo.items}
+        priority = wf.priority_states(records.priority_events)
         work_items = wf.finish(
             built.items,
             effective,
@@ -202,6 +212,7 @@ class Reader:
             markets,
             vo.states,
             eligible=eligible,
+            priority=priority,
         )
         # a job a manager has given to someone is no longer "no engineer for this market"
         placed = {w.objectid for w in work_items if w.court == "engineer" and w.assignees}
@@ -234,4 +245,9 @@ class Reader:
             decisions=ov.history,
             coverers=coverers,
             base_markets=base_markets,
+            priority=priority,
+            priority_unresolved=[
+                (key, w.objectid, w.job_id, why)
+                for key, (w, why) in wf.priority_to_resolve(priority, work_items).items()
+            ],
         )
