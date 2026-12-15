@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from datetime import date, datetime
 from urllib.parse import parse_qsl, quote, urlencode, urlparse
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import RedirectResponse
 from sqlalchemy import select
 
@@ -46,8 +46,8 @@ from cadence.workflow.logic import decision_result
 router = APIRouter(include_in_schema=False)
 
 BACK_LABELS = {
-    "/": "the list",
-    "/queue": "the list",
+    "/": "results",
+    "/queue": "results",
     "/manager": "the team page",
     "/manager/completed": "completed work",
     "/exceptions": "exceptions",
@@ -61,7 +61,7 @@ BACK_LABELS = {
 def back_link(request: Request, list_path: str = "/", *, return_to: str = "") -> dict:
     """Where the person came from, so Back returns to the same tab, filters and page.
     Only same-site pages from a fixed list are honoured; anything else falls back to the list."""
-    default = {"url": list_path, "label": "the list", "path": list_path, "query": {}}
+    default = {"url": list_path, "label": "results", "path": list_path, "query": {}}
     ref = return_to or request.query_params.get("from") or request.headers.get("referer", "")
     try:
         u = urlparse(ref)
@@ -287,11 +287,21 @@ def _decision_previews(data: dict, cfg: AppConfig, today: date, workflow_owned: 
     return previews
 
 
+DONE_ACTIONS = {"approve", "send_back", "reopen"}
+
+
+def list_steps(user: User, view, cfg: AppConfig, job_key: str, back: dict) -> dict | None:
+    """Position of a job in the list the person came from, when that list is the work queue."""
+    if back["path"] in ("/", "/queue") and back["query"].get("tab") != "completed":
+        return neighbours(user, view, cfg, job_key, back["query"])
+    return None
+
+
 @router.get("/items/{job_key:path}")
 def item_page(
     request: Request, job_key: str, user: User = Depends(current_user), c: AppContext = Depends(ctx)
 ):
-    return render_job_page(request, job_key, user, c)
+    return render_job_page(request, job_key, user, c, pane=request.query_params.get("pane") == "1")
 
 
 @dataclass(frozen=True)
@@ -312,12 +322,15 @@ def render_job_page(
     return_to: str = "",
     form_error: JobFormError | None = None,
     status: int = 200,
+    pane: bool = False,
 ):
     view = c.view()
     with c.sessions() as s:
         try:
             d = item_detail(s, user, view, c.cfg, job_key)
         except NotFound:
+            if pane:
+                raise HTTPException(404, "That job is not in the data.") from None
             return RedirectResponse(f"/find?{urlencode({'q': job_key})}", status_code=303)
         except Forbidden:
             raise AccessDenied(
@@ -336,17 +349,18 @@ def render_job_page(
             available.add("note")
         if form_error.panel not in available:
             form_error = JobFormError("", form_error.message)
-    if form_error is None and wants_csv(request):
+    if form_error is None and not pane and wants_csv(request):
         return light_plan_csv((d["effective"],), c.clock.now())
-    if form_error is None and wants_xlsx(request):
+    if form_error is None and not pane and wants_xlsx(request):
         return _job_export(d, c.settings.import_mode == "initial")
-    steps = (
-        neighbours(user, view, c.cfg, job_key, back["query"])
-        if back["path"] in ("/", "/queue") and back["query"].get("tab") != "completed"
-        else None
-    )
+    steps = list_steps(user, view, c.cfg, job_key, back)
     today = c.clock.today()
+    done = request.query_params.get("done", "")
     extra = {
+        "pane": pane,
+        "done": done if done in DONE_ACTIONS else "",
+        "after": request.query_params.get("after", "") if done in DONE_ACTIONS else "",
+        "row_id": f"row-{d['work_item'].objectid}",
         "key_dates": KEY_DATES,
         "back": back,
         "steps": steps,
@@ -364,7 +378,7 @@ def render_job_page(
         "report_params": params,
         "report_keep": {"from": back["url"]},
     }
-    return render(request, "item.html", d | extra, status)
+    return render(request, "_review_pane.html" if pane else "item.html", d | extra, status)
 
 
 @router.get("/exceptions")

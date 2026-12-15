@@ -1,10 +1,12 @@
 {% from "_macros.html" import icon, court, job_form_error %}
 {% set action_icons = {'approve': 'check', 'send_back': 'chevron-left', 'reopen': 'pencil-ruler'} %}
 {% set confirm_labels = {'approve': 'Confirm approval', 'send_back': 'Send redline', 'reopen': 'Reopen job'} %}
-<section class="stage-actions" aria-labelledby="act-h">
-  <h2 id="act-h" tabindex="-1">Move this job</h2>
-  <div class="stage-options">
-  {% for action, label, reason_required in actions %}
+{# Approval and redline stay in view. Reopening, and anything else uncommon, sits behind More actions
+   (unless it is the only thing this person can do). #}
+{% set rare_actions = ['reopen'] if actions|length > 1 else [] %}
+{% set rare = actions|selectattr(0, 'in', rare_actions)|list %}
+{% set more_open = form_error and form_error.panel in rare_actions %}
+{% macro stage_option(action, label, reason_required) %}
     {% set next = decision_previews[action] %}
     {% set draft = form_error if form_error and form_error.panel == action else none %}
     <details class="stage-option" name="job-stage-action" data-stage-action="{{ action }}"{% if draft %} open{% endif %}>
@@ -21,6 +23,7 @@
         <input type="hidden" name="action" value="{{ action }}">
         <input type="hidden" name="seen_decision" value="{{ seen_decision }}">
         <input type="hidden" name="back" value="{{ back.url }}">
+        {% if pane %}<input type="hidden" name="pane" value="1">{% endif %}
         {% if draft %}{{ job_form_error(draft) }}{% endif %}
         <div class="stage-handoff">
           <span class="stage-handoff-label">{{ 'After saving' if workflow_owned else 'After Light Plan catches up' }}</span>
@@ -44,9 +47,21 @@
           <span data-custom-reason-label>{% if reasons.get(action) %}Details (required for Other){% elif reason_required %}Reason{% else %}Note (optional){% endif %}</span>
           <textarea id="t-{{ action }}" name="reason_text" rows="2" maxlength="1000"{% if reason_required and not reasons.get(action) %} required{% endif %}>{{ draft.reason_text if draft else '' }}</textarea>
         </label>
-        <button class="btn btn-primary" type="submit">{{ confirm_labels.get(action, label) }} {{ icon('chevron-right') }}</button>
+        <button class="btn btn-primary" type="submit" data-once>{{ confirm_labels.get(action, label) }} {{ icon('chevron-right') }}</button>
       </form>
     </details>
-  {% endfor %}
+{% endmacro %}
+<section class="stage-actions" aria-labelledby="act-h">
+  <h2 id="act-h" tabindex="-1">Move this job</h2>
+  <div class="stage-options">
+  {% for action, label, reason_required in actions if not (action in rare_actions) %}{{ stage_option(action, label, reason_required) }}{% endfor %}
   </div>
+  {% if rare %}
+  <details class="more-actions"{% if more_open %} open{% endif %}>
+    <summary>More actions</summary>
+    <div class="stage-options">
+    {% for action, label, reason_required in rare %}{{ stage_option(action, label, reason_required) }}{% endfor %}
+    </div>
+  </details>
+  {% endif %}
 </section>

@@ -1,0 +1,15 @@
+{% from "_macros.html" import icon, court, due_info, priority_tag %}
+{# Owner, deadline, latest note and file revision: the facts above the actions, on the page and in the pane. #}
+{% set w = work_item %}
+<section class="review-summary" aria-labelledby="summary-h">
+  <h2 id="summary-h" class="sr-only">Who has it and when it is due</h2>
+  <dl class="review-facts">
+    <div><dt>Owner</dt><dd>{{ court(w.court) }}
+      <span class="sub waiting-on">{% if w.court == 'engineer' %}{% for uid, name in assignees %}{{ name }}{% if not loop.last %}, {% endif %}{% else %}Unassigned{% endfor %}{% elif w.waiting_on %}{{ w.waiting_on }}{% endif %}</span></dd></div>
+    <div><dt>Deadline</dt><dd>{{ due_info(w) }}{{ priority_tag(w) }}
+      <span class="sub waiting-on">{% if w.redline_due %}Redline due back{% elif w.vendor_forecast %}Late after the vendor's date{% elif w.stale_days %}Late after {{ w.stale_days }}{{ ' business' if w.age_unit == 'business_days' }} day{{ 's' if w.stale_days != 1 }}{% else %}No limit set{% endif %}</span></dd></div>
+    <div><dt>Received</dt><dd>{{ w.received_on|date if w.received_on else 'Not recorded' }}</dd></div>
+    <div><dt>Latest note</dt><dd>{% if w.note %}{{ w.note }}{% if w.note_by %}<span class="sub waiting-on">{{ names.get(w.note_by, w.note_by) }}</span>{% endif %}{% else %}<span class="muted">No note on this job yet.</span>{% endif %}</dd></div>
+    <div data-revision-slot><dt>File revision</dt><dd><span class="muted">No file revision recorded yet.</span></dd></div>
+  </dl>
+</section>

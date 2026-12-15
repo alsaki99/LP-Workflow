@@ -1,19 +1,13 @@
 {% extends "base.html" %}
-{% from "_macros.html" import icon, jid, age, court, download_csv, job_form_error, report_tools %}
+{% from "_macros.html" import icon, jid, age, court, download_csv, job_form_error, report_tools, stepper %}
 {% block title %}{{ work_item.job_key }}{% endblock %}
 {% block content %}
 {% set w = work_item %}
 {% set shown_record = effective if workflow_owned else item %}
 {% set can_update = actions or can_forecast or can_act %}
 <div class="crumb-row">
-  <p class="crumb"><a href="{{ back.url }}">{{ icon('chevron-left') }}Back to {{ back.label }}</a></p>
-  {% if steps %}
-  <nav class="stepper" aria-label="Move through this list">
-    {% if steps.prev %}<a class="btn btn-sm" rel="prev" href="/items/{{ steps.prev|urlq }}?from={{ back.url|urlq }}">{{ icon('chevron-left') }}Previous</a>{% else %}<span class="btn btn-sm is-disabled" aria-disabled="true">{{ icon('chevron-left') }}Previous</span>{% endif %}
-    <span class="pager-info">Job {{ steps.pos }} of {{ steps.n }}</span>
-    {% if steps.next %}<a class="btn btn-sm" rel="next" href="/items/{{ steps.next|urlq }}?from={{ back.url|urlq }}">Next{{ icon('chevron-right') }}</a>{% else %}<span class="btn btn-sm is-disabled" aria-disabled="true">Next{{ icon('chevron-right') }}</span>{% endif %}
-  </nav>
-  {% endif %}
+  <p class="crumb"><a href="{{ back.url }}{% if back.path in ('/', '/queue') %}#{{ row_id }}{% endif %}" class="back-results">{{ icon('chevron-left') }}Back to {{ back.label }}</a></p>
+  {% if steps %}{{ stepper(steps, back) }}{% endif %}
 </div>
 
 <section class="job-sheet" aria-label="Job details">
@@ -42,6 +36,8 @@
   <div class="alert alert-error decision-state" role="alert">{{ icon('triangle-alert') }}<div><strong>Light Plan shows something other than the decision made here.</strong> {{ action_past[w.decision_action] }} by {{ names.get(w.decision_by, w.decision_by) }} on {{ w.decision_on|date }}. Check Light Plan before deciding again.</div></div>
   {% endif %}
   {% if form_error and not form_error.panel %}<div class="decision-state">{{ job_form_error(form_error) }}</div>{% endif %}
+  {% if done %}<div class="decision-state">{% include "_review_done.html" %}</div>{% endif %}
+  {% include "_review_summary.html" %}
   {% if actions %}{% include "_stage_actions.html" %}{% endif %}
   <dl class="titleblock">
   <div class="tb-cell"><dt class="tb-label">Market</dt><dd class="tb-value">{{ w.market }}</dd></div>
@@ -235,41 +231,7 @@
   {% if report_params and not (timeline or events or superseded) %}<p class="muted">No history matches these filters.</p>{% endif %}
 </section>
 
-{% if timeline %}
-<section class="section" aria-labelledby="rec-h">
-  <h2 id="rec-h">Recorded in LP-Workflow</h2>
-  <p class="muted">Newest first. Nothing here can be changed or deleted.</p>
-  <div class="table-wrap" tabindex="0" role="region" aria-label="Workflow activity table"><table class="grid dense">
-    <thead><tr><th scope="col">When</th><th scope="col">What</th><th scope="col">By</th><th scope="col">Detail</th></tr></thead>
-    <tbody>
-    {% for r in timeline %}
-    <tr><td class="nowrap">{{ r.at|datetime }}</td><td><strong>{{ r.what }}</strong>{% if r.decision and r.sub and not r.due %}<div class="sub">{{ r.sub }}</div>{% endif %}</td><td>{{ names.get(r.by, r.by) }}</td>
-      <td>{% if r.forecast %}{{ r.forecast|date }}{% else %}{{ r.detail or 'No reason given' }}{% endif %}{% if r.due %}<div class="sub">Due back {{ r.due|date }}</div>{% elif r.sub and not r.decision %}<div class="sub">{{ r.sub }}</div>{% endif %}</td></tr>
-    {% endfor %}
-    </tbody></table></div>
-</section>
-{% endif %}
-
-{% if report_params.get('section', 'revisions') == 'revisions' %}<section class="section" aria-labelledby="hist-h">
-  <h2 id="hist-h">Revisions</h2>
-  {% if events %}
-  <p class="muted">Every change LP-Workflow has seen in this job, newest first.</p>
-  <div class="table-wrap" tabindex="0" role="region" aria-label="Revision history table"><table class="grid dense">
-    <thead><tr><th scope="col">Rev</th><th scope="col">Date</th><th scope="col">Change</th></tr></thead>
-    <tbody>
-    {% for number, e in revisions %}
-    <tr><td class="rev-n">{{ number }}</td><td class="nowrap">{{ e.occurred_on|date }}</td><td>
-      {% if e.kind == 'ADDED' %}First seen as <strong>{{ e.new_value }}</strong>
-      {% elif e.kind == 'REMOVED' %}No longer in the export (was {{ e.old_value }})
-      {% elif e.kind == 'STATUS_CHANGED' %}{{ 'Engineering status' if e.field == 'status' else 'Permit status' }} changed from {{ e.old_value }} to <strong>{{ e.new_value }}</strong>
-      {% else %}{{ e.field|replace('_', ' ')|capitalize }} changed from {{ e.old_value or 'blank' }} to {{ e.new_value or 'blank' }}{% endif %}
-    </td></tr>
-    {% endfor %}
-    </tbody></table></div>
-  {% else %}
-  <p class="muted">{% if report_params %}No revisions match these filters.{% else %}No changes recorded since this job was first imported{% if item.first_seen_is_baseline %}. History starts with the first import{% endif %}.{% endif %}</p>
-  {% endif %}
-</section>{% endif %}
+{% include "_job_history.html" %}
 
 {% if superseded %}
 <section class="section" aria-labelledby="sup-h">

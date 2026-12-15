@@ -1,0 +1,24 @@
+{% from "_macros.html" import icon, jid, job_form_error, stepper %}
+{# The review pane: the same partials as the full job page, with the job's identity pinned above them. #}
+{% set w = work_item %}
+{% set full_url = job_url ~ '?from=' ~ (back.url|urlq) %}
+<article class="pane-body" aria-labelledby="pane-title" data-job="{{ w.job_key }}" data-full-url="{{ full_url }}" data-row="{{ row_id }}">
+  <header class="pane-head">
+    <div class="pane-identity">
+      <h2 id="pane-title" tabindex="-1">{{ w.project_title or w.job_key }}</h2>
+      <p class="job-code">{{ jid(w.job_key) }}</p>
+    </div>
+    <div class="pane-tools">
+      {% if steps %}{{ stepper(steps, back, true) }}{% endif %}
+      <a class="btn btn-sm" href="{{ full_url }}">Open full page</a>
+      <button class="btn btn-sm" type="button" data-pane-close>{{ icon('x') }}Close</button>
+    </div>
+  </header>
+  {% if form_error and not form_error.panel %}<div class="pane-section">{{ job_form_error(form_error) }}</div>{% endif %}
+  {% if done %}<div class="pane-section">{% include "_review_done.html" %}</div>{% endif %}
+  {% include "_review_summary.html" %}
+  {% if actions %}{% include "_stage_actions.html" %}{% else %}
+  <p class="pane-section muted">No update is open to you on this job right now.</p>{% endif %}
+  <p class="pane-section pane-more"><a href="{{ full_url }}">Notes, reassignment and the full record</a></p>
+  {% include "_job_history.html" %}
+</article>

@@ -128,6 +128,7 @@ def render(request: Request, name: str, context: dict | None = None, status: int
         "stale_hours": app_context.settings.stale_data_hours,
         "config_problem": (app_context.config.error if user and user.has_role("admin") else None),
         "nav": request.url.path,
+        "density": "compact" if request.cookies.get("lpf_density") == "compact" else "comfortable",
         "todo_count": _todo_count(app_context, user, view),
     }
     return templates.TemplateResponse(request, name, base | (context or {}), status_code=status)

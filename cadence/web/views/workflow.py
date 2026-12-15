@@ -45,7 +45,7 @@ from cadence.web.reporting import (
     xlsx_response,
     xlsx_sections,
 )
-from cadence.web.views.items import JobFormError, render_job_page
+from cadence.web.views.items import JobFormError, back_link, list_steps, render_job_page
 from cadence.workflow.logic import custom_reason_counts, latest_assignments
 from cadence.workflow.model import ACTION_PAST, OTHER, SEND_BACK, UPDATES_WITH_REASON
 
@@ -71,11 +71,20 @@ def _job(c: AppContext, user: User, job_key: str):
     return view, w, eff
 
 
-def _back_to_job(job_key: str, back: str) -> RedirectResponse:
+def _back_to_job(
+    job_key: str, back: str, *, pane: bool = False, done: str = "", after: str | None = None
+) -> RedirectResponse:
     url = f"/items/{quote(job_key, safe='')}"
+    query = []
     if back.startswith("/") and not back.startswith("//"):
-        url += f"?from={quote(back, safe='')}"
-    return RedirectResponse(url, status_code=303)
+        query.append(f"from={quote(back, safe='')}")
+    if done:
+        query.append(f"done={quote(done, safe='')}")
+        if after:
+            query.append(f"after={quote(after, safe='')}")
+    if pane:
+        query.append("pane=1")
+    return RedirectResponse(url + (f"?{'&'.join(query)}" if query else ""), status_code=303)
 
 
 def _reason(
@@ -111,11 +120,13 @@ def decide(
     reason_text: str = Form(""),
     seen_decision: str = Form(""),
     back: str = Form(""),
+    pane: str = Form(""),
     csrf: str = Form(""),
     user: User = Depends(current_user),
     c: AppContext = Depends(ctx),
 ):
     check_csrf(request, csrf)
+    in_pane = pane == "1"
     view, w, eff = _job(c, user, job_key)
     if action not in job_actions(user, w, markets_of(view, c.cfg), eff, view.workflow_owned):
         return render_job_page(
@@ -124,6 +135,7 @@ def decide(
             user,
             c,
             return_to=back,
+            pane=in_pane,
             form_error=JobFormError(
                 "", "The job changed before this update could be saved. Review the current handoff."
             ),
@@ -140,10 +152,15 @@ def decide(
             user,
             c,
             return_to=back,
+            pane=in_pane,
             form_error=JobFormError(action, str(exc.detail), reason_code, reason_text[:1000]),
             status=exc.status_code,
         )
     today = c.clock.today()
+    # Where "Review next" goes: the job after this one in the list the person came from, found
+    # before the decision moves this job out of it. A stale save returned above, so it never gets here.
+    steps = list_steps(user, view, c.cfg, job_key, back_link(request, "/", return_to=back))
+    after = steps["next"] if steps else None
     try:
         seen = int(seen_decision) if seen_decision.strip() else None
     except ValueError:
@@ -173,13 +190,14 @@ def decide(
             user,
             c,
             return_to=back,
+            pane=in_pane,
             form_error=JobFormError(
                 "",
                 "This job's status or assignment just changed. Review the current handoff before trying again.",
             ),
             status=409,
         )
-    return _back_to_job(job_key, back)
+    return _back_to_job(job_key, back, pane=in_pane, done=action, after=after)
 
 
 # ---- vendor forecasts and notes --------------------------------------------------------------

@@ -189,8 +189,9 @@ def test_job_history_uses_eastern_day_before_utc_midnight_rollover(opening, cloc
     on_the_25th = opening.get(
         job, params={"section": "activity", "start": "2026-11-25", "end": "2026-11-25"}
     )
-    assert note in on_the_24th.text
-    assert note not in on_the_25th.text
+    # the summary above the actions always shows the latest note; the history is what is filtered
+    assert note in on_the_24th.text.partition('id="rec-h"')[2]
+    assert note not in on_the_25th.text.partition('id="rec-h"')[2]
 
 
 def test_initial_upload_rejects_bad_inputs_then_locks_after_a_success(
