@@ -1,5 +1,7 @@
 # LP-Workflow
 
+Start with the [LP Flow engineering pilot implementation guide](docs/LP_FLOW_IMPLEMENTATION.md) for the 15 development tasks, UI requirements and release checks.
+
 For a hosted, synthetic director preview, see [the Vercel demo guide](docs/VERCEL_DEMO.md).
 For a realistic invented team (600 projects, 8 engineers, 30 days of history), run `make seed-demo`; see
 [seed/README.md](seed/README.md). Free places to host a test copy: [docs/HOSTING.md](docs/HOSTING.md).
