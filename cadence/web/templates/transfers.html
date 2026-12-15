@@ -1,20 +1,32 @@
 {% extends "base.html" %}
-{% from "_macros.html" import jid %}
+{% from "_macros.html" import icon, jid %}
 {% block title %}Transfer jobs{% endblock %}
 {% block content %}
 <div class="page-head"><div><a href="{{ back }}#jobs">Back to workload</a><h1>Transfer jobs</h1></div></div>
 {% if result %}
-<p role="status">{{ result.context.rows|length }} assignments saved. {{ result.context.reason }}</p>
+<p class="alert alert-ok" role="status">{{ icon('circle-check') }}<span>{{ result.context.rows|length }} assignment{{ 's' if result.context.rows|length != 1 }} saved. {{ result.context.reason }}</span></p>
 <ul>{% for row in result.context.rows %}<li>{{ jid(row.key, true) }}, {{ names.get(row.owner, row.owner) }} to {{ names.get(row.next_owner, row.next_owner) }}</li>{% endfor %}</ul>
 <div class="page-actions"><a class="btn" href="?format=csv">Download Light Plan CSV</a><a class="btn" href="?format=xlsx">Download assignment history (Excel)</a></div>
 <form method="post" action="/board/transfer/{{ result.subject }}/reverse"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="btn">Review reversal</button></form>
 {% elif token %}
-<p>Review the exact job keys and projected review counts. Due dates and Priority One carry over.</p>
-<ul>{% for row in rows %}<li>{{ jid(row.key, true) }}, {{ names.get(row.owner, row.owner) }} to {{ names.get(row.next_owner, row.next_owner) }}{% if row.due %}, Due {{ row.due }}{% endif %}{% if row.priority %}, Priority One{% endif %}{% if row.previous %}, Replaces an override{% endif %}</li>{% endfor %}</ul>
-<ul>{% for name, opening, projected in counts %}<li>{{ names.get(name, name) }}, {{ opening }} reviews before, {{ projected }} after</li>{% endfor %}</ul>
-<form method="post" action="/board/transfer" class="filters"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="token" value="{{ token }}"><label for="transfer-reason">Reason</label><input id="transfer-reason" name="reason" maxlength="1000" required><button class="btn btn-primary">Confirm assignments</button></form>
+<section aria-labelledby="transfer-jobs-heading">
+  <h2 id="transfer-jobs-heading">Jobs in this transfer</h2>
+  <p class="muted">Due dates and Priority One carry over.</p>
+  <div class="table-wrap" tabindex="0" role="region" aria-label="Jobs selected for transfer"><table class="grid stack">
+    <thead><tr><th scope="col">Job</th><th scope="col">Current engineer</th><th scope="col">New engineer</th><th scope="col">Due</th></tr></thead>
+    <tbody>{% for row in rows %}<tr><td data-label="Job">{{ jid(row.key, true) }}{% if row.priority %}<span class="sub">Priority One</span>{% endif %}</td><td data-label="Current engineer">{{ names.get(row.owner, row.owner) }}{% if row.previous %}<span class="sub">Direct assignment</span>{% endif %}</td><td data-label="New engineer">{{ names.get(row.next_owner, row.next_owner) }}</td><td data-label="Due">{{ row.due or '—' }}</td></tr>{% endfor %}</tbody>
+  </table></div>
+</section>
+<section class="section" aria-labelledby="transfer-review-heading">
+  <h2 id="transfer-review-heading">Engineering reviews by owner</h2>
+  <div class="table-wrap" tabindex="0" role="region" aria-label="Projected engineering workload"><table class="grid dense">
+    <thead><tr><th scope="col">Engineer</th><th scope="col" class="num">Before</th><th scope="col" class="num">After</th></tr></thead>
+    <tbody>{% for name, opening, projected in counts %}<tr><th scope="row">{{ names.get(name, name) }}</th><td class="num" data-reviews-before="{{ opening }}">{{ opening }}</td><td class="num" data-reviews-after="{{ projected }}">{{ projected }}</td></tr>{% endfor %}</tbody>
+  </table></div>
+</section>
+<form method="post" action="/board/transfer" class="filters transfer-selection"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="token" value="{{ token }}"><label for="transfer-reason">Reason<input id="transfer-reason" name="reason" maxlength="1000" required></label><button class="btn btn-primary">Confirm assignments</button></form>
 {% else %}
-<form method="post" action="/board/transfer/preview" class="filters">
+<form method="post" action="/board/transfer/preview" class="filters transfer-selection">
 <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="back" value="{{ back }}">
 {% if candidates %}
 <details><summary>Select jobs from your workload filters</summary>
@@ -23,8 +35,8 @@
   </fieldset>
 </details>
 {% endif %}
-<label for="transfer-keys">Additional job keys, one per line</label><textarea id="transfer-keys" name="keys" rows="5" maxlength="10000"></textarea>
-<label for="transfer-target">New engineer</label><select id="transfer-target" name="to"><option value="">Return to market assignment</option>{% for engineer in engineers %}<option value="{{ engineer.id }}">{{ engineer.name }}</option>{% endfor %}</select>
+<label for="transfer-keys">Additional job keys, one per line<textarea id="transfer-keys" name="keys" rows="4" maxlength="10000"></textarea></label>
+<label for="transfer-target">New engineer<select id="transfer-target" name="to"><option value="">Return to market assignment</option>{% for engineer in engineers %}<option value="{{ engineer.id }}">{{ engineer.name }}</option>{% endfor %}</select></label>
 <button class="btn btn-primary">Preview assignments</button>
 </form>
 {% if history %}<section class="section" aria-labelledby="transfers-history"><h2 id="transfers-history">Transfer history</h2><ul>{% for event in history %}<li><a href="/board/transfer/{{ event.subject }}">{{ event.recorded_at|datetime }}, {{ event.context.rows|length }} assignments</a>, {{ names.get(event.actor, event.actor) }}</li>{% endfor %}</ul></section>{% endif %}

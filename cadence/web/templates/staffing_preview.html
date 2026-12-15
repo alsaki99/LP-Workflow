@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% from "_macros.html" import jid %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+{% set market_url = '/markets#m-' ~ (preview.market|urlq) %}
+<div class="page-head"><div><a href="{{ market_url }}">Back to market</a><h1>{{ title }}</h1>
+{% if preview.get('cover_id') %}<p>End temporary cover by {{ names.get(preview.person, preview.person) }} in {{ preview.market }}.</p>
+{% else %}<p>Remove {{ names.get(preview.person, preview.person) }} as a {{ 'permitting member' if preview.role == 'permitting' else 'market engineer' }} for {{ preview.market }}.</p>{% endif %}</div></div>
+{% if preview.rows %}
+<section aria-labelledby="impact-h"><h2 id="impact-h">{{ preview.rows|length }} open job{{ 's' if preview.rows|length != 1 }} affected</h2>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Staffing change impact"><table class="grid stack">
+<thead><tr><th scope="col">Job</th><th scope="col">Before</th><th scope="col">After</th><th scope="col">Workflow stage</th><th scope="col">Access</th></tr></thead>
+<tbody>{% for row in preview.rows %}<tr><td data-label="Job">{{ jid(row.key, true) }}</td>
+<td data-label="Before">{% for person in row.before %}{{ names.get(person, person) }}{% if not loop.last %}, {% endif %}{% else %}Unassigned{% endfor %}</td>
+<td data-label="After">{% for person in row.after %}{{ names.get(person, person) }}{% if not loop.last %}, {% endif %}{% else %}<strong class="stale-tag">Unassigned</strong>{% endfor %}</td>
+<td data-label="Workflow stage">{% if row.before_court != row.after_court %}{{ row.before_court|court }} to {% endif %}{{ row.after_court|court }}</td>
+<td data-label="Access">{{ 'Loses access' if row.lost_access else 'Unchanged' }}</td></tr>{% endfor %}</tbody>
+</table></div></section>
+{% else %}<p>This change does not affect current open jobs.</p>{% endif %}
+<form class="page-actions section" method="post" action="{{ '/coverage/' ~ preview.cover_id ~ '/end' if preview.get('cover_id') else '/markets/' ~ (preview.market|urlq) ~ '/people' }}">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  {% if not preview.get('cover_id') %}<input type="hidden" name="action" value="unlink">
+  <input type="hidden" name="role" value="{{ preview.role }}"><input type="hidden" name="person" value="{{ preview.person }}">{% endif %}
+  <input type="hidden" name="preview_token" value="{{ token }}">
+  <button class="btn btn-primary">{{ confirm }}</button><a class="btn" href="{{ market_url }}">Cancel</a>
+</form>
+{% endblock %}

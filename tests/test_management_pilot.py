@@ -17,7 +17,7 @@ from cadence.digest.runner import completed_period, recap_window
 from cadence.ingest.base import SOURCE_COLUMNS
 from cadence.store.workflow import chain_problems, load_records
 from cadence.web.app import StartupError, create_app
-from tests.conftest import ENGINEER, ENGINEER2, ENGINEER3, MANAGER, as_user
+from tests.conftest import ENGINEER, ENGINEER2, ENGINEER3, MANAGER, PERMITTING, as_user
 from tests.test_construction import as_builts, construct
 from tests.test_initial_workflow import JOB, OTHER, record, row, upload
 from tests.test_intake import deliver, in_progress, outside
@@ -83,6 +83,13 @@ def test_manager_links_ambiguous_delivery_to_exact_object_and_creates_new_job(op
         request_id=uuid4().hex,
     )
     assert post(opening, ENGINEER, "/intake", "/intake/unmatched", **params).status_code == 303
+    as_user(opening, MANAGER)
+    scoped = opening.get("/manager", params={"market": "MKTA1"})
+    todo = opening.get("/todo", params={"market": "MKTA1", "section": "intake_unmatched"})
+    assert re.search(r'On your to-do</span><span class="attn-n">1</span>', scoped.text)
+    assert "1 thing</strong> needs a manager" in todo.text and "Rev A" in todo.text
+    other_market = opening.get("/manager", params={"market": "MKTC1"})
+    assert re.search(r'On your to-do</span><span class="attn-n">0</span>', other_market.text)
     case_id = None
     with sessions() as s:
         case_id = load_records(s).intake_cases[0].id
@@ -206,6 +213,54 @@ def test_batch_transfer_stale_is_all_or_nothing_and_reversal_preserves_dates(ope
     assert all(c.view().by_key[k].assignees[0] == ENGINEER for k in (JOB, OTHER))
 
 
+def test_roster_removal_previews_projected_jobs_and_rejects_a_stale_confirmation(opening):
+    assert upload(opening, OPENING, [row(JOB, 1), row(OTHER, 2)]).is_success
+    page = f"/markets/MKTA1/removal?role=engineer&person={ENGINEER}"
+    path = "/markets/MKTA1/people"
+    view = opening.app.state.ctx.view
+    assert as_user(opening, ENGINEER).get(page).status_code == 403
+
+    def preview(count):
+        response = as_user(opening, MANAGER).get(page)
+        assert response.is_success, response.text
+        assert f"{count} open job{'s' if count != 1 else ''} affected" in response.text
+        assert "Unassigned" in response.text
+        return re.search(r'name="preview_token" value="([^"]+)"', response.text).group(1)
+
+    def confirm(token):
+        return post(
+            opening,
+            MANAGER,
+            "/markets",
+            path,
+            action="unlink",
+            role="engineer",
+            person=ENGINEER,
+            preview_token=token,
+        )
+
+    stale = preview(2)
+    assert view().by_key[JOB].assignees == [ENGINEER]
+    assert not view().records.market_changes
+    token = transfer_preview(opening, [OTHER], ENGINEER2)
+    assert (
+        post(
+            opening,
+            MANAGER,
+            "/board/transfer",
+            "/board/transfer",
+            token=token,
+            reason="Balance workload",
+        ).status_code
+        == 303
+    )
+    assert confirm(stale).status_code == 409
+    assert not view().records.market_changes
+    assert confirm(preview(2)).status_code == 303
+    assert view().by_key[JOB].assignees == []
+    assert view().by_key[OTHER].assignees == [ENGINEER2]
+
+
 def test_nine_job_capacity_rebalances_without_changing_deadlines_or_counting_cover(opening, clock):
     rows = [row(f"MKTA1.A01.001.{n:04}.A", n) for n in range(1, 8)]
     rows += [row(f"MKTB1.B01.001.{n:04}.A", n, market="MKTB1") for n in (8, 9)]
@@ -227,7 +282,12 @@ def test_nine_job_capacity_rebalances_without_changing_deadlines_or_counting_cov
         to=ENGINEER2,
         back="/board?engineer=all",
     )
-    assert preview.is_success and "7 reviews before" in preview.text and "4 after" in preview.text
+    assert preview.is_success
+    assert re.search(
+        r'Engineer One</th><td[^>]+data-reviews-before="7"[^>]*>7</td>'
+        r'<td[^>]+data-reviews-after="4"',
+        preview.text,
+    )
     token = re.search(r'name="token" value="([^\"]+)"', preview.text).group(1)
     assert (
         post(
@@ -318,6 +378,11 @@ def test_matching_revision_closes_its_followup_and_preserves_missed_promise(open
     assert state["return"].context["state"] == "closed"
     assert state["return"].context["misses"] == ["2026-11-23"]
     assert state["return"].context["promise"] == "2026-11-25"
+    assert as_user(opening, ENGINEER).get(f"/follow-ups/{chasing.subject}").is_success
+    as_user(opening, PERMITTING)
+    assert opening.get(f"/items/{JOB}").is_success
+    assert opening.get(f"/follow-ups/{chasing.subject}").status_code == 403
+    assert "Verify crossing" not in opening.get(f"/reconciliation?job={JOB}").text
 
 
 def test_changes_report_stale_confirmation_and_safe_compensation(opening, sessions):
@@ -427,6 +492,43 @@ def test_weekly_counts_reviewers_separately_and_matches_workbook(opening):
     assert opening.get("/performance/weekly").is_success
 
 
+def test_weekly_cutover_is_the_opening_backlog_and_transfer_exits_credit_prior_owner(opening):
+    assert upload(opening, OPENING, [row(JOB, 1)]).is_success
+    before = opening.get(
+        "/api/manager/weekly", params={"start": "2026-11-22", "end": "2026-11-24"}
+    ).json()
+    assert tuple(before["totals"][key] for key in ("opening", "entries", "exits", "closing")) == (
+        1,
+        0,
+        0,
+        1,
+    )
+    assert before["pre_cutover"] and not before["detail_counts"]["manual_entry"]
+    token = transfer_preview(opening, [JOB], ENGINEER2)
+    assert (
+        post(
+            opening,
+            MANAGER,
+            "/board/transfer",
+            "/board/transfer",
+            token=token,
+            reason="Cover the review queue",
+        ).status_code
+        == 303
+    )
+    filtered = opening.get(
+        "/api/manager/weekly", params={"engineer": ENGINEER, "metric": "movement"}
+    ).json()
+    assert filtered["detail"][0][3:] == ["Engineer One", None, None, "Exited"]
+    assert filtered["totals"]["exits"] == 1
+    assert opening.get("/api/manager/weekly").json()["totals"]["exits"] == 0
+    assert record(opening, ENGINEER2, "approve").status_code == 303
+    as_user(opening, MANAGER)
+    changes = opening.get("/api/manager/weekly?metric=manual_entry").json()
+    assert changes["keys"] == [JOB]
+    assert changes["detail"][0][2] == "Awaiting manual entry"
+
+
 def test_same_job_lifecycle_keeps_files_and_reports_after_restart(opening, sessions, clock):
     older = row(OTHER, 2, engineering_received="2026-11-18")
     assert upload(opening, OPENING, [in_progress(), older]).is_success
@@ -490,6 +592,8 @@ def test_same_job_lifecycle_keeps_files_and_reports_after_restart(opening, sessi
         files = re.findall(rf'href="(/items/{re.escape(JOB)}/files/\d+)"', response.text)
         assert {second.get(path).content for path in files} == {pdf("1"), pdf("2"), pdf("Rev B")}
         as_user(second, MANAGER)
+        repeat = second.get("/api/manager/weekly?metric=repeat_returns").json()
+        assert repeat["detail_counts"]["repeat_returns"] == 1 and repeat["keys"] == [JOB]
         report = f"/reconciliation?job={JOB}"
         response = second.get(report + "&format=csv")
         exported = csv.DictReader(io.StringIO(response.content.decode("utf-8-sig")))

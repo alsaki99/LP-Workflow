@@ -33,7 +33,7 @@ from cadence.web.reporting import (
     wants_xlsx,
     xlsx_response,
 )
-from cadence.workflow.management import event_history, latest_events
+from cadence.workflow.management import event_history, intake_market, latest_events
 from cadence.workflow.model import DRAWINGS, SUBMIT_DRAWINGS, VIA_OUTSIDE
 
 router = APIRouter(include_in_schema=False)
@@ -64,7 +64,7 @@ def cases(request: Request, user: User = Depends(MANAGER), c: AppContext = Depen
         context = event.context if event else {}
         owner = context.get("owner")
         job = view.by_key.get(context.get("job"))
-        market = job.market if job else case.job_text.split(".", 1)[0]
+        market = job.market if job else intake_market(case.job_text)
         age = (c.clock.today() - case.received_at.astimezone(BUSINESS_TZ).date()).days
         if params.get("status") == "mine" and owner != user.id:
             continue

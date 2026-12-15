@@ -399,8 +399,12 @@ def test_a_manager_adds_cover_and_the_engineer_sees_the_market(client):
     assert covered and all(ENGINEER in i["covered_by"] for i in covered)
     assert "You are covering this market" in as_user(client, ENGINEER).get("/").text
     page = as_user(client, MANAGER).get("/coverage").text
-    cover_id = re.search(r'action="/coverage/(\d+)/end"', page).group(1)
-    assert post(client, MANAGER, f"/coverage/{cover_id}/end", {}).status_code == 303
+    end = re.search(r'href="(/coverage/\d+/end)"', page).group(1)
+    preview = as_user(client, MANAGER).get(end)
+    assert preview.is_success and "Loses access" in preview.text
+    assert as_user(client, ENGINEER).get(f"/items/{enc(key)}").status_code == 200
+    token = re.search(r'name="preview_token" value="([^"]+)"', preview.text).group(1)
+    assert post(client, MANAGER, end, {"preview_token": token}).status_code == 303
     assert as_user(client, ENGINEER).get(f"/items/{enc(key)}").status_code == 403
 
 

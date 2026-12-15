@@ -11,6 +11,7 @@ from fastapi.encoders import jsonable_encoder
 
 from cadence.core.clock import BUSINESS_TZ
 from cadence.core.models import User
+from cadence.normalize.normalizer import to_light_plan_row
 from cadence.rules.aging import business_days_between
 from cadence.rules.stages import STAGES
 from cadence.web.deps import AppContext, ctx, require_role
@@ -25,11 +26,33 @@ from cadence.web.reporting import (
     wants_xlsx,
     xlsx_sections,
 )
-from cadence.workflow.management import event_history, latest_events
+from cadence.workflow.management import (
+    event_history,
+    latest_events,
+    pending_corrections,
+    verification_status,
+)
 from cadence.workflow.weekly import pilot_activity, review_backlog
 
 router = APIRouter(include_in_schema=False)
 MANAGER = require_role("manager", "admin")
+MEASURES = {
+    "opening": "Opening backlog",
+    "movement": "Backlog movements",
+    "closing": "Closing backlog",
+    "reviews": "Reviews completed",
+    "approved": "Approvals",
+    "returned": "Returns",
+    "late": "Overdue now",
+    "receipts": "New receipts",
+    "timed": "Timed reviews",
+    "permit_rejections": "Permit rejections",
+    "construction": "Construction returns",
+    "escalations": "Open escalations",
+    "repeat_returns": "Repeat redlines",
+    "commitments": "Vendor commitments",
+    "manual_entry": "Awaiting Light Plan entry",
+}
 
 
 @router.get("/api/manager/weekly")
@@ -49,6 +72,7 @@ def weekly(request: Request, _: User = Depends(MANAGER), c: AppContext = Depends
         or end > c.clock.today()
     ):
         raise HTTPException(400, "Choose a valid period ending today or earlier.")
+    params |= {"start": start.isoformat(), "end": end.isoformat()}
     report = weekly_report(view, c.cfg, start, end, params)
     if request.url.path.startswith("/api/"):
         return jsonable_encoder(report)
@@ -69,6 +93,7 @@ def weekly(request: Request, _: User = Depends(MANAGER), c: AppContext = Depends
             page=page,
             pages=pages,
             params=params,
+            measures=MEASURES,
             fields=[
                 ("start", "From", "date"),
                 ("end", "Through", "date"),
@@ -144,6 +169,28 @@ def weekly_report(view, cfg, start, end, params):
             current.append(job)
     late = [w for w in current if w.is_stale and w.court == "engineer"]
     current_keys = {w.job_key for w in current}
+    directory = {u.id: u.name for u in cfg.users.users.values()}
+    ledger = latest_events(view.records, "reconcile")
+    created = latest_events(view.records, "local_job")
+    corrections = {}
+    for event in event_history(view.records, "correction"):
+        corrections.setdefault(event.subject, []).append(event)
+    manual_entry = []
+    for job in current:
+        key = job.job_key
+        if pending_corrections(corrections.get(key, [])):
+            continue
+        opening_row, effective_row = view.items[key], view.effective[key]
+        changed = opening_row != effective_row and (
+            to_light_plan_row(opening_row) != to_light_plan_row(effective_row)
+        )
+        if not (changed or key in ledger or key in created):
+            continue
+        _, status = verification_status(
+            view, job, ledger.get(key), has_changes=changed, is_local=key in created
+        )
+        if status == "Awaiting manual entry":
+            manual_entry.append((key, None, status, job.waiting_on, None, None, None))
     actions = [
         e
         for e in latest_events(view.records, "followup").values()
@@ -170,7 +217,7 @@ def weekly_report(view, cfg, start, end, params):
             m.key,
             m.day.isoformat(),
             m.event.replace("_", " ").capitalize(),
-            names.get(m.after, m.after),
+            names.get(m.before, m.before) if delta < 0 else names.get(m.after, m.after),
             None,
             None,
             "Entered and exited" if delta == 0 else "Entered" if delta > 0 else "Exited",
@@ -188,6 +235,9 @@ def weekly_report(view, cfg, start, end, params):
         "reviews": reviews_detail,
         "approved": [row for row in reviews_detail if row[2] == "Approve"],
         "returned": [row for row in reviews_detail if row[2] == "Send back"],
+        "repeat_returns": [
+            row for row, review in zip(reviews_detail, reviews, strict=True) if review.repeat_return
+        ],
         "opening": backlog_details(opening, "Opening review backlog"),
         "closing": backlog_details(closing, "Closing review backlog"),
         "movement": movement_detail,
@@ -227,23 +277,33 @@ def weekly_report(view, cfg, start, end, params):
             if e.context["state"] == "escalated"
         ],
         "late": [
-            (w.job_key, None, "Overdue now", (w.assignees or [None])[0], None, w.age_days, None)
+            (
+                w.job_key,
+                None,
+                "Overdue now",
+                directory.get(w.assignees[0]) if w.assignees else None,
+                None,
+                w.age_days,
+                None,
+            )
             for w in late
         ],
+        "manual_entry": manual_entry,
     }
-    metric = params.get("metric", "reviews")
-    if metric not in details:
-        raise HTTPException(400, "Unknown performance measure.")
-    detail = details[metric]
     commitments = [
         f
         for f in view.records.forecasts
         if f.job_key in current_keys and start <= f.entered_at.astimezone(BUSINESS_TZ).date() <= end
     ]
     deliveries = {d.id: d for d in view.records.deliveries}
-    followups = latest_events(view.records, "followup")
+    events = [
+        e
+        for e in event_history(view.records, "followup")
+        if e.recorded_at.astimezone(BUSINESS_TZ).date() <= end
+    ]
+    followups = {e.subject: e for e in events}
     promises = []
-    for event in event_history(view.records, "followup"):
+    for event in events:
         data = event.context
         if (
             data["job"] not in current_keys
@@ -276,6 +336,35 @@ def weekly_report(view, cfg, start, end, params):
                 result,
             )
         )
+    commitment_rows = [
+        (
+            f.job_key,
+            f.forecast_on.isoformat(),
+            f.entered_at.astimezone(BUSINESS_TZ).isoformat(),
+            f.entered_by,
+            None,
+            None,
+            None,
+            "Forecast recorded",
+        )
+        for f in commitments
+    ] + promises
+    details["commitments"] = [
+        (
+            job,
+            entered[:10],
+            outcome,
+            directory.get(owner, owner),
+            arrived,
+            None,
+            ", ".join(part for part in (f"Promised {promise}", vendor, revision) if part),
+        )
+        for job, promise, entered, owner, vendor, revision, arrived, outcome in commitment_rows
+    ]
+    metric = params.get("metric", "reviews")
+    if metric not in details:
+        raise HTTPException(400, "Unknown performance measure.")
+    detail = details[metric]
     return dict(
         totals=totals,
         start=start,
@@ -298,25 +387,12 @@ def weekly_report(view, cfg, start, end, params):
         partial=end.weekday() < 6,
         reviews=reviews_detail,
         movements=movement_detail,
-        commitments=[
-            (
-                f.job_key,
-                f.forecast_on,
-                f.entered_at.astimezone(BUSINESS_TZ).isoformat(),
-                f.entered_by,
-                None,
-                None,
-                None,
-                "Forecast recorded",
-            )
-            for f in commitments
-        ]
-        + promises,
+        commitments=commitment_rows,
         issues=[(i.job_id, i.code, i.message) for i in issues],
         actions=[
             (
                 e.context["job"],
-                e.context["owner"],
+                directory.get(e.context["owner"], e.context["owner"]),
                 e.context["next_check"],
                 e.context["outcome"],
                 e.subject,

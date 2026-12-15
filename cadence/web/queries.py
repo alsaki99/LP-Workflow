@@ -28,7 +28,12 @@ from cadence.store.state import history
 from cadence.store.tables import DQIssueRow, ImportRow, SnapshotRecord
 from cadence.workflow import construction as wc
 from cadence.workflow.logic import add_business_days, allowed_actions, latest_assignments
-from cadence.workflow.management import event_history, latest_events, voided_decisions
+from cadence.workflow.management import (
+    event_history,
+    intake_market,
+    latest_events,
+    voided_decisions,
+)
 from cadence.workflow.model import (
     ACTION_LABELS,
     ACTION_PAST,
@@ -395,7 +400,9 @@ class ManagerSummary:
     attention: dict[str, int] = field(default_factory=dict)
 
 
-def manager_summary(view: DataView, cfg: AppConfig, today: date) -> ManagerSummary:
+def manager_summary(
+    view: DataView, cfg: AppConfig, today: date, *, market: str | None = None
+) -> ManagerSummary:
     rows = []
     for u in sorted(cfg.users.with_role("engineer"), key=lambda u: u.name):
         acts = queue_for(u, view.work_items, "actions")
@@ -463,15 +470,17 @@ def manager_summary(view: DataView, cfg: AppConfig, today: date) -> ManagerSumma
         totals={c: courts.get(c, 0) for c in COURTS} | {"items": len(view.work_items)},
         pipeline=pipeline,
         vendors=vendor_rows(view.work_items),
-        attention=attention(view, cfg, today),
+        attention=attention(view, cfg, today, market=market),
     )
 
 
-def attention(view: DataView, cfg: AppConfig, today: date) -> dict[str, int]:
+def attention(
+    view: DataView, cfg: AppConfig, today: date, *, market: str | None = None
+) -> dict[str, int]:
     """The few numbers a manager acts on first, for the top of the Team page."""
     open_items = [w for w in view.work_items if w.court not in ("done", "excluded")]
     return {
-        "todo": todo_count(view, cfg, today),
+        "todo": todo_count(view, cfg, today, market=market),
         "late_engineer": sum(1 for w in open_items if w.court == "engineer" and w.is_stale),
         "late_vendor": sum(1 for w in open_items if w.court == "vendor" and w.is_stale),
         "waiting_light_plan": sum(
@@ -1398,7 +1407,7 @@ TODO_ACTIONABLE = (
 )
 
 
-def manager_todo(view: DataView, cfg: AppConfig, today: date) -> dict:
+def manager_todo(view: DataView, cfg: AppConfig, today: date, *, market: str | None = None) -> dict:
     """Everything that needs a manager, in one place. Each list is complete; pages show the first
     TODO_LIMIT rows and say how many more there are."""
     open_items = [w for w in view.work_items if w.court not in ("done", "excluded")]
@@ -1438,7 +1447,9 @@ def manager_todo(view: DataView, cfg: AppConfig, today: date) -> dict:
         if event.action in ("duplicate", "match", "create")
     }
     intake_unmatched = [
-        case for case in reversed(view.records.intake_cases) if str(case.id) not in resolved
+        case
+        for case in reversed(view.records.intake_cases)
+        if str(case.id) not in resolved and (not market or intake_market(case.job_text) == market)
     ]
     by_key = view.by_key
     intake_check = [
@@ -1466,10 +1477,10 @@ def manager_todo(view: DataView, cfg: AppConfig, today: date) -> dict:
     return data | {"actionable": sum(len(data[key]) for key in TODO_ACTIONABLE)}
 
 
-def todo_count(view: DataView, cfg: AppConfig, today: date) -> int:
+def todo_count(view: DataView, cfg: AppConfig, today: date, *, market: str | None = None) -> int:
     """Things only a manager can sort out: unassigned jobs, unlinked markets, contradicted decisions
     and re-engineering with no owner. Shown next to To-do in the menu."""
-    return manager_todo(view, cfg, today)["actionable"]
+    return manager_todo(view, cfg, today, market=market)["actionable"]
 
 
 # ---- team performance (M9) and weekly trends (M12) -------------------------------------------

@@ -744,6 +744,7 @@ def add_note(sessions, **kw) -> None:
 
 def add_cover(sessions, **kw) -> None:
     with sessions.begin() as s:
+        _lock(s)
         s.add(CoverageChangeRow(action="add", **kw))
     log.info("coverage added market=%s", kw.get("market"))
 
@@ -752,16 +753,20 @@ def end_cover(sessions, cover_id: int, by: str, at: datetime) -> bool:
     with sessions.begin() as s:
         # Serialize the check and append across workers so repeated concurrent POSTs stay idempotent.
         _lock(s)
-        row = s.get(CoverageChangeRow, cover_id)
-        if row is None or row.action != "add":
-            return False
-        already = s.scalar(
-            select(func.count())
-            .select_from(CoverageChangeRow)
-            .where(CoverageChangeRow.action == "end", CoverageChangeRow.ends_change_id == cover_id)
-        )
-        if already:
-            return True
+        return append_cover_end(s, cover_id, by, at)
+
+
+def append_cover_end(s: Session, cover_id: int, by: str, at: datetime) -> bool:
+    """End cover inside the caller's workflow lock."""
+    row = s.get(CoverageChangeRow, cover_id)
+    if row is None or row.action != "add":
+        return False
+    already = s.scalar(
+        select(func.count())
+        .select_from(CoverageChangeRow)
+        .where(CoverageChangeRow.action == "end", CoverageChangeRow.ends_change_id == cover_id)
+    )
+    if not already:
         s.add(
             CoverageChangeRow(
                 action="end",
@@ -772,7 +777,7 @@ def end_cover(sessions, cover_id: int, by: str, at: datetime) -> bool:
                 changed_at=at,
             )
         )
-    log.info("coverage ended id=%s", cover_id)
+        log.info("coverage ended id=%s", cover_id)
     return True
 
 
@@ -787,35 +792,40 @@ def change_markets(sessions, base, changes: list[dict], by: str, at: datetime) -
     (markets.yaml) in as `seed` rows, so from then on this table is the only source (M3)."""
     with sessions.begin() as s:
         _lock(s)
-        seeded = s.scalar(select(func.count()).select_from(MarketChangeRow))
-        if not seeded:
-            for code, m in base.markets.items():
-                s.add(
-                    MarketChangeRow(
-                        kind="market",
-                        market=code,
-                        name=m.name,
-                        region=m.region,
-                        source="seed",
-                        changed_by=by,
-                        changed_at=at,
-                    )
+        append_market_changes(s, base, changes, by, at)
+
+
+def append_market_changes(s: Session, base, changes: list[dict], by: str, at: datetime) -> None:
+    """Save roster changes inside the caller's workflow lock."""
+    seeded = s.scalar(select(func.count()).select_from(MarketChangeRow))
+    if not seeded:
+        for code, m in base.markets.items():
+            s.add(
+                MarketChangeRow(
+                    kind="market",
+                    market=code,
+                    name=m.name,
+                    region=m.region,
+                    source="seed",
+                    changed_by=by,
+                    changed_at=at,
                 )
-                for role, people in (("engineer", m.engineers), ("permitting", m.permitting)):
-                    for p in people:
-                        s.add(
-                            MarketChangeRow(
-                                kind="link",
-                                market=code,
-                                person=p,
-                                role=role,
-                                source="seed",
-                                changed_by=by,
-                                changed_at=at,
-                            )
+            )
+            for role, people in (("engineer", m.engineers), ("permitting", m.permitting)):
+                for person in people:
+                    s.add(
+                        MarketChangeRow(
+                            kind="link",
+                            market=code,
+                            person=person,
+                            role=role,
+                            source="seed",
+                            changed_by=by,
+                            changed_at=at,
                         )
-        for ch in changes:
-            s.add(MarketChangeRow(source="manager", changed_by=by, changed_at=at, **ch))
+                    )
+    for ch in changes:
+        s.add(MarketChangeRow(source="manager", changed_by=by, changed_at=at, **ch))
     log.info("markets changed count=%s", len(changes))
 
 

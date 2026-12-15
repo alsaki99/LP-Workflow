@@ -14,6 +14,8 @@ from cadence.workflow.management import event_history, voided_decisions
 from cadence.workflow.model import APPROVE, CS_CLOSED, RECEIVE_AS_BUILTS, SEND_BACK, SUBMIT_DRAWINGS
 from cadence.workflow.performance import PERMIT_DECIDED, Change, Review
 
+OPENING_SNAPSHOT = "Opening snapshot"
+
 
 @dataclass(frozen=True)
 class QueueMovement:
@@ -95,7 +97,8 @@ def pilot_activity(view, cfg) -> PilotActivity:
         entries[(event.job_key, event.objectid)].append((event.recorded_at, 3, event.id, event))
     local = {event.subject: event.recorded_at for event in event_history(view.records, "local_job")}
     for opening in view.items.values():
-        cutover = local.get(opening.job_key, view.data_as_of)
+        created = local.get(opening.job_key)
+        cutover = created or view.data_as_of
         events = entries[(opening.job_key, opening.objectid)] + [
             (at, 4, 0, None) for at in market_entries[opening.market] if at > cutover
         ]
@@ -105,6 +108,7 @@ def pilot_activity(view, cfg) -> PilotActivity:
             activity,
             cfg,
             cutover,
+            "Job created" if created else OPENING_SNAPSHOT,
             markets_at,
             deliveries,
         )
@@ -112,11 +116,12 @@ def pilot_activity(view, cfg) -> PilotActivity:
     return activity
 
 
-def _replay_job(opening, events, activity, cfg, cutover, markets_at, deliveries):
+def _replay_job(opening, events, activity, cfg, cutover, opening_event, markets_at, deliveries):
     item = opening
     priority, override = False, None
     construction_events, as_built_receipts = [], []
     package = None
+    returned_before = False
     court = cfg.rules.classify(item).court
     roster = markets_at(cutover).engineers_for(item.market)
     owner = roster[0] if roster else "unassigned"
@@ -128,7 +133,7 @@ def _replay_job(opening, events, activity, cfg, cutover, markets_at, deliveries)
             item.market,
             item.vendor,
             cutover,
-            "Opening record",
+            opening_event,
             None,
             owner,
             None,
@@ -171,8 +176,10 @@ def _replay_job(opening, events, activity, cfg, cutover, markets_at, deliveries)
                         priority=priority,
                         reference=event.reference or (package.reference if package else None),
                         reason=event.reason_code,
+                        repeat_return=event.action == SEND_BACK and returned_before,
                     )
                 )
+                returned_before |= event.action == SEND_BACK
                 approval = len(activity.reviews) - 1 if event.action == APPROVE else None
             if (
                 approval is not None
@@ -251,7 +258,7 @@ def review_backlog(
             closing[m.key] = m
         else:
             closing.pop(m.key, None)
-        if m.day < start:
+        if m.day < start or m.event == OPENING_SNAPSHOT:
             if current:
                 opening[m.key] = m
             else:

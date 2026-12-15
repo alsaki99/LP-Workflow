@@ -143,9 +143,21 @@ class Reader:
         with self._lock:
             self._key = None
 
-    def transaction_view(self, session: Session) -> DataView:
-        """Read a fresh projection using the caller's locked write transaction."""
-        return self._build(session, latest_import(session), self.config.get())
+    def transaction_view(
+        self,
+        session: Session,
+        *,
+        roster_removal: tuple[str, str, str] | None = None,
+        ending_cover: int | None = None,
+    ) -> DataView:
+        """Read a fresh projection, optionally previewing a market staffing change."""
+        return self._build(
+            session,
+            latest_import(session),
+            self.config.get(),
+            roster_removal=roster_removal,
+            ending_cover=ending_cover,
+        )
 
     def view(self) -> DataView:
         cfg = self.config.get()
@@ -179,7 +191,15 @@ class Reader:
             self.clock.now() - latest.taken_at > timedelta(hours=self.stale_hours)
         )
 
-    def _build(self, s: Session, latest: ImportRow | None, cfg: AppConfig) -> DataView:
+    def _build(
+        self,
+        s: Session,
+        latest: ImportRow | None,
+        cfg: AppConfig,
+        *,
+        roster_removal: tuple[str, str, str] | None = None,
+        ending_cover: int | None = None,
+    ) -> DataView:
         if latest is None:
             return DataView(
                 None, None, None, True, workflow_owned=self.workflow_owned, markets=cfg.markets
@@ -193,7 +213,16 @@ class Reader:
             )
         today = self.clock.today()
         base_markets = wf.market_state(cfg.markets, records.market_changes)
-        markets, coverers = wf.effective_markets(base_markets, records.covers, today)
+        if roster_removal:
+            code, role, person = roster_removal
+            market = base_markets.markets[code]
+            attr = "engineers" if role == "engineer" else "permitting"
+            remaining = tuple(uid for uid in getattr(market, attr) if uid != person)
+            base_markets = MarketMap(
+                base_markets.markets | {code: replace(market, **{attr: remaining})}
+            )
+        covers = [cover for cover in records.covers if cover.id != ending_cover]
+        markets, coverers = wf.effective_markets(base_markets, covers, today)
         eligible = {
             role: {u.id for u in cfg.users.with_role(role)} for role in ("engineer", "permitting")
         }

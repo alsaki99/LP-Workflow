@@ -14,7 +14,7 @@ from cadence.core.models import User
 from cadence.rules.workitems import can_view_item
 from cadence.store import management
 from cadence.store import workflow as store
-from cadence.web.deps import AppContext, check_csrf, ctx, current_user
+from cadence.web.deps import AppContext, check_csrf, ctx, current_user, require_role
 from cadence.web.queries import markets_of, page_number, paginate, responsible_engineer
 from cadence.web.rendering import render
 from cadence.web.reporting import (
@@ -29,6 +29,7 @@ from cadence.web.reporting import (
 from cadence.workflow.management import event_history, latest_events
 
 router = APIRouter(include_in_schema=False)
+FOLLOWUP_READER = require_role("engineer", "manager", "admin")
 KINDS = {
     "return": "Vendor return",
     "permit": "Permit response",
@@ -52,11 +53,9 @@ def _owners(c):
 @router.get("/follow-ups")
 def followups(
     request: Request,
-    user: User = Depends(current_user),
+    user: User = Depends(FOLLOWUP_READER),
     c: AppContext = Depends(ctx),
 ):
-    if not user.has_role("engineer", "manager", "admin"):
-        raise HTTPException(403)
     view = c.view()
     jobs = view.by_key
     today = c.clock.today().isoformat()
@@ -283,7 +282,7 @@ def change(
 def history(
     subject: str,
     request: Request,
-    user: User = Depends(current_user),
+    user: User = Depends(FOLLOWUP_READER),
     c: AppContext = Depends(ctx),
 ):
     view = c.view()

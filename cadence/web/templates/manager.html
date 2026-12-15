@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import icon, report_tools %}
+{% from "_macros.html" import download_menu, icon, report_tools %}
 {% block title %}Team{% endblock %}
 {% block content %}
 {% set on_route = s.pipeline|sum(attribute='count') %}
@@ -11,10 +11,15 @@
       {% if stale_total %}{{ stale_total }} {{ 'has' if stale_total == 1 else 'have' }} waited too long.{% else %}None have waited too long.{% endif %}
       {% if s.unassigned %}{{ s.unassigned }} {{ 'has' if s.unassigned == 1 else 'have' }} no engineer.{% endif %}</p>
   </div>
-  <div class="page-actions"><a class="btn" href="/manager/light-plan.json{% if report_params %}?{{ urlencode(report_params) }}{% endif %}">{{ icon('download') }}Download Light Plan JSON</a><a class="btn btn-ghost" href="/api/manager/summary">{{ icon('file-json') }}{{ 'Full team summary (JSON)' if report_params else 'Team summary (JSON)' }}</a></div>
+  <div class="page-actions team-tools">
+    {{ report_tools(report_fields, report_params, show_csv=false, path='/manager') }}
+    {{ download_menu([('Selected market' if report_params.market else 'All markets', [
+      ('/manager?' ~ urlencode(report_params | dict_merge({'format': 'csv'})), 'Download Light Plan CSV', 'download'),
+      ('/manager/light-plan.json?' ~ urlencode(report_params), 'Download Light Plan JSON', 'file-json'),
+      ('/manager?' ~ urlencode(report_params | dict_merge({'format': 'xlsx'})), 'Download team summary (Excel)', 'download')]),
+      ('Full team', [('/api/manager/summary', 'Team summary (JSON)', 'file-json')])]) }}
+  </div>
 </div>
-
-{{ report_tools(report_fields, report_params, workbook_label='Download team summary (Excel)') }}
 
 {% set a = s.attention %}
 <section aria-labelledby="attn-h" class="attention-panel">
@@ -27,6 +32,15 @@
   <a class="attn{% if a.light_plan_disagrees %} is-hot{% endif %}" href="/exceptions?{{ urlencode(report_params | dict_merge({'code': 'DECISION_NOT_IN_EXPORT'})) }}"><span class="attn-n">{{ a.light_plan_disagrees }}</span><span class="attn-l">Light Plan disagrees</span></a>
   {% endif %}
   <a class="attn" href="/reengineering{{ '?' ~ urlencode(report_params) if report_params else '' }}"><span class="attn-l">In re-engineering</span><span class="attn-n">{{ a.reengineering_open }}</span>{{ icon('rows-3') }}</a>
+  </div>
+</section>
+
+<section class="director-work" aria-labelledby="director-work-h">
+  <h2 id="director-work-h">Manage work</h2>
+  <div class="director-links">
+    <a href="/intake/cases?{{ urlencode(report_params) }}">{{ icon('list-checks') }}<span><strong>Intake cases</strong><small>Match unmatched deliveries</small></span>{{ icon('chevron-right') }}</a>
+    <a href="/follow-ups?{{ urlencode(report_params) }}">{{ icon('clock') }}<span><strong>Follow-ups</strong><small>Track promises and next checks</small></span>{{ icon('chevron-right') }}</a>
+    {% if workflow_owned %}<a href="/performance/weekly?{{ urlencode(report_params) }}">{{ icon('rows-4') }}<span><strong>Weekly review</strong><small>See backlog and completed reviews</small></span>{{ icon('chevron-right') }}</a>{% endif %}
   </div>
 </section>
 

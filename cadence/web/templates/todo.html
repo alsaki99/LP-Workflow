@@ -17,7 +17,7 @@
 <div class="page-head">
   <div>
     <h1>To-do</h1>
-    <p><a href="/follow-ups">Follow-ups and blockers</a></p>
+    <p><a href="/follow-ups{% if report_params.market %}?{{ urlencode({'market': report_params.market}) }}{% endif %}">Follow-ups and blockers</a></p>
     <p class="lead">{% if actionable %}<strong>{{ actionable }} thing{{ 's' if actionable != 1 }}</strong> need{{ 's' if actionable == 1 }} a manager: jobs nobody holds, markets nobody is linked to, decisions Light Plan disagrees with, and re-engineering with no owner.{% elif report_params %}No manager actions match these filters.{% else %}Nothing needs a manager right now.{% endif %}</p>
   </div>
 </div>
@@ -99,7 +99,7 @@
 
 {% if selected_section in (none, 'intake_unmatched') %}<section class="section" aria-labelledby="intake-h">
   <h2 id="intake-h">Deliveries without a matching job <span class="count">{{ intake_unmatched|length }}</span></h2>
-  <p><a href="/intake/cases">Open intake cases</a></p>
+  <p><a href="/intake/cases{% if report_params.market %}?{{ urlencode({'market': report_params.market}) }}{% endif %}">Open intake cases</a></p>
   <p class="muted">An engineer entered a delivery whose job ID matched nothing. It is kept here until someone matches it to a job.</p>
   {% if intake_unmatched %}
   <div class="table-wrap" tabindex="0" role="region" aria-label="Deliveries without a matching job"><table class="grid stack">

@@ -1,5 +1,27 @@
 # Repository audit
 
+## Director rehearsal (15 Dec 2026)
+
+The rehearsal used the persistent synthetic pilot for first-import workflows, the seeded recurring-export build for history and volume, and the isolated in-memory demo for role switching. The baseline was `081e7b5` on draft pull request 1. The director uses the manager role for oversight.
+
+| Plan | Evidence from the rehearsal |
+| --- | --- |
+| 01–04, opening import, priority, workload and review | The opening import locked after success. A priority job moved ahead of older work without changing its deadline. The manager could open a workload count and an engineer could review from the work list. |
+| 05–07, intake through closeout | One job kept its original arrival time, two redline markups and the next revision. It moved through permit rejection, refiling, issuance, field change and closeout. A second app instance restored the job and its attachments. |
+| 08–09, recap and exports | The recap distinguished arrival from entry time. Light Plan CSV retained the 46 source columns. Excel kept the opening values, current values and operational history together with actor and timestamp. |
+| 10–11, triage and workload | A manager claimed an unmatched delivery, chose a job and applied the original receipt through the browser. The overview count, To-do and intake filters agree on the market identified in an unmatched delivery. Tests verified an ambiguous object match, stale batch rejection, reversal, and a transfer from seven and two reviews to four and five with the original deadlines. Roster removal and early end of cover preview open-job assignment and access changes, then recheck the preview at confirmation. Scheduled cover expired without replacing the primary owner. |
+| 12–13, follow-up and verification | The director created a follow-up and verified a source revision in the browser. The tests preserved a missed promise after revision, closed the matching return obligation, and retained an unrelated blocker. Verification rejected a superseded value. The follow-up history now uses the same role restriction as its list. |
+| 14, weekly review | The opening snapshot now contributes to opening backlog, with subsequent entries reported separately. The individual drill-down credits a transfer exit to the former owner. The report exposes repeat redlines, commitments and rows awaiting Light Plan entry, with the selected measure retained when applying filters. Decision counts and distinct jobs stay separate. |
+| 15, role and layout rehearsal | Chromium, Firefox and WebKit exercised permitting, intake, reassignment, coverage, follow-up, verification and the weekly drill-down. Ten screens passed 40 accessibility and overflow checks from 390 to 1440 px across light and dark themes. The in-memory demo exercised both workspace entries, five roles, an invalid practice import, the successful import lock and a source CSV download. One demo job moved from vendor delivery to engineer approval and then permit submission under three separate personas. |
+
+The manager overview places urgent work ahead of downloads on phones and gives direct access to intake, follow-ups and weekly review. The transfer preview puts previous and proposed owners side by side. Weekly review opens the rows behind each count and keeps coverage and review ownership traceable.
+
+The 600-project history replay loaded 30 snapshots and exported all 606 current source rows with 46 columns. The director opened the team, workload, To-do, performance, changes, exceptions, intake, follow-up and import pages against that history.
+
+The focused PostgreSQL 16 run passed 75 tests. The Docker runtime passed config validation and returned a healthy response after upgrading an empty database.
+
+The browser exercise uses synthetic records. Company sign-in, account offboarding, approved storage, SMTP scheduling and production operating rules still depend on the decisions in [the pilot guide](LP_FLOW_IMPLEMENTATION.md#operating-assumptions-for-the-synthetic-pilot). The hosted recurring-export demo shows historical Team performance. Weekly review and manual verification require the first-import pilot. Workload selection shows the first 100 candidates, with exact job keys available for jobs outside the visible list.
+
 ## Follow-up audit (4 Dec 2026)
 
 The worktree is based on `main` commit `eed69fb`. The latest upstream Actions run passed all six jobs

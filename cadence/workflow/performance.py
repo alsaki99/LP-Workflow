@@ -52,6 +52,7 @@ class Review:
     reference: str | None = None
     reason: str | None = None
     permit_outcome: str | None = None
+    repeat_return: bool = False
 
 
 @dataclass

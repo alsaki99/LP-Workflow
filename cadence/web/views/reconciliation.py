@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import hashlib
-import json
 import uuid
 from collections import Counter
 from urllib.parse import urlencode
@@ -32,7 +30,14 @@ from cadence.web.reporting import (
     xlsx_sections,
 )
 from cadence.workflow.logic import decision_result
-from cadence.workflow.management import event_history, latest_events, voided_decisions
+from cadence.workflow.management import (
+    event_history,
+    latest_events,
+    pending_corrections,
+    source_version,
+    verification_status,
+    voided_decisions,
+)
 
 router = APIRouter(include_in_schema=False)
 
@@ -65,30 +70,6 @@ def source_changes(view, job):
     opening = to_light_plan_row(baseline)
     effective = to_light_plan_row(view.effective[job.job_key])
     return opening, effective, events
-
-
-def source_version(view, record) -> str:
-    encoded = json.dumps(
-        [view.import_id, to_light_plan_row(record)], ensure_ascii=False, sort_keys=True
-    )
-    return hashlib.sha256(encoded.encode("utf-8")).hexdigest()
-
-
-def _ledger(view, job, current, last):
-    version = source_version(view, view.effective[job.job_key])
-    if last and last.context["objectid"] != job.objectid:
-        last = None
-    if last and last.action in ("review", "revoke"):
-        return version, "Needs review"
-    if last and last.context["version"] == version:
-        return version, "Reported applied"
-    if (
-        last
-        or current
-        or any(e.subject == job.job_key for e in event_history(view.records, "local_job"))
-    ):
-        return version, "Awaiting manual entry"
-    return version, "Matches opening export"
 
 
 @router.get("/reconciliation")
@@ -126,13 +107,18 @@ def changes_page(
         confirmed = confirmations[-1].context["values"] if confirmations else None
         since_confirmation = differences(confirmed, effective) if confirmed else []
         corrections = event_history(view.records, "correction", job.job_key)
-        pending = {e.context["decision"]: e for e in corrections}
-        pending = [e for e in pending.values() if e.action == "review"]
+        pending = pending_corrections(corrections)
         if not specific and not (
             fields or events or corrections or job.job_key in ledger or job.job_key in local_jobs
         ):
             continue
-        version, status = _ledger(view, job, fields, ledger.get(job.job_key))
+        version, status = verification_status(
+            view,
+            job,
+            ledger.get(job.job_key),
+            has_changes=bool(fields),
+            is_local=job.job_key in local_jobs,
+        )
         if pending:
             status = "Needs review"
         if params.get("status", status) != status:
@@ -159,6 +145,7 @@ def changes_page(
                     e
                     for e in followups.values()
                     if specific
+                    and user.has_role("engineer", "manager", "admin")
                     and e.context["job"] == job.job_key
                     and e.context["objectid"] == job.objectid
                     and e.context["state"] != "closed"
