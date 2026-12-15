@@ -174,12 +174,62 @@ def test_dates_are_consistent_and_never_after_the_day(built):
                     assert dates[c].weekday() < 5
 
 
-def test_notes_only_on_redlined_or_rejected_jobs(built):
-    for r in built["by_day"][AS_OF]:
-        if r["engineering_notes"] or r["redline_summary"]:
-            assert r["internal_redline"] or r["permitstatus"] == "Permit Rejected"
-    seen = {r["redline_summary"] for r in built["by_day"][AS_OF] if r["redline_summary"]}
-    assert len(seen) >= 8
+def test_notes_show_dated_work_and_redline_instructions(built):
+    rows = built["by_day"][AS_OF]
+    notes = [r["engineering_notes"] for r in rows if r["engineering_notes"]]
+    redlines = [r for r in rows if r["redline_summary"]]
+    assert sum("\n" in note for note in notes) >= 50
+    assert len(set(notes)) >= 50
+    assert any(
+        "QC approved" in note and "received" in note and "Sent Rev" in note for note in notes
+    )
+    assert any(r["engineering_notes"] and not r["internal_redline"] for r in rows)
+    for row in redlines:
+        assert row["internal_redline"]
+        assert "\n" in row["redline_summary"]
+        assert row["engineering_notes"] != row["redline_summary"]
+    assert any(
+        "\n" in item.engineering_notes
+        for item in built["view"].effective.values()
+        if item.engineering_notes
+    )
+
+
+def test_issued_permits_include_missing_and_recorded_numbers(built):
+    issued = [r for r in built["by_day"][AS_OF] if r["permitstatus"] == "Permit Issued"]
+    missing = [r for r in issued if r["permitnumber"] is None]
+    assert issued and 0.25 <= len(missing) / len(issued) <= 0.55
+    assert {r["objectid"] for r in missing} <= {w.objectid for w in built["view"].work_items}
+    numbers_by_object = collections.defaultdict(set)
+    for rows in built["by_day"].values():
+        for r in rows:
+            if r["permitstatus"] in ("Permit Approved", "Permit Issued", "Closed"):
+                numbers_by_object[r["objectid"]].add(r["permitnumber"])
+    assert all(len(numbers) == 1 for numbers in numbers_by_object.values())
+
+
+def test_duplicate_rows_keep_unique_object_ids_and_follow_workflow_dedupe(built):
+    rows = built["by_day"][AS_OF]
+    groups = collections.defaultdict(list)
+    for row in rows:
+        groups[row["permitname"]].append(row)
+    assert len(groups) == PROJECTS
+    assert len({r["objectid"] for r in rows}) == len(rows)
+    duplicates = [group for group in groups.values() if len(group) > 1]
+    assert len(duplicates) == 24
+    assert all(len(group) == 2 for group in duplicates)
+    replacements = [g for g in duplicates if any(r["status"] == "Cancelled" for r in g)]
+    assert len(replacements) == 18
+    current = built["view"].by_key
+    for first, second in duplicates:
+        job_id = first["permitname"]
+        live = [r for r in (first, second) if r["status"] != "Cancelled"]
+        if len(live) == 1:
+            assert current[job_id].objectid == live[0]["objectid"]
+        else:
+            assert job_id not in current
+            for row in live:
+                assert current[f'{job_id}#{row["objectid"]}'].objectid == row["objectid"]
 
 
 def test_every_import_succeeds_and_the_history_has_movement(built):
@@ -188,11 +238,15 @@ def test_every_import_succeeds_and_the_history_has_movement(built):
     assert all(n > 0 for n in changes)
 
 
-def test_exceptions_are_few_and_only_the_planted_ones(built):
+def test_exceptions_are_only_the_planted_ones(built):
     issues = built["view"].all_issues
-    assert len(issues) <= 4
     codes = collections.Counter(i.code for i in issues)
-    assert set(codes) <= {"NO_RULE_MATCHED", "MISSING_AGE_DATE", "BAD_JOB_ID"}
+    assert codes == {
+        "NO_RULE_MATCHED": 2,
+        "MISSING_AGE_DATE": 1,
+        "BAD_JOB_ID": 1,
+        "DUPLICATE_ACTIVE_JOB_ID": 12,
+    }
     sow = {r["permitname"] for r in built["by_day"][AS_OF] if r["status"] == "Pending Executed SOW"}
     unmatched = {i.job_id for i in issues if i.code == "NO_RULE_MATCHED"}
     assert unmatched == sow  # nothing else falls through the rules

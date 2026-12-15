@@ -10,7 +10,8 @@ day-to-day movement.
 Everything is invented: names, markets, towns, vendors and phrases. Deterministic for a given seed.
 Pure except `write_exports` and `write_projects_csv`.
 
-Two deliberate data problems are planted so the Exceptions page is small but not empty:
+Duplicate IDs include cancelled predecessors and a few conflicting active rows.
+Two other deliberate data problems are planted:
   1. one job in Engineering Received has no engineering_received date (MISSING_AGE_DATE);
   2. one job's related_section disagrees with its job ID (BAD_JOB_ID).
 Two Pending Executed SOW rows also appear as "no rule" exceptions (the rules do not cover that status).
@@ -20,7 +21,7 @@ from __future__ import annotations
 
 import csv
 import random
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date, timedelta
 from pathlib import Path
 from typing import Any
@@ -108,6 +109,9 @@ STREAM = 5  # a label for the random streams; changing it reshuffles the whole d
 OVERRUN_SHARE = 0.15  # designs that run past the 45-day mark (late for the vendor)
 PACKAGE_SHARE = 0.35  # share of work that arrives in multi-section packages
 RAMP = 2.0  # >1 puts more starts in recent weeks (a programme that is ramping up)
+DUPLICATE_SHARE = 0.04
+ACTIVE_DUPLICATE_SHARE = 0.01
+MISSING_PERMIT_NUMBER_SHARE = 0.40
 EXTRA_DAYS_FOR_SIDE = {  # side-state projects start early enough for the side state to be reached
     "cancel": (30, 250),
     "reeng": (65, 140),
@@ -217,9 +221,14 @@ class _Sim:
     def __init__(self, p: Project, rng: random.Random, as_of: date):
         self.p, self.rng, self.as_of = p, rng, as_of
         self.version = 1
+        self.notes: list[str] = []
 
     def ev(self, d: date, **f: Any) -> None:
         self.p.events.append((d, f))
+
+    def add_note(self, day: date, text: str) -> str:
+        self.notes.append(f"{day:%m/%d/%Y} {text}")
+        return "\n".join(self.notes)
 
     # durations
     def design_days(self) -> int:
@@ -240,12 +249,20 @@ class _Sim:
             if high == 45 and self.rng.random() < OVERRUN_SHARE:
                 days = self.rng.randint(46, 80)
         d = roll(start + timedelta(days=days))
+        details = {}
+        if self.p.index % 7 == 0:
+            details["engineering_notes"] = self.add_note(
+                d,
+                f"Vendor print Rev {self.version} received for QC.\n"
+                f"Check the cover sheet and route limits for {self.p.municipality}.",
+            )
         self.ev(
             d,
             status="Engineering Received",
             for_engineering_received=d,
             engineering_received=d,
             engineering_version=str(self.version),
+            **details,
         )
         return d
 
@@ -260,12 +277,18 @@ class _Sim:
             n += 1
             if rng.random() < redline_p:
                 phrase = rng.choice(REDLINE_PHRASES)
+                summary = (
+                    f"Rev {self.version} QC: {phrase}.\n"
+                    f"Cloud the correction and return the revised drawing set as Rev {self.version + 1}."
+                )
                 self.ev(
                     t_dec,
                     status="Engineering Redline",
                     internal_redline=t_dec,
-                    redline_summary=phrase,
-                    engineering_notes=phrase,
+                    redline_summary=summary,
+                    engineering_notes=self.add_note(
+                        t_dec, f"Sent Rev {self.version} back to vendor. {phrase}."
+                    ),
                 )
                 back = add_bdays(t_dec, self.vendor_return_bdays())
                 self.version += 1
@@ -274,6 +297,10 @@ class _Sim:
                     status="Engineering Received",
                     engineering_received=back,
                     engineering_version=str(self.version),
+                    engineering_notes=self.add_note(
+                        back,
+                        f"Rev {self.version} received. Check the area marked on the prior print.",
+                    ),
                 )
                 t_recv = back
                 continue
@@ -282,6 +309,11 @@ class _Sim:
                 "engineering_approved": t_dec,
                 "permitstatus": "Permit Submitted" if resubmit else "Not Started",
             }
+            if self.notes:
+                next_action = "Ready to refile." if resubmit else "Release the print to Permitting."
+                up["engineering_notes"] = self.add_note(
+                    t_dec, f"QC approved Rev {self.version}. {next_action}"
+                )
             self.ev(t_dec, **up)
             return t_dec
 
@@ -329,13 +361,21 @@ class _Sim:
             decision = roll(sub + timedelta(days=self.authority_days()))
             if rng.random() < (0.15, 0.08, 0.0)[attempt]:
                 note = rng.choice(REJECTION_PHRASES)
-                self.ev(decision, permitstatus="Permit Rejected", engineering_notes=note)
+                self.ev(
+                    decision,
+                    permitstatus="Permit Rejected",
+                    engineering_notes=self.add_note(decision, f"Permit returned. {note}."),
+                )
                 y = add_bdays(decision, rng.randint(1, 3))
                 self.ev(
                     y,
                     status="Engineering Redline",
                     internal_redline=y,
-                    redline_summary=note,
+                    redline_summary=(
+                        f"Rev {self.version} permit correction: {note}.\n"
+                        "Include a response to the authority comment with the revised sheets."
+                    ),
+                    engineering_notes=self.add_note(y, "Sent authority markups to the vendor."),
                 )
                 z = roll(y + timedelta(days=rng.randint(2, 6)))
                 self.version += 1
@@ -344,11 +384,18 @@ class _Sim:
                     status="Engineering Received",
                     engineering_received=z,
                     engineering_version=str(self.version),
+                    engineering_notes=self.add_note(
+                        z,
+                        f"Rev {self.version} received for a check against the authority comments.",
+                    ),
                 )
                 sub = self.review(z, first=False, resubmit=True)
                 continue
             break
         number = f"P-{rng.randint(10000, 99999)}"
+        number_rng = random.Random(f"{self.p.seed_key}:permit-number")
+        if number_rng.random() < MISSING_PERMIT_NUMBER_SHARE:
+            number = None
         self.ev(decision, permitstatus="Permit Approved", permitnumber=number)
         issued = roll(decision + timedelta(days=rng.randint(3, 15)))
         self.ev(issued, permitstatus="Permit Issued")
@@ -518,7 +565,75 @@ def simulate(
     for oid, p in enumerate(out, start=1001):
         p.objectid = oid
     _plant_problems(out, as_of)
-    return out
+    return out + _duplicate_projects(out, as_of, seed)
+
+
+def _duplicate_projects(projects: list[Project], as_of: date, seed: int) -> list[Project]:
+    """Add source rows for existing job IDs while keeping the distinct project count."""
+    rng = random.Random(f"{seed}:duplicate-projects")
+    pool = [p for p in projects if p.side is None and p.problem is None]
+    designing = [p for p in pool if _state(p, as_of)["status"] == "Engineering in Progress"]
+    live = rng.sample(designing, min(len(designing), round(len(projects) * ACTIVE_DUPLICATE_SHARE)))
+    live_ids = {p.objectid for p in live}
+    eligible = [p for p in pool if p.objectid not in live_ids]
+    old_count = round(len(projects) * DUPLICATE_SHARE) - len(live)
+    predecessors = rng.sample(eligible, min(len(eligible), old_count))
+    duplicates = []
+    next_id = projects[-1].objectid + 1
+
+    for p in live:
+        start = max(p.start, roll_back(as_of - timedelta(days=rng.randint(1, 8))))
+        alternate = rng.choice([vendor for vendor in VENDORS if vendor != p.vendor])
+        state = dict(
+            status="Engineering in Progress",
+            permitstatus="Not Started",
+            engineering_in_progress=start,
+            engineering_version="1",
+            engineering_notes=(
+                f"{start:%m/%d/%Y} Alternate vendor package logged.\n"
+                "Confirm which assignment is current before accepting a drawing."
+            ),
+        )
+        duplicates.append(
+            replace(
+                p,
+                objectid=next_id + len(duplicates),
+                start=start,
+                created=start,
+                vendor=alternate,
+                events=[(start, state)],
+            )
+        )
+
+    for p in predecessors:
+        start = roll_back(p.start - timedelta(days=14))
+        cancelled = roll_back(p.start - timedelta(days=4))
+        opened = dict(
+            status="Engineering in Progress",
+            permitstatus="Not Started",
+            engineering_in_progress=start,
+            engineering_version="1",
+        )
+        retired = dict(
+            status="Cancelled",
+            permitstatus="Canceled",
+            engineering_cancelled=cancelled,
+            engineering_notes=(
+                f"{cancelled:%m/%d/%Y} Original design request cancelled.\n"
+                "Replacement scope will use the same job ID. Keep this row for reference."
+            ),
+        )
+        duplicates.append(
+            replace(
+                p,
+                objectid=next_id + len(duplicates),
+                start=start,
+                created=start,
+                side="cancel",
+                events=[(start, opened), (cancelled, retired)],
+            )
+        )
+    return duplicates
 
 
 def _plant_problems(projects: list[Project], as_of: date) -> None:

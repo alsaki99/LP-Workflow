@@ -5,7 +5,12 @@ import pytest
 from cadence.core.clock import FixedClock
 from cadence.core.vocab import BAD_DATE, MISSING_REQUIRED_FIELD
 from cadence.ingest.base import SOURCE_COLUMNS, RawBatch
-from cadence.normalize.normalizer import normalize, parse_date
+from cadence.normalize.normalizer import (
+    ROUTE_COLOR_COLUMNS,
+    normalize,
+    parse_date,
+    to_light_plan_row,
+)
 from tests.conftest import NOW
 
 
@@ -70,11 +75,23 @@ def test_misspelled_as_builts_is_mapped():
     assert r.as_builts_received == date(2026, 11, 1)
 
 
-def test_route_colors_collapse_and_drop_blanks():
-    r = _norm(
-        _row(first_route_color="Orange", second_route_color=" ", third_route_color="Blue")
-    ).records[0]
-    assert r.route_colors == ["Orange", "Blue"]
+@pytest.mark.parametrize(
+    ("source", "stored"),
+    [
+        ([None, "Blue", " ", "Green", ""], [None, "Blue", None, "Green"]),
+        (["Orange", " ", "Blue", None, None], ["Orange", None, "Blue"]),
+        ([None, None, None, None, "Red"], [None, None, None, None, "Red"]),
+        (["Orange", "Blue", None, None, None], ["Orange", "Blue"]),
+        ([" ", None, None, "", None], []),
+    ],
+)
+def test_route_colors_keep_their_export_columns(source, stored):
+    record = _norm(_row(**dict(zip(ROUTE_COLOR_COLUMNS, source, strict=True)))).records[0]
+    assert record.route_colors == stored
+    exported = to_light_plan_row(record)
+    assert [exported[column] for column in ROUTE_COLOR_COLUMNS] == [
+        value if value and value.strip() else None for value in source
+    ]
 
 
 def test_types_and_whitespace():

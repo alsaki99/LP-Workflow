@@ -64,7 +64,7 @@ class Record(BaseModel):
     permit_number: str | None = None
     permit_letter: str | None = None
     related_section: str | None = None
-    route_colors: list[str] = Field(default_factory=list)
+    route_colors: list[str | None] = Field(default_factory=list)
     creator: str | None = None
     created_date: date | None = None
     editor: str | None = None
