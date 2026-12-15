@@ -12,13 +12,14 @@ from cadence.web.rendering import render
 router = APIRouter(include_in_schema=False)
 
 
-def board_params(request: Request) -> tuple[str | None, str | None, bool]:
+def board_params(request: Request) -> tuple[str | None, str | None, bool, bool]:
     """The filters from the address, cleaned: an unknown court is ignored."""
     q = request.query_params
     court = q.get("court", "").strip()
     market = q.get("market", "").strip()[:200]
     late = q.get("late", "").strip().lower() in ("1", "on", "true", "yes")
-    return (court if court in BOARD_COURTS else None), (market or None), late
+    priority = q.get("priority", "").strip().lower() in ("1", "on", "true", "yes", "only")
+    return (court if court in BOARD_COURTS else None), (market or None), late, priority
 
 
 @router.get("/board")
@@ -27,8 +28,8 @@ def board_page(
     user: User = Depends(require_role("manager", "admin")),
     c: AppContext = Depends(ctx),
 ):
-    court, market, late = board_params(request)
-    board = engineer_board(c.view(), c.cfg, court, market, late)
+    court, market, late, priority = board_params(request)
+    board = engineer_board(c.view(), c.cfg, court, market, late, priority)
     return render(
         request,
         "board.html",
@@ -45,6 +46,8 @@ def board_page(
             "sel_court": court or "",
             "sel_market": market or "",
             "sel_late": late,
+            "sel_priority": priority,
             "today": c.clock.today(),
+            "names": {u.id: u.name for u in c.cfg.users.users.values()},
         },
     )

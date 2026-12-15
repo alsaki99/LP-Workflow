@@ -137,15 +137,23 @@ def _wait_key(w: WorkItem):
     return (w.age_days is None, started, -(w.age_days or 0), w.job_key)
 
 
+def priority_first(items: list[WorkItem], key=None) -> list[WorkItem]:
+    """The one ordering helper for worklists: Priority One jobs first, then the list's own order
+    (`key`, which must end in the job key so ties are stable). Deadlines are never touched."""
+    key = key or _wait_key
+    return sorted(items, key=lambda w: (not w.priority_one, key(w)))
+
+
 def sort_queue(items: list[WorkItem]) -> list[WorkItem]:
-    """Oldest first; items without an age last; ties by job key."""
-    return sorted(items, key=_wait_key)
+    """Priority One first, then oldest first; items without an age last; ties by job key."""
+    return priority_first(items, _wait_key)
 
 
 def oldest(items: list[WorkItem]) -> WorkItem | None:
-    """The item that has waited longest, whatever unit its age is counted in."""
+    """The item that has waited longest, whatever unit its age is counted in. Independent of
+    Priority One: a flagged recent job must not become the reported oldest."""
     aged = [w for w in items if w.age_days is not None]
-    return sort_queue(aged)[0] if aged else None
+    return min(aged, key=_wait_key) if aged else None
 
 
 def visible_markets(user: User, markets: MarketMap) -> set[str] | None:

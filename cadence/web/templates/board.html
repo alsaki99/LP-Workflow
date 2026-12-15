@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import icon, jid, court %}
+{% from "_macros.html" import icon, jid, court, priority_tag, priority_toggle %}
 {% block title %}Engineer board{% endblock %}
 {% macro list_link(col, extra={}) -%}
 {%- if col.id == 'unassigned' -%}/?{{ urlencode({'assigned': 'none'} | dict_merge(extra)) }}
@@ -9,7 +9,7 @@
 <div class="page-head">
   <div>
     <h1>Engineer board</h1>
-    <p class="lead"><strong>{{ board.total }} open job{{ 's' if board.total != 1 }}</strong> across {{ board.columns|length }} column{{ 's' if board.columns|length != 1 }}{% if board.late %}, <strong class="late-count">{{ board.late }} late</strong>{% endif %}. Each column is one engineer; cards run earliest due first.</p>
+    <p class="lead"><strong>{{ board.total }} open job{{ 's' if board.total != 1 }}</strong> across {{ board.columns|length }} column{{ 's' if board.columns|length != 1 }}{% if board.late %}, <strong class="late-count">{{ board.late }} late</strong>{% endif %}. {% if board.priority %}<strong class="priority-count">{{ board.priority }} Priority One</strong>. {% endif %}Each column is one engineer; Priority One cards come first, then earliest due.</p>
   </div>
 </div>
 
@@ -27,35 +27,40 @@
     </select>
   </label>
   <label class="check" for="board-late"><input id="board-late" type="checkbox" name="late" value="1"{% if sel_late %} checked{% endif %}> Late only</label>
+  <label class="check" for="board-priority"><input id="board-priority" type="checkbox" name="priority" value="1"{% if sel_priority %} checked{% endif %}> Priority One only</label>
   <div class="filter-actions">
     <button type="submit" class="btn btn-primary">Apply</button>
-    {% if sel_court or sel_market or sel_late %}<a class="btn btn-ghost" href="/board">Clear filters</a>{% endif %}
+    {% if sel_court or sel_market or sel_late or sel_priority %}<a class="btn btn-ghost" href="/board">Clear filters</a>{% endif %}
   </div>
 </form>
 
 <div class="board" tabindex="0" role="region" aria-label="Engineer board, scrolls sideways">
   {% for col in board.columns %}
+  {% set col_n = loop.index %}
   <section class="board-col" aria-labelledby="col-{{ loop.index }}">
     <header class="board-col-head">
       <h2 id="col-{{ loop.index }}"><a href="{{ list_link(col) }}">{{ col.name }}</a> <span class="count">{{ col.total }}</span></h2>
       {% if col.markets %}<p class="sub">{{ col.markets|join(', ') }}</p>{% elif col.id == 'unassigned' %}<p class="sub">No engineer linked to the market</p>{% else %}<p class="sub">No markets linked</p>{% endif %}
       <ul class="board-tally" aria-label="Open jobs for {{ col.name }} by who holds them">
         {% for c in courts %}{% if col.tally[c] %}<li><a href="{{ list_link(col, {'court': c}) }}">{{ col.tally[c] }} {{ c|court|lower }}</a></li>{% endif %}{% endfor %}
-        {% if col.late %}<li class="board-late"><a href="{{ list_link(col, {'court': 'any', 'stale': 'only'}) }}">{{ icon('flag') }}{{ col.late }} late</a></li>{% endif %}
+        {% if col.late %}<li class="board-late"><a href="{{ list_link(col, {'court': 'any', 'stale': 'only'}) }}">{{ icon('clock') }}{{ col.late }} late</a></li>{% endif %}
+        {% if col.priority %}<li class="board-priority"><a href="{{ list_link(col, {'court': 'any', 'priority': 'only'}) }}">{{ icon('flag') }}{{ col.priority }} Priority One</a></li>{% endif %}
       </ul>
     </header>
     {% if col.cards %}
     <ul class="board-cards">
       {% for w in col.cards[:card_limit] %}
-      <li class="board-card{% if w.is_stale %} is-stale{% endif %}">
+      <li class="board-card{% if w.is_stale %} is-stale{% endif %}{% if w.priority_one %} is-priority{% endif %}">
+        {% if w.priority_one %}<p class="board-card-priority">{{ priority_tag() }}<span class="sub">{{ names.get(w.priority_by, w.priority_by) }}, {{ w.priority_at|datetime }}{% if w.priority_reason %}: {{ w.priority_reason }}{% endif %}</span></p>{% endif %}
         <div class="board-card-id">{{ jid(w.job_key, true, w.project_title) }}</div>
         <p class="board-card-action">{{ w.action }}</p>
         <p class="sub">{{ w.market }}{% if w.municipality %}, {{ w.municipality }}{% endif %}</p>
         <p class="board-card-with">{{ court(w.court) }}{% if w.waiting_on and w.waiting_on != w.vendor and w.court != 'permitting' %} <span class="sub">{{ w.waiting_on }}</span>{% endif %}</p>
-        <p class="board-card-due">{% if w.due_on %}{% if w.is_stale %}<span class="stale-tag">{{ icon('flag') }}Late</span> since {{ w.due_on|short_date }}{% else %}Due {{ w.due_on|short_date }}{% endif %}{% elif w.is_stale %}<span class="stale-tag">{{ icon('flag') }}Late</span>{% else %}<span class="sub">No due date</span>{% endif %}</p>
+        <p class="board-card-due">{% if w.due_on %}{% if w.is_stale %}<span class="stale-tag">{{ icon('clock') }}Late</span> since {{ w.due_on|short_date }}{% else %}Due {{ w.due_on|short_date }}{% endif %}{% elif w.is_stale %}<span class="stale-tag">{{ icon('clock') }}Late</span>{% else %}<span class="sub">No due date</span>{% endif %}</p>
         {% if w.decision_sync == 'pending' or w.vendor_change == 'pending' or w.escalation_open %}
         <p class="board-card-tags">{% if w.decision_sync == 'pending' or w.vendor_change == 'pending' %}<span class="tag tag-sm">Waiting for Light Plan</span>{% endif %}{% if w.escalation_open %}<span class="tag tag-sm">Re-engineering</span>{% endif %}</p>
         {% endif %}
+        {{ priority_toggle(w, csrf, request.url.path ~ ('?' ~ request.url.query if request.url.query else ''), col_n ~ '-' ~ loop.index, true) }}
       </li>
       {% endfor %}
     </ul>

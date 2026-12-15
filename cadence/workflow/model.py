@@ -206,6 +206,37 @@ class Assignment:
         return ": ".join(p for p in (self.reason_code, self.reason_text) if p)
 
 
+PRIORITY_SET, PRIORITY_CLEAR, PRIORITY_RESOLVED = "set", "clear", "resolved"
+PRIORITY_KINDS = (PRIORITY_SET, PRIORITY_CLEAR, PRIORITY_RESOLVED)
+PRIORITY_LABEL = "Priority One"
+# Why the system resolved a flag (recorded as the event's reason)
+RESOLVED_COMPLETE, RESOLVED_CANCELLED, RESOLVED_REOPENED = "completed", "cancelled", "reopened"
+
+
+@dataclass(frozen=True)
+class PriorityEvent:
+    id: int
+    job_key: str
+    objectid: int
+    job_id: str
+    kind: str  # set | clear | resolved
+    reason: str | None
+    actor: str
+    source: str  # manager | system
+    recorded_at: datetime
+
+
+@dataclass(frozen=True)
+class PriorityState:
+    """The Priority One flag on one job, derived once from its events."""
+
+    active: bool
+    event_id: int | None = None  # the event that set it
+    by: str | None = None
+    at: datetime | None = None
+    reason: str | None = None
+
+
 ROLES_ASSIGNABLE = ("engineer", "permitting", "vendor")
 ROLE_LABELS = {"engineer": "Engineer", "permitting": "Permitting member", "vendor": "Vendor"}
 
@@ -221,5 +252,6 @@ class WorkflowRecords:
     escalations: list[Escalation] = field(default_factory=list)
     market_changes: list[MarketChange] = field(default_factory=list)
     assignments: list[Assignment] = field(default_factory=list)
+    priority_events: list[PriorityEvent] = field(default_factory=list)
     # (objectid, new engineering status, import id) for status changes seen after decisions
     status_changes: set[tuple[int, str, int]] = field(default_factory=set)

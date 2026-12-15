@@ -27,9 +27,12 @@ from cadence.workflow.model import (
     CONTRADICTED,
     ESC_DONE,
     PENDING,
+    PRIORITY_SET,
     RECEIVE_AS_BUILTS,
     RECORDED,
     REOPEN,
+    RESOLVED_CANCELLED,
+    RESOLVED_COMPLETE,
     SEND_BACK,
     SUBMIT_DRAWINGS,
     TARGET_PERMIT_STATUS,
@@ -41,6 +44,8 @@ from cadence.workflow.model import (
     Forecast,
     MarketChange,
     Note,
+    PriorityEvent,
+    PriorityState,
     WorkflowRecords,
 )
 
@@ -356,6 +361,45 @@ def vendor_overlay(
     return out
 
 
+# ---- Priority One ----------------------------------------------------------------------------
+
+
+def priority_states(events: list[PriorityEvent]) -> dict[str, PriorityState]:
+    """The Priority One flag per job, derived once from its events (oldest first). A set on a job
+    that is already flagged changes nothing; clear and resolved both end the flag."""
+    out: dict[str, PriorityState] = {}
+    for e in sorted(events, key=lambda x: x.id):
+        now = out.get(e.job_key)
+        if e.kind == PRIORITY_SET:
+            if now is None or not now.active:
+                out[e.job_key] = PriorityState(True, e.id, e.actor, e.recorded_at, e.reason)
+        elif now is not None and now.active:
+            out[e.job_key] = PriorityState(False)
+    return out
+
+
+def finished_reason(w: WorkItem) -> str | None:
+    """Why a job is past needing a priority: it is cancelled or complete. None while it is open."""
+    if w.status == "Cancelled" or w.permit_status == "Canceled":
+        return RESOLVED_CANCELLED
+    if w.court == "done":
+        return RESOLVED_COMPLETE
+    return None
+
+
+def priority_to_resolve(
+    states: dict[str, PriorityState], work_items: list[WorkItem]
+) -> dict[str, tuple[WorkItem, str]]:
+    """Flagged jobs that have finished: each needs a `resolved` event on record."""
+    out = {}
+    for w in work_items:
+        st = states.get(w.job_key)
+        why = finished_reason(w) if st is not None and st.active else None
+        if why:
+            out[w.job_key] = (w, why)
+    return out
+
+
 # ---- finishing work items --------------------------------------------------------------------
 
 
@@ -402,6 +446,7 @@ def finish(
     vendor_states: dict[str, str] | None = None,
     *,
     eligible: dict[str, set[str]] | None = None,
+    priority: dict[str, PriorityState] | None = None,
 ) -> list[WorkItem]:
     """Add reassignments, forecasts, notes, decisions, coverage and re-engineering to each item."""
     chosen = latest_assignments(records.assignments)
@@ -475,6 +520,14 @@ def finish(
         if cover:
             people = update.get("assignees") or update.get("watchers") or w.assignees or w.watchers
             update["covered_by"] = [p for p in people if p in cover]
+        flag = (priority or {}).get(w.job_key)
+        if flag is not None and flag.active and finished_reason(w) is None:
+            update.update(
+                priority_one=True,
+                priority_by=flag.by,
+                priority_at=flag.at,
+                priority_reason=flag.reason,
+            )
         e = escalations.get(w.job_key)
         if e is not None:
             stage = escalation_stage(e, it)

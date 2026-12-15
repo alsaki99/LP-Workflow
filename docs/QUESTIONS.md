@@ -52,6 +52,11 @@ The plan that follows from these is `docs/PLAN.md`.
 
 ## Still open
 
+* **Priority One lifecycle (task 02, pilot default).** The flag stays through handoffs and reassignment, ends when
+  the job completes or is cancelled, and a reopened cycle starts unflagged. Confirm that, whether it should expire
+  after some number of days, who besides managers and admins may set it, and whether a late Priority One job should
+  also notify someone.
+
 
 * **KPI targets:** are 2 business days to decide and 2 to return a redline the right targets for the Team
   performance page (`config/kpis.yaml`)? Should any KPI be shown against a goal, not only as a number?

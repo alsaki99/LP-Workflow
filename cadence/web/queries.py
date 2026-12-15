@@ -17,6 +17,7 @@ from cadence.rules.stages import COMPLETE, FLAG_TEXT, STAGE_IDS, STAGES, StageIn
 from cadence.rules.workitems import (
     can_view_item,
     oldest,
+    priority_first,
     queue_for,
     sort_queue,
     visible_markets,
@@ -63,6 +64,7 @@ class QueueFilters:
     vendor: str | None = None
     action: str | None = None
     stale: str = "all"  # only | hide | all
+    priority: str | None = None  # only | hide (Priority One)
     q: str | None = None
     court: str | None = None
     stage: str | None = None
@@ -91,6 +93,7 @@ class QueueFilters:
         vendor=None,
         action=None,
         stale=None,
+        priority=None,
         q=None,
         court=None,
         stage=None,
@@ -127,6 +130,7 @@ class QueueFilters:
             vendor=blank(vendor),
             action=blank(action),
             stale=stale if stale in ("only", "hide", "all") else "all",
+            priority=priority if priority in ("only", "hide") else None,
             q=blank(q),
             court=court if court in COURTS or court == "any" else None,
             stage=stage if stage in (*STAGE_IDS, COMPLETE) else None,
@@ -168,12 +172,12 @@ class QueueFilters:
 
 # Every list query parameter. tab and stale are always present; the rest only when set.
 PARAM_NAMES = (
-    "tab", "stale", "market", "vendor", "action", "q", "court", "stage", "engineer",
+    "tab", "stale", "priority", "market", "vendor", "action", "q", "court", "stage", "engineer",
     "project", "segment", "section", "letter",
     "permitting", "status", "permit", "town", "decision", "reeng", "older",
     "received_from", "received_to", "assigned",
 )  # fmt: skip
-MORE_FILTERS = PARAM_NAMES[13:]
+MORE_FILTERS = PARAM_NAMES[14:]
 
 
 def _whole(v) -> int | None:
@@ -289,6 +293,10 @@ def user_queue(
     ):
         if want:
             out = [w for w in out if (getattr(w, attr) or "").upper() == want]
+    if f.priority == "only":
+        out = [w for w in out if w.priority_one]
+    elif f.priority == "hide":
+        out = [w for w in out if not w.priority_one]
     if f.stale == "only":
         out = [w for w in out if w.is_stale]
     elif f.stale == "hide":
@@ -592,6 +600,13 @@ def redline_due(cfg: AppConfig, eff, today: date) -> date:
     return today + timedelta(days=n)
 
 
+PRIORITY_EVENT_LABELS = {
+    "set": "Priority One set",
+    "clear": "Priority One cleared",
+    "resolved": "Priority One ended",
+}
+
+
 def workflow_detail(user: User, view: DataView, cfg: AppConfig, w: WorkItem, eff) -> dict:
     markets = markets_of(view, cfg)
     acting = can_act(user, w, markets)
@@ -642,10 +657,21 @@ def workflow_detail(user: User, view: DataView, cfg: AppConfig, w: WorkItem, eff
         }
         for a in assignments
     ]
+    timeline += [
+        {
+            "at": e.recorded_at,
+            "what": PRIORITY_EVENT_LABELS[e.kind],
+            "by": e.actor,
+            "detail": e.reason or "",
+        }
+        for e in view.records.priority_events
+        if e.job_key == w.job_key
+    ]
     timeline.sort(key=lambda r: r["at"], reverse=True)
     manager = user.has_role("manager", "admin")
     return {
         "timeline": timeline,
+        "can_prioritize": manager and w.court not in ("done", "excluded"),
         "can_assign": manager,
         "assign_engineers": sorted(cfg.users.with_role("engineer"), key=lambda u: u.name)
         if manager
@@ -1189,11 +1215,15 @@ def board_card(w: WorkItem) -> dict:
         "decision_sync": w.decision_sync,
         "vendor_change": w.vendor_change,
         "escalation_open": w.escalation_open,
+        "priority_one": w.priority_one,
+        "priority_by": w.priority_by,
+        "priority_at": w.priority_at,
+        "priority_reason": w.priority_reason,
     }
 
 
 def _board_order(w: WorkItem):
-    """Due earliest first (no date last), then the longest wait, then job key."""
+    """Within a priority group: due earliest first (no date last), then the longest wait, then job key."""
     started = w.age_from.toordinal() if w.age_from is not None else 0
     return (
         w.due_on is None,
@@ -1210,6 +1240,7 @@ def engineer_board(
     court: str | None = None,
     market: str | None = None,
     late_only: bool = False,
+    priority_only: bool = False,
 ) -> dict:
     """One column per engineer with cards for their open jobs, earliest due first. A job sits in
     the column of its primary engineer (the first of assignees or, for jobs held by someone else,
@@ -1225,6 +1256,8 @@ def engineer_board(
         pool = [w for w in pool if w.market == market]
     if late_only:
         pool = [w for w in pool if w.is_stale]
+    if priority_only:
+        pool = [w for w in pool if w.priority_one]
     by_person: dict[str, list[WorkItem]] = defaultdict(list)
     for w in pool:
         people = w.assignees or w.watchers
@@ -1232,7 +1265,7 @@ def engineer_board(
         by_person[who].append(w)
 
     def column(cid: str, name: str, markets: list[str], items: list[WorkItem]) -> dict:
-        items = sorted(items, key=_board_order)
+        items = priority_first(items, _board_order)
         tally = {c: sum(1 for w in items if w.court == c) for c in BOARD_COURTS}
         return {
             "id": cid,
@@ -1240,6 +1273,7 @@ def engineer_board(
             "markets": markets,
             "tally": tally,
             "late": sum(1 for w in items if w.is_stale),
+            "priority": sum(1 for w in items if w.priority_one),
             "total": len(items),
             "cards": [board_card(w) for w in items],
         }
@@ -1255,6 +1289,12 @@ def engineer_board(
         "columns": columns,
         "total": sum(c["total"] for c in columns),
         "late": sum(c["late"] for c in columns),
+        "priority": sum(c["priority"] for c in columns),
         "markets": sorted({w.market for w in open_all}),
-        "filters": {"court": court, "market": market, "late_only": late_only},
+        "filters": {
+            "court": court,
+            "market": market,
+            "late_only": late_only,
+            "priority_only": priority_only,
+        },
     }

@@ -312,6 +312,22 @@ class JobAssignmentRow(Base):
     assigned_at: Mapped[datetime] = mapped_column(UTCDateTime())
 
 
+class PriorityEventRow(Base):
+    """Priority One history for a job: set, clear or resolved (the job finished or was reopened).
+    The flag never changes a deadline, so it lives beside the job rather than in its dates."""
+
+    __tablename__ = "priority_events"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    job_key: Mapped[str] = mapped_column(Text, index=True)
+    objectid: Mapped[int] = mapped_column(BigInteger)
+    job_id: Mapped[str] = mapped_column(Text)
+    kind: Mapped[str] = mapped_column(String(16))  # set | clear | resolved
+    reason: Mapped[str | None] = mapped_column(Text, nullable=True)
+    actor: Mapped[str] = mapped_column(String(255))
+    source: Mapped[str] = mapped_column(String(16))  # manager | system
+    recorded_at: Mapped[datetime] = mapped_column(UTCDateTime())
+
+
 class SavedViewRow(Base):
     """A person's saved list filters (M2). A preference, not a record: people may delete their own."""
 
@@ -332,6 +348,7 @@ APPEND_ONLY_TABLES = (
     "escalation_steps",
     "market_changes",
     "job_assignments",
+    "priority_events",
 )
 
 

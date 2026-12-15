@@ -22,12 +22,17 @@ from cadence.store.tables import (
     ItemNoteRow,
     JobAssignmentRow,
     MarketChangeRow,
+    PriorityEventRow,
     SavedViewRow,
     VendorForecastRow,
 )
 from cadence.workflow.logic import GENESIS, decision_hash, verify_chain
 from cadence.workflow.model import (
+    PRIORITY_CLEAR,
+    PRIORITY_RESOLVED,
+    PRIORITY_SET,
     REOPEN,
+    RESOLVED_REOPENED,
     Assignment,
     Cover,
     Decision,
@@ -35,6 +40,7 @@ from cadence.workflow.model import (
     Forecast,
     MarketChange,
     Note,
+    PriorityEvent,
     Step,
     WorkflowRecords,
 )
@@ -78,6 +84,7 @@ def signature(s: Session) -> tuple:
         EscalationStepRow,
         MarketChangeRow,
         JobAssignmentRow,
+        PriorityEventRow,
     )
     q = select(*[select(func.max(t.id)).scalar_subquery() for t in tables])
     return tuple(s.execute(q).one())
@@ -182,6 +189,20 @@ def load_records(s: Session) -> WorkflowRecords:
         )
         for r in s.scalars(select(JobAssignmentRow).order_by(JobAssignmentRow.id))
     ]
+    out.priority_events = [
+        PriorityEvent(
+            r.id,
+            r.job_key,
+            r.objectid,
+            r.job_id,
+            r.kind,
+            r.reason,
+            r.actor,
+            r.source,
+            r.recorded_at,
+        )
+        for r in s.scalars(select(PriorityEventRow).order_by(PriorityEventRow.id))
+    ]
     if out.decisions:
         oids = {d.objectid for d in out.decisions}
         since = min(d.based_on_import_id for d in out.decisions)
@@ -275,6 +296,10 @@ def record_decision(
         s.add(row)
         s.flush()
         if new.action == REOPEN:
+            # a reopened cycle starts without Priority One
+            _end_priority(
+                s, new.job_key, new.objectid, new.job_id, RESOLVED_REOPENED, fields["decided_at"]
+            )
             s.add(
                 EscalationRow(
                     job_key=new.job_key,
@@ -292,6 +317,82 @@ def record_decision(
         decision_id = row.id
     log.info("decision recorded id=%s job=%s action=%s", decision_id, new.job_id, new.action)
     return decision_id
+
+
+def _flagged(s: Session, job_key: str) -> bool:
+    """Is the newest priority event on this job a set? Call inside the lock."""
+    kind = s.scalar(
+        select(PriorityEventRow.kind)
+        .where(PriorityEventRow.job_key == job_key)
+        .order_by(PriorityEventRow.id.desc())
+        .limit(1)
+    )
+    return kind == PRIORITY_SET
+
+
+def _end_priority(
+    s: Session, job_key: str, objectid: int, job_id: str, why: str, at: datetime
+) -> bool:
+    if not _flagged(s, job_key):
+        return False
+    s.add(
+        PriorityEventRow(
+            job_key=job_key,
+            objectid=objectid,
+            job_id=job_id,
+            kind=PRIORITY_RESOLVED,
+            reason=why,
+            actor="system",
+            source="system",
+            recorded_at=at,
+        )
+    )
+    return True
+
+
+def set_priority(
+    sessions,
+    *,
+    job_key: str,
+    objectid: int,
+    job_id: str,
+    on: bool,
+    reason: str | None,
+    by: str,
+    at: datetime,
+) -> bool:
+    """Flag or unflag one job. The current state is read inside the lock, so a repeated click or a
+    concurrent edit appends nothing (returns False) instead of a duplicate or contradictory event."""
+    with sessions.begin() as s:
+        _lock(s)
+        if _flagged(s, job_key) == on:
+            return False
+        s.add(
+            PriorityEventRow(
+                job_key=job_key,
+                objectid=objectid,
+                job_id=job_id,
+                kind=PRIORITY_SET if on else PRIORITY_CLEAR,
+                reason=clean_text(reason, 200),
+                actor=by,
+                source="manager",
+                recorded_at=at.replace(microsecond=0),
+            )
+        )
+    log.info("priority %s job=%s", "set" if on else "cleared", job_id)
+    return True
+
+
+def resolve_priority(sessions, jobs: list[tuple[str, int, str, str]], at: datetime) -> int:
+    """Record that flagged jobs finished (job_key, objectid, job_id, why). Idempotent."""
+    n = 0
+    with sessions.begin() as s:
+        _lock(s)
+        for key, oid, jid, why in jobs:
+            n += _end_priority(s, key, oid, jid, why, at.replace(microsecond=0))
+    if n:
+        log.info("priority resolved count=%s", n)
+    return n
 
 
 def add_forecast(sessions, **kw) -> None:

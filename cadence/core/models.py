@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, datetime
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -171,6 +171,12 @@ class WorkItem(BaseModel):
     permitting_assignees: list[str] = Field(default_factory=list)  # permitting members for the job
     engineer_reassigned: bool = False  # a manager gave this job to a named engineer
     permitting_reassigned: bool = False
+    # Priority One (docs/implementation/02-priority.md): a manager's override of the order of work.
+    # It never changes a deadline, wait start, owner or late status.
+    priority_one: bool = False
+    priority_by: str | None = None
+    priority_at: datetime | None = None
+    priority_reason: str | None = None
     vendor_change: str | None = (
         None  # a vendor change made here: pending | confirmed | contradicted
     )

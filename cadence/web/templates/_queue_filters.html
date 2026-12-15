@@ -30,6 +30,12 @@
       <option value="only" {% if f.stale == 'only' %}selected{% endif %}>Late only</option>
       <option value="hide" {% if f.stale == 'hide' %}selected{% endif %}>Hide late</option>
     </select></label>
+  <label for="f-priority">Priority One
+    <select id="f-priority" name="priority">
+      <option value="">All items</option>
+      <option value="only" {% if f.priority == 'only' %}selected{% endif %}>Priority One only</option>
+      <option value="hide" {% if f.priority == 'hide' %}selected{% endif %}>Hide Priority One</option>
+    </select></label>
   <details class="more-filters"{% if more_active %} open{% endif %}>
     <summary>More filters{% if more_active %} (in use){% endif %}</summary>
     <div class="more-grid">

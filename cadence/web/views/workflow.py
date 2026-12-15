@@ -731,6 +731,48 @@ def assign(
     return _back_to_job(job_key, back)
 
 
+# ---- Priority One ----------------------------------------------------------------------------
+
+PRIORITY_BACK = re.compile(r"^/(board|queue)?(\?[A-Za-z0-9_=&%.+~-]*)?$")
+
+
+@router.post("/items/{job_key:path}/priority")
+def priority(
+    request: Request,
+    job_key: str,
+    state: str = Form(""),
+    reason: str = Form(""),
+    back: str = Form(""),
+    csrf: str = Form(""),
+    user: User = Depends(require_role("manager", "admin")),
+    c: AppContext = Depends(ctx),
+):
+    """Set or clear Priority One. Managers and admins only, checked here on the server. The state
+    is re-read inside the transaction, so a repeated click records nothing the second time."""
+    check_csrf(request, csrf)
+    view = c.view()
+    w = view.by_key.get(job_key)
+    if w is None:
+        raise HTTPException(404)
+    if state not in ("on", "off"):
+        raise HTTPException(400, "Choose whether to set or clear Priority One.")
+    if state == "on" and w.court in ("done", "excluded"):
+        raise HTTPException(400, "A finished or cancelled job cannot be given Priority One.")
+    store.set_priority(
+        c.sessions,
+        job_key=w.job_key,
+        objectid=w.objectid,
+        job_id=w.job_id,
+        on=state == "on",
+        reason=reason,
+        by=user.id,
+        at=c.clock.now(),
+    )
+    if PRIORITY_BACK.fullmatch(back):  # the board or list the click came from
+        return RedirectResponse(back, status_code=303)
+    return _back_to_job(job_key, back)
+
+
 @router.post("/coverage/add")
 def coverage_add(
     request: Request,
