@@ -12,6 +12,7 @@ from sqlalchemy import select
 
 from cadence.core.clock import BUSINESS_TZ
 from cadence.core.models import User
+from cadence.format import pluralise
 from cadence.normalize.normalizer import to_light_plan_row
 from cadence.rules.workitems import can_view_item
 from cadence.store import management
@@ -91,6 +92,22 @@ def source_changes(view, job):
     opening = to_light_plan_row(baseline)
     effective = to_light_plan_row(view.effective[job.job_key])
     return opening, effective, events
+
+
+def _recorded_banner(request: Request) -> str:
+    """The line shown once after a verification is saved (the redirect carries action and count)."""
+    action = request.query_params.get("recorded", "")
+    try:
+        n = int(request.query_params.get("count", "0"))
+    except ValueError:
+        return ""
+    if n < 1 or action not in ("confirm", "review", "revoke"):
+        return ""
+    return {
+        "confirm": f"Recorded: {pluralise(n, 'job')} reported applied.",
+        "review": f"Recorded: review requested for {pluralise(n, 'job')}.",
+        "revoke": f"Recorded: {pluralise(n, 'confirmation')} revoked.",
+    }[action]
 
 
 @router.get("/reconciliation")
@@ -222,6 +239,7 @@ def changes_page(
             + urlencode(params | {"format": "xlsx", "report": "audit"}),
             "request_id": uuid.uuid4().hex,
             "decisions": view.decisions.get(specific, []),
+            "recorded": _recorded_banner(request),
         },
     )
 
@@ -484,10 +502,10 @@ def verify_changes(
             )
     except store.Conflict as exc:
         raise HTTPException(409, "This request changed. Review the current report.") from exc
+    done = {"recorded": action, "count": len(keys)}
     return RedirectResponse(
-        "/reconciliation?" + urlencode({"job": next(iter(keys))})
-        if len(keys) == 1
-        else "/reconciliation",
+        "/reconciliation?"
+        + urlencode(({"job": next(iter(keys))} if len(keys) == 1 else {}) | done),
         status_code=303,
     )
 

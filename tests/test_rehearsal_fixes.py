@@ -1,6 +1,8 @@
 # ruff: noqa: F811
 """Fixes found in the one-job demo rehearsal (arrival to closeout)."""
 
+import re
+
 from tests.conftest import ENGINEER, ENGINEER2, MANAGER, PERMITTING, as_user
 from tests.test_initial_workflow import JOB, upload
 from tests.test_intake import (  # noqa: F401
@@ -179,3 +181,41 @@ def test_pane_response_names_the_new_holder_for_the_row(opening):
         follow_redirects=True,
     )
     assert 'data-holder-label="With vendor"' in sent.text and 'class="pane-body"' in sent.text
+
+
+def test_verification_page_uses_plain_labels_and_confirms_what_was_saved(opening):
+    from uuid import uuid4
+
+    from tests.test_management_pilot import post as form_post
+
+    assert upload(opening, OPENING, [in_progress()]).is_success
+    assert deliver(opening, ENGINEER).status_code == 303
+    assert decide(opening, ENGINEER, "approve").status_code == 303
+    page = f"/reconciliation?job={JOB}"
+    text = as_user(opening, MANAGER).get(page).text
+    assert "Engineering status" in text
+    assert ">permitstatus<" not in text and ">status<" not in text
+    assert "With done" not in text
+    # The action bar follows the list, so it sits next to the ticked jobs.
+    assert text.index("data-verify-select") < text.index('id="verify-changes"')
+    selection = re.search(r'name="selections" value="([^"]+)"', text).group(1)
+    sent = form_post(
+        opening,
+        MANAGER,
+        page,
+        "/reconciliation/verification",
+        action="confirm",
+        selections=selection,
+        request_id=uuid4().hex,
+    )
+    assert sent.status_code == 303
+    banner = as_user(opening, MANAGER).get(sent.headers["location"]).text
+    assert "Recorded: 1 job reported applied." in banner
+    assert "Recorded:" not in as_user(opening, MANAGER).get(page).text
+
+
+def test_done_job_is_not_described_as_with_done():
+    from cadence.format import lp_field_label
+
+    assert lp_field_label("as_builts_recieved") == "As-builts received"
+    assert lp_field_label("some_new_field") == "Some new field"

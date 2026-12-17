@@ -327,4 +327,16 @@
       } catch (err) { /* the picker still works */ }
     });
   }
+
+  // Verification page: say how many jobs are ticked.
+  var verifyCount = document.querySelector("[data-verify-count]");
+  if (verifyCount) {
+    var ticks = document.querySelectorAll("[data-verify-select]");
+    var showTicks = function () {
+      var n = document.querySelectorAll("[data-verify-select]:checked").length;
+      verifyCount.textContent = n ? n + (n === 1 ? " job" : " jobs") + " ticked." : "Tick the jobs above to include them.";
+    };
+    ticks.forEach(function (box) { box.addEventListener("change", showTicks); });
+    showTicks();
+  }
 })();

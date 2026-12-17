@@ -11,7 +11,15 @@ from fastapi.templating import Jinja2Templates
 
 from cadence import __version__
 from cadence.core.vocab import COURT_LABELS, EXCEPTION_HELP
-from cadence.format import fmt_age, fmt_date, fmt_datetime, fmt_due, fmt_due_at, pluralise
+from cadence.format import (
+    fmt_age,
+    fmt_date,
+    fmt_datetime,
+    fmt_due,
+    fmt_due_at,
+    lp_field_label,
+    pluralise,
+)
 from cadence.web.deps import AppContext, csrf_token
 
 HERE = Path(__file__).resolve().parent
@@ -28,6 +36,7 @@ templates.env.filters.update(
     dict_merge=lambda a, b: {**a, **b},
     dict_clean=lambda d: {k: v for k, v in d.items() if v},
     count_of=pluralise,
+    lp_field=lp_field_label,
 )
 
 

@@ -860,3 +860,7 @@ a.stale-pill:hover { outline: 2px solid var(--redline); }
   .lane-off { display: none; }
   .lane-body { overflow: visible; }
 }
+
+/* Verification: the action bar stays at the bottom of the list, beside the ticked jobs */
+.verify-bar { position: sticky; bottom: 0; z-index: 4; margin-block: 1rem 0; padding: .75rem 1rem; background: var(--sheet); border: 1px solid var(--rule-strong); border-radius: var(--r-data); box-shadow: var(--shadow-panel); }
+.verify-bar .verify-count { flex-basis: 100%; margin: 0; font-weight: 650; }

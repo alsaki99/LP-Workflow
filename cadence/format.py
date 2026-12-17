@@ -11,6 +11,34 @@ def pluralise(n: int | None, singular: str, plural: str | None = None) -> str:
     return f"{n} {singular if n == 1 else (plural or singular + 's')}"
 
 
+LP_FIELD_LABELS = {
+    "status": "Engineering status",
+    "permitstatus": "Permit status",
+    "permit_status": "Permit status",
+    "engineering_vendor": "Vendor",
+    "as_builts_recieved": "As-builts received",
+    "as_builts_received": "As-builts received",
+    "engineering_in_progress": "Engineering in progress date",
+    "for_engineering_received": "For engineering received date",
+    "engineering_received": "Engineering received date",
+    "internal_redline": "Internal redline date",
+    "engineering_approved": "Engineering approved date",
+    "engineering_on_hold": "Engineering on hold date",
+    "engineering_cancelled": "Engineering cancelled date",
+    "estimated_issued": "Estimated issue date",
+    "engineering_notes": "Engineering notes",
+    "redline_summary": "Redline summary",
+    "permitnumber": "Permit number",
+    "permit_identifier": "Permit identifier",
+}
+
+
+def lp_field_label(key: str) -> str:
+    """A Light Plan column name in words a person would use (verification page)."""
+    key = str(key)
+    return LP_FIELD_LABELS.get(key) or key.replace("_", " ").capitalize()
+
+
 def fmt_date(d: date | None) -> str:
     if d is None:
         return "—"
