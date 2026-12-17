@@ -303,3 +303,28 @@ def test_required_fields_are_labelled_and_checked_on_the_server(opening):
     assert empty.status_code == 400
     assert "Enter the permit or authority reference" in empty.text
     assert "Required: what the authority said" in empty.text  # the form comes back with its hints
+
+
+def test_polish_items(opening):
+    from tests.test_construction import as_builts
+
+    assert upload(opening, OPENING, [in_progress()]).is_success
+    # A vendor-held job with no receipt does not say "Received: Not recorded".
+    held = as_user(opening, ENGINEER).get(f"/items/{JOB}").text
+    assert "<dt>Received</dt>" not in held
+    queue = as_user(opening, ENGINEER).get("/queue", params={"tab": "waiting"}).text
+    assert "Not received yet" in queue
+    # The pane names the job once when it has no project title.
+    pane = as_user(opening, ENGINEER).get(f"/items/{JOB}", params={"pane": "1"}).text
+    assert pane.count('class="jid"') == 1
+    assert deliver(opening, ENGINEER).status_code == 303
+    page = as_user(opening, ENGINEER).get(f"/items/{JOB}").text
+    assert "Pole or route change" in page
+    assert decide(opening, ENGINEER, "approve").status_code == 303
+    for action, ref in (("submit_permit", "S"), ("approve_permit", "A"), ("issue_permit", "I")):
+        assert outside(opening, ENGINEER, action, ref).status_code == 303
+    assert as_builts(opening, ENGINEER).status_code == 303
+    done = as_user(opening, ENGINEER).get(f"/items/{JOB}").text
+    assert "This job is done." in done and "More actions" in done
+    assert "Source (who reported it, e.g. field crew, inspector)" in done
+    assert "Drawing revision affected" in done and "Where it came from" not in done

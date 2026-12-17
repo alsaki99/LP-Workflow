@@ -80,7 +80,15 @@
   <p class="muted">Light Plan shows the permit issued. LP Flow has no construction record for this job yet, so it keeps its Light Plan reading. Record construction or a field change to track it here.</p>
   {% endif %}
   {% if con.block and not w.construction_paused %}<p class="muted">{{ con.block }}</p>{% endif %}
-  {% if con.kinds %}
+  {% if con.kinds and w.court == 'done' %}
+  <details class="more-actions"{% if form_error and form_error.panel and form_error.panel.startswith('construction_') %} open{% endif %}>
+    <summary>More actions</summary>
+    <p class="muted small">Use these only when construction or the field finds a problem after closeout; a field change opens a new rework cycle and the record stays.</p>
+    <div class="stage-options">
+    {% for kind, label in con.kinds %}{{ con_option(kind, label) }}{% endfor %}
+    </div>
+  </details>
+  {% elif con.kinds %}
   <div class="stage-options">
   {% for kind, label in con.kinds %}{{ con_option(kind, label) }}{% endfor %}
   </div>

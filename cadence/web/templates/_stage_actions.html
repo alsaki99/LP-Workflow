@@ -5,7 +5,7 @@
    (unless it is the only thing this person can do). #}
 {% set decision_actions = actions|rejectattr(0, 'in', outside_actions)|list %}
 {% set record_actions = actions|selectattr(0, 'in', outside_actions)|list %}
-{% set rare_actions = ['reopen'] if decision_actions|length > 1 else [] %}
+{% set rare_actions = ['reopen'] if decision_actions|length > 1 or w.court == 'done' else [] %}
 {% set rare = decision_actions|selectattr(0, 'in', rare_actions)|list %}
 {% set more_open = form_error and form_error.panel in rare_actions %}
 {% macro file_field(action, title, draft, with_email) %}
@@ -143,11 +143,13 @@
     </details>
 {% endmacro %}
 {% if decision_actions %}
+{% set primary = decision_actions|rejectattr(0, 'in', rare_actions)|list %}
 <section class="stage-actions" aria-labelledby="act-h">
-  <h2 id="act-h" tabindex="-1">Move this job</h2>
-  <div class="stage-options">
-  {% for action, label, reason_required in decision_actions if not (action in rare_actions) %}{{ stage_option(action, label, reason_required) }}{% endfor %}
-  </div>
+  <h2 id="act-h" tabindex="-1">{{ 'Move this job' if primary else 'Nothing to move' }}</h2>
+  {% if not primary and w.court == 'done' %}<p class="muted small">This job is done. Reopen it for re-engineering only if the field finds a problem; it goes back to engineering and the vendor.</p>{% endif %}
+  {% if primary %}<div class="stage-options">
+  {% for action, label, reason_required in primary %}{{ stage_option(action, label, reason_required) }}{% endfor %}
+  </div>{% endif %}
   {% if rare %}
   <details class="more-actions"{% if more_open %} open{% endif %}>
     <summary>More actions</summary>

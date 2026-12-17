@@ -219,6 +219,16 @@
       var close = e.target.closest ? e.target.closest("[data-pane-close]") : null;
       if (close) { closePane(true); }
     });
+    // The whole row opens the pane. The real link stays in the row for keyboard, no-JS and new-tab use,
+    // and a click on any control inside the row (link, button, checkbox, label) keeps its own job.
+    document.addEventListener("click", function (e) {
+      var tr = e.target.closest ? e.target.closest("table[data-rows] tbody tr") : null;
+      if (!tr || !wide.matches || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) { return; }
+      if (e.target.closest("a, button, input, select, textarea, label, summary, details")) { return; }
+      if (window.getSelection && String(window.getSelection())) { return; }
+      var link = tr.querySelector("a[data-pane-link]");
+      if (link) { loadPane(link.href, true); }
+    });
     pane.addEventListener("submit", function (e) {
       var form = e.target;
       e.preventDefault();
