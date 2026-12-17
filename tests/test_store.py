@@ -16,7 +16,7 @@ from cadence.store.tables import (
     LessonCandidate,
     SnapshotRecord,
 )
-from tests.conftest import DAY1, DAY2, DAY3, NOW
+from tests.conftest import DAY1, DAY2, DAY3, MANAGER, NOW
 
 
 def count(s, model):
@@ -264,3 +264,34 @@ def test_postgres_migration_matches_the_models_and_downgrades(database_url):
     command.downgrade(cfg, "base")
     assert set(inspect(create_engine(database_url)).get_table_names()) <= {"alembic_version"}
     eng.dispose()
+
+
+def test_a_database_behind_the_migrations_gets_an_upgrade_message(settings, tmp_path, clock):
+    """A database upgraded only to an older revision must not show 'Something went wrong'."""
+    import logging
+
+    from fastapi.testclient import TestClient
+
+    from cadence.store.db import make_engine, schema_is_behind, upgrade
+    from cadence.web.app import create_app
+
+    url = f"sqlite:///{tmp_path / 'old.db'}"
+    upgrade(url, "0005")
+    assert schema_is_behind(make_engine(url))
+    settings = settings.model_copy(update={"database_url": url})
+    app = create_app(settings, clock)
+    records: list[str] = []
+
+    class Grab(logging.Handler):
+        def emit(self, record):
+            records.append(record.getMessage())
+
+    logging.getLogger("cadence.web").addHandler(Grab())
+    with TestClient(app, raise_server_exceptions=False) as c:
+        r = c.get("/queue", headers={"x-cadence-test-user": MANAGER})
+    assert r.status_code == 503
+    assert "cadence db upgrade" in r.text
+    assert "Traceback" not in r.text and "SQL" not in r.text and "no such table" not in r.text
+    assert any("cadence db upgrade" in m for m in records)
+    upgrade(url)
+    assert not schema_is_behind(make_engine(url))
