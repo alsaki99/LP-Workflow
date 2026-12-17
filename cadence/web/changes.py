@@ -178,7 +178,15 @@ def build_job_changes(view: DataView, cfg: AppConfig, job_key: str) -> JobChange
                 d.effective_at or d.decided_at,
                 entered,
                 ". ".join(x for x in (d.reason_code, d.reason_text) if x)
-                + (f" Reference {d.reference}." if d.reference else ""),
+                + (
+                    (
+                        f" Markup notes: {d.reference}"
+                        if d.action == SEND_BACK
+                        else f" Reference {d.reference}."
+                    )
+                    if d.reference
+                    else ""
+                ),
                 action=d.action if d.id not in voided else None,
             )
         elif kind == "assignment":

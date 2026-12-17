@@ -353,3 +353,42 @@ def test_a_0007_database_upgrades_to_markups_and_files_are_append_only(tmp_path)
         with pytest.raises(Exception, match="append-only"), engine.begin() as c:
             c.execute(text(sql))
     command.downgrade(cfg, "0007_intake")
+
+
+NOTES = "p.3 move pole to east side; p.7 add guy wire"
+
+
+def test_send_back_markup_notes_text_only_files_only_both_or_neither(opening, sessions, store):
+    from tests.test_intake import records
+
+    start(opening)
+    assert send_back(opening, ENGINEER, markup_notes=NOTES).status_code == 303  # text only
+    assert attached(sessions) == []
+    page = as_user(opening, ENGINEER).get(f"/items/{JOB}")
+    assert f"Markup notes:</strong> {NOTES}" in page.text  # Files section, under its round
+    assert NOTES in page.text and "Review round 1" in page.text
+    pane = as_user(opening, ENGINEER).get(f"/items/{JOB}?pane=1")
+    assert pane.status_code == 200 and NOTES in pane.text  # review summary (latest send-back)
+    first = records(sessions).decisions[-1]
+    assert first.reference == NOTES  # part of the append-only, hashed record
+
+    # Files only, both, neither: each saves; neither is mandatory, the reason still is.
+    assert deliver(opening, ENGINEER, "Rev B", at="2026-11-24T09:00").status_code == 303
+    assert send_back(opening, ENGINEER, [("files", ("a.pdf", pdf("a")))]).status_code == 303
+    assert len(attached(sessions)) == 1
+    assert deliver(opening, ENGINEER, "Rev C", at="2026-11-24T09:15").status_code == 303
+    both = send_back(opening, ENGINEER, [("files", ("b.pdf", pdf("b")))], markup_notes="p.1 ok")
+    assert both.status_code == 303 and len(attached(sessions)) == 2
+    assert deliver(opening, ENGINEER, "Rev D", at="2026-11-24T09:30").status_code == 303
+    no_reason = post(
+        opening, ENGINEER, JOB, "decide", {"action": "send_back", "markup_notes": NOTES}
+    )
+    assert no_reason.status_code == 400
+    assert send_back(opening, ENGINEER).status_code == 303  # neither
+    refs = [d.reference for d in records(sessions).decisions if d.action == "send_back"]
+    assert refs == [NOTES, None, "p.1 ok", None]
+    # History names the notes; the Light Plan export does not carry them.
+    history = as_user(opening, ENGINEER).get(f"/items/{JOB}").text
+    assert f"Markup notes: {NOTES}" in history
+    csv = as_user(opening, ENGINEER).get(f"/items/{JOB}?format=csv")
+    assert NOTES not in csv.text

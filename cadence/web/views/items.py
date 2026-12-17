@@ -48,7 +48,7 @@ from cadence.web.reporting import (
     xlsx_sections,
 )
 from cadence.workflow.logic import decision_result, group_files
-from cadence.workflow.model import CONSTRUCTION_KINDS, FLAG_LABELS
+from cadence.workflow.model import CONSTRUCTION_KINDS, DRAWINGS, FLAG_LABELS, REVIEW_STARTED
 
 router = APIRouter(include_in_schema=False)
 
@@ -366,6 +366,21 @@ class JobFormError:
     values: dict = field(default_factory=dict)  # what the person typed in a record form
 
 
+def _markup_note_rounds(view, job_key: str) -> list:
+    """Send-backs with written markup notes, each with the review round it belongs to (the number
+    of reviews started by then, at least 1)."""
+    starts = sorted(
+        x.recorded_at
+        for x in view.records.deliveries
+        if x.job_key == job_key and x.kind == DRAWINGS and x.outcome == REVIEW_STARTED
+    )
+    return [
+        (max(sum(1 for t in starts if t <= d.decided_at), 1), d)
+        for d in view.decisions.get(job_key, [])
+        if d.action == "send_back" and d.reference
+    ]
+
+
 def review_due(cfg: AppConfig, eff, received_on: date) -> date | None:
     """When a review that started on `received_on` is due: rule R04's threshold from that day."""
     probe = eff.model_copy(
@@ -445,7 +460,7 @@ def render_job_page(
         "redline_due_preview": redline_due(c.cfg, d["effective"], today),
         "today": today,
         "record": record_defaults(c, d, today),
-        "file_groups": group_files(attached, removed),
+        "file_groups": group_files(attached, removed, _markup_note_rounds(view, job_key)),
         "file_labels": job_files.SENT_LABELS,
         "demo_files": c.settings.auth_mode == "demo",
         "sample_labels": SAMPLE_LABELS,

@@ -746,6 +746,8 @@ def decision_detail(d, delivery, w: WorkItem) -> str:
             parts.append(
                 "Flagged for a manager: " + "; ".join(FLAG_LABELS[f] for f in delivery.flags) + "."
             )
+    elif d.action == SEND_BACK and d.reference:
+        parts.append(f"Markup notes: {d.reference}")
     elif d.reference or d.effective_at:
         bits = []
         if d.reference:
@@ -779,6 +781,11 @@ def workflow_detail(user: User, view: DataView, cfg: AppConfig, w: WorkItem, eff
     actions = job_actions(user, w, markets, eff, view.workflow_owned, cfg.rules.intake)
     history = list(reversed(view.decisions.get(w.job_key, [])))
     voided = voided_decisions(view.records)
+    latest_markup_notes = (
+        history[0].reference
+        if history and history[0].action == SEND_BACK and history[0].id not in voided
+        else None
+    )
     escalation = next(
         (e for e in reversed(view.records.escalations) if e.job_key == w.job_key), None
     )
@@ -900,6 +907,7 @@ def workflow_detail(user: User, view: DataView, cfg: AppConfig, w: WorkItem, eff
         "reasons": cfg.reasons,
         "seen_decision": history[0].id if history else "",
         "decision_history": history,
+        "latest_markup_notes": latest_markup_notes,
         "sync_labels": SYNC_LABELS,
         "can_forecast": acting and w.court == "vendor",
         "latest_delivery": next(

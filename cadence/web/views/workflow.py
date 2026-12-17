@@ -180,6 +180,7 @@ def decide(
     pane: str = Form(""),
     request_id: str = Form(""),
     emailed: str = Form(""),
+    markup_notes: str = Form(""),
     sample: list[str] = Form(default=[]),
     files: list[UploadFile | str] = File(default=[]),  # an empty picker arrives as ""
     csrf: str = Form(""),
@@ -195,7 +196,13 @@ def decide(
             return _back_to_job(
                 job_key, back, pane=in_pane, done=action
             )  # saved already: once only
-    typed_files = {"files": attachments.names_of(files)} if sending_files else {}
+    typed_files = (
+        {"files": attachments.names_of(files), "markup_notes": markup_notes[:2000]}
+        if sending_files
+        else {}
+    )
+    # Pages and comments in words, for a send-back with no marked-up PDF (or beside one). Optional.
+    notes_text = store.clean_text(markup_notes, 2000) if sending_files else None
     allowed = job_actions(
         user, w, markets_of(view, c.cfg), eff, view.workflow_owned, c.cfg.rules.intake
     )
@@ -278,6 +285,7 @@ def decide(
         decided_by=user.id,
         decided_at=c.clock.now(),
         request_id=_request_key(request_id) if sending_files else None,
+        reference=notes_text,
     )
     try:
         assigned = max((a.id for a in view.records.assignments if a.job_key == job_key), default=0)
