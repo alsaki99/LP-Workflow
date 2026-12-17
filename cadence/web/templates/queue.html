@@ -104,7 +104,7 @@
 <div class="review-list">
 <div class="table-wrap sticky-head" tabindex="0" role="region" aria-label="Work items">
 <table class="grid stack" data-rows role="table">
-  <caption class="sr-only">{{ total }} items, oldest first</caption>
+  <caption class="sr-only">{{ total|count_of('item') }}, oldest first</caption>
   <thead><tr role="row">
     <th scope="col">Project</th><th scope="col" class="col-id">Job ID</th><th scope="col" class="col-holder">Holder</th>
     {% if user.sees_everything %}<th scope="col" class="col-eng">Engineer</th>{% endif %}

@@ -107,6 +107,17 @@ def weekly(request: Request, _: User = Depends(MANAGER), c: AppContext = Depends
     )
 
 
+def _review_details(r) -> str:
+    """One line for a review row. An approval's permit outcome happened later, so say so; the reason
+    category belongs to send-backs, and only a send-back without one is Unclassified."""
+    parts = [r.reference] if r.reference else []
+    if r.kind == "send_back":
+        parts.append(r.reason or "Unclassified")
+    elif r.permit_outcome:
+        parts.append(f"Later: {r.permit_outcome.lower()}")
+    return " — ".join(parts)
+
+
 def weekly_report(view, cfg, start, end, params):
     activity = pilot_activity(view, cfg)
     jobs = view.by_key
@@ -191,10 +202,13 @@ def weekly_report(view, cfg, start, end, params):
         )
         if status == "Awaiting manual entry":
             manual_entry.append((key, None, status, job.waiting_on, None, None, None))
+    # An action whose job is already done or cancelled has no obligation left to show.
     actions = [
         e
         for e in latest_events(view.records, "followup").values()
-        if e.context["job"] in current_keys and e.context["state"] != "closed"
+        if e.context["job"] in current_keys
+        and e.context["state"] != "closed"
+        and jobs[e.context["job"]].court not in ("done", "excluded")
     ]
     current_objects = {w.objectid for w in current}
     issues = [i for i in view.all_issues if i.objectid in current_objects]
@@ -206,9 +220,7 @@ def weekly_report(view, cfg, start, end, params):
             names.get(r.by, r.by),
             r.received_on.isoformat() if r.received_on else None,
             samples.get(i),
-            " — ".join(
-                part for part in (r.reference, r.reason or "Unclassified", r.permit_outcome) if part
-            ),
+            _review_details(r),
         )
         for i, r in enumerate(reviews)
     ]

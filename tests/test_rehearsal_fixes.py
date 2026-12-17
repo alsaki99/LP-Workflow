@@ -107,3 +107,51 @@ def test_file_revision_shows_the_latest_delivery(opening):
     assert deliver(opening, ENGINEER, "Rev B").status_code == 303
     page = as_user(opening, ENGINEER).get(f"/items/{JOB}").text
     assert "No file revision recorded yet" not in page and "Rev B" in page
+
+
+def test_weekly_review_labels_plurals_and_closed_actions(opening):
+    assert upload(opening, OPENING, [in_progress()]).is_success
+    assert deliver(opening, ENGINEER, "Rev B email").status_code == 303
+    assert decide(opening, ENGINEER, "approve").status_code == 303
+    assert outside(opening, ENGINEER, "submit_permit", "SUB-1").status_code == 303
+    rejected = outside(opening, ENGINEER, "reject_permit", "REJ-1", reason_text="Synthetic")
+    assert rejected.status_code == 303
+    page = as_user(opening, MANAGER).get("/performance/weekly", params={"metric": "approved"})
+    assert page.status_code == 200
+    text = " ".join(page.text.split())
+    assert "Rev B email — Later: permit rejected" in text
+    assert "Unclassified — Permit Rejected" not in text
+    assert "1 review decision: 1 approval, 0 send-backs." in text
+    assert "1 distinct job reviewed." in text
+    assert "1 subsequent permit rejection." in text
+    assert "1 distinct jobs" not in text and "1 subsequent permit rejections" not in text
+
+
+def test_pluralise_helper():
+    from cadence.format import pluralise
+
+    assert pluralise(1, "job") == "1 job" and pluralise(0, "job") == "0 jobs"
+    assert (
+        pluralise(2, "send-back") == "2 send-backs"
+        and pluralise(3, "entry", "entries") == "3 entries"
+    )
+
+
+def test_weekly_actions_drop_once_the_job_is_done(opening):
+    from tests.test_construction import as_builts
+
+    approved = in_progress(status="Engineering Approved")
+    approved["permitstatus"] = "Not Started"
+    assert upload(opening, OPENING, [approved]).is_success
+    assert outside(opening, ENGINEER, "submit_permit", "SUB-1").status_code == 303
+    assert outside(opening, ENGINEER, "reject_permit", "REJ-1", reason_text="x").status_code == 303
+    url = "/performance/weekly"
+    assert "Respond to permit rejection" in as_user(opening, MANAGER).get(url).text
+    assert decide(opening, ENGINEER, "send_back", reason_text="Synthetic").status_code == 303
+    assert deliver(opening, ENGINEER, "Rev C", at="2026-11-24T09:15").status_code == 303
+    assert decide(opening, ENGINEER, "approve").status_code == 303
+    for action, ref in (("submit_permit", "S2"), ("approve_permit", "A2"), ("issue_permit", "I2")):
+        assert outside(opening, ENGINEER, action, ref).status_code == 303
+    assert as_builts(opening, ENGINEER).status_code == 303
+    page = as_user(opening, MANAGER).get(url).text
+    assert "Respond to permit rejection" not in page
