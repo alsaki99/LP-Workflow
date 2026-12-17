@@ -448,3 +448,12 @@ def test_empty_todo_sections_collapse_to_one_line(client):
     html = as_user(client, MANAGER).get("/todo").text
     assert "Nothing else needs you today" in html
     assert html.count("<h2") < 6  # not a wall of empty headings
+
+
+def test_weekly_review_in_recurring_mode_is_a_friendly_page_not_an_error(client):
+    r = as_user(client, MANAGER).get("/performance/weekly")
+    assert r.status_code == 200
+    assert "That did not work" not in r.text and "initial-import" in r.text
+    assert 'href="/performance"' in r.text
+    assert "/performance/weekly" not in as_user(client, MANAGER).get("/manager").text
+    assert as_user(client, MANAGER).get("/api/manager/weekly").status_code == 409

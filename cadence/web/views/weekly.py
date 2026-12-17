@@ -60,7 +60,21 @@ MEASURES = {
 def weekly(request: Request, _: User = Depends(MANAGER), c: AppContext = Depends(ctx)):
     view = c.view()
     if not view.workflow_owned:
-        raise HTTPException(409, "Use Team performance for recurring export history.")
+        if request.url.path.startswith("/api/"):
+            raise HTTPException(409, "Use Team performance for recurring export history.")
+        return render(
+            request,
+            "error.html",
+            {
+                "title": "The weekly review is not available in this mode",
+                "message": "The weekly review reads the work recorded in LP Flow from the first "
+                "import onward, so it needs the initial-import pilot mode. This site is "
+                "tracking recurring exports instead, and Team performance already shows "
+                "that history.",
+                "action_href": "/performance",
+                "action_label": "Open Team performance",
+            },
+        )
     params = report_params(
         request, "start", "end", "market", "engineer", "vendor", "priority", "stage", "metric"
     )
