@@ -76,7 +76,7 @@
     <tbody>{% for e in s.engineers %}<tr>
       <td><a href="/?{{ urlencode(report_params | dict_merge({'engineer': e.user_id})) }}">{{ e.name }}</a></td>
       <td class="num">{% if e.actions %}<a href="/?{{ urlencode(report_params | dict_merge({'engineer': e.user_id})) }}">{{ e.actions }}</a>{% else %}0{% endif %}</td>
-      <td class="num">{% if e.stale %}<a class="stale-pill" href="/?{{ urlencode(report_params | dict_merge({'engineer': e.user_id, 'stale': 'only'})) }}" aria-label="{{ e.stale }} late for {{ e.name }}">{{ e.stale }}</a>{% else %}0{% endif %}</td>
+      <td class="num">{% if e.stale %}<a class="stale-pill" href="/board?{{ urlencode({'engineer': e.user_id, 'metric': 'late'} | dict_merge(report_params)) }}#jobs" aria-label="{{ e.stale }} late for {{ e.name }}">{{ e.stale }}</a><span class="sub">{{ e.late_reviewing }} reviewing, {{ e.late_waiting }} waiting on others</span>{% else %}0{% endif %}</td>
       <td class="num">{{ e.oldest_days|age(e.oldest_at_least, e.oldest_business) }}</td>
       <td class="num">{% if e.waiting %}<a href="/?{{ urlencode(report_params | dict_merge({'engineer': e.user_id, 'tab': 'waiting'})) }}">{{ e.waiting }}</a>{% else %}0{% endif %}</td>
     </tr>{% endfor %}</tbody>
