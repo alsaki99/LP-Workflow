@@ -235,15 +235,18 @@ async def manager_journeys(browser, base, out: Path):
     pill = page.locator("a.stale-pill").first
     if await pill.count():
         name = (await pill.locator("xpath=ancestor::tr//a[1]").first.inner_text()).strip()
+        count = (await pill.inner_text()).strip()
         await pill.click()
         await page.wait_for_load_state("networkidle")
-        h1 = (await page.inner_text("h1")).strip()
-        stale_rows = await page.locator("table.grid tbody tr.row-stale").count()
-        all_rows = await page.locator("table.grid tbody tr").count()
+        # The jobs list is table[data-rows]; the workload table above it is not part of the count.
+        stale_rows = await page.locator("table[data-rows] tbody tr.row-stale").count()
+        all_rows = await page.locator("table[data-rows] tbody tr").count()
+        caption = await page.locator("table[data-rows] caption").inner_text()
+        total = re.search(r"(\d+) jobs", caption)
         check(
             "a stale count opens that engineer's stale jobs",
-            h1 == name and stale_rows == all_rows > 0,
-            f"{h1!r} {stale_rows}/{all_rows}",
+            stale_rows == all_rows > 0 and total and total.group(1) == count,
+            f"{name!r} {stale_rows}/{all_rows} listed, {total and total.group(1)} total, count {count}",
         )
     else:
         check(
