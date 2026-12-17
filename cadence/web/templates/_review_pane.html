@@ -2,7 +2,7 @@
 {# The review pane: the same partials as the full job page, with the job's identity pinned above them. #}
 {% set w = work_item %}
 {% set full_url = job_url ~ '?from=' ~ (back.url|urlq) %}
-<article class="pane-body" aria-labelledby="pane-title" data-job="{{ w.job_key }}" data-full-url="{{ full_url }}" data-row="{{ row_id }}">
+<article class="pane-body" aria-labelledby="pane-title" data-job="{{ w.job_key }}" data-full-url="{{ full_url }}" data-row="{{ row_id }}" data-holder-label="{{ 'With ' ~ (w.court|court|lower) if w.court in ('engineer', 'vendor', 'permitting', 'authority') else w.court|court }}" data-action="{{ w.action }}">
   <header class="pane-head">
     <div class="pane-identity">
       <h2 id="pane-title" tabindex="-1">{{ w.project_title or jid(w.job_key) }}</h2>

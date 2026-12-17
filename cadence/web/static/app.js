@@ -234,14 +234,24 @@
           if (res.ok && res.url.indexOf("/items/") !== -1) {
             window.history.pushState({ pane: true }, "", fullHref(res.url));
             var tr = rowId ? document.getElementById(rowId) : null;
-            if (tr && !tr.querySelector(".handled-tag")) {
+            var fresh = pane.querySelector(".pane-body");
+            var holder = fresh ? fresh.getAttribute("data-holder-label") : "";
+            var action = fresh ? fresh.getAttribute("data-action") : "";
+            if (tr) {
               tr.classList.add("is-handled");
+              var holderCell = tr.querySelector(".col-holder");
+              if (holderCell && holder) { holderCell.textContent = holder; }
+              var next = tr.querySelector("td:last-child strong");
+              if (next && action) { next.textContent = action; }
               var cell = tr.querySelector("td");
               if (cell) {
-                var tag = document.createElement("span");
-                tag.className = "sub waiting-on handled-tag";
-                tag.textContent = "Updated, no longer on this list after a refresh";
-                cell.appendChild(tag);
+                var tag = cell.querySelector(".handled-tag");
+                if (!tag) {
+                  tag = document.createElement("span");
+                  tag.className = "sub waiting-on handled-tag";
+                  cell.appendChild(tag);
+                }
+                tag.textContent = holder ? "Updated. " + holder + " now. It leaves this list on refresh." : "Updated. It leaves this list on refresh.";
               }
             }
           }

@@ -155,3 +155,27 @@ def test_weekly_actions_drop_once_the_job_is_done(opening):
     assert as_builts(opening, ENGINEER).status_code == 303
     page = as_user(opening, MANAGER).get(url).text
     assert "Respond to permit rejection" not in page
+
+
+def test_pane_response_names_the_new_holder_for_the_row(opening):
+    from tests.test_initial_workflow import record  # noqa: F401
+    from tests.test_web import csrf_of
+
+    assert upload(opening, OPENING, [in_progress()]).is_success
+    assert deliver(opening, ENGINEER).status_code == 303
+    page = as_user(opening, ENGINEER).get(f"/items/{JOB}", params={"pane": "1"})
+    assert 'data-holder-label="With engineer"' in page.text
+    token = csrf_of(opening.get(f"/items/{JOB}").text)
+    seen = opening.get(f"/api/items/{JOB}").json()["work_item"]["decision_id"] or ""
+    sent = opening.post(
+        f"/items/{JOB}/decide",
+        data={
+            "csrf": token,
+            "action": "send_back",
+            "reason_text": "Synthetic redline",
+            "seen_decision": seen,
+            "pane": "1",
+        },
+        follow_redirects=True,
+    )
+    assert 'data-holder-label="With vendor"' in sent.text and 'class="pane-body"' in sent.text
