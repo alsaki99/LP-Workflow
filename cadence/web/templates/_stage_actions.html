@@ -72,7 +72,11 @@
           <span data-custom-reason-label>{% if reasons.get(action) %}Details (required for Other){% elif reason_required %}Reason{% else %}Note (optional){% endif %}</span>
           <textarea id="t-{{ action }}" name="reason_text" rows="2" maxlength="1000"{% if reason_required and not reasons.get(action) %} required{% endif %}>{{ draft.reason_text if draft else '' }}</textarea>
         </label>
-        {% if action == 'send_back' %}{{ file_field(action, 'Add markups', draft, true) }}{% endif %}
+        {% if action == 'send_back' %}{{ file_field(action, 'Add markups', draft, true) }}
+        <label for="mn-{{ action }}">Pages and comments (if you did not attach a marked-up PDF)
+          <textarea id="mn-{{ action }}" name="markup_notes" rows="3" maxlength="2000" placeholder="p.3 move pole to east side; p.7 add guy wire">{{ draft.values.get('markup_notes', '') if draft else '' }}</textarea>
+        </label>
+        <p class="muted small">Optional. A marked-up PDF, page notes, both or neither are all fine; the reason above is what is required.</p>{% endif %}
         <button class="btn btn-primary" type="submit" data-once>{{ confirm_labels.get(action, label) }} {{ icon('chevron-right') }}</button>
       </form>
     </details>

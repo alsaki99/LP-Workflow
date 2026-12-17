@@ -281,18 +281,23 @@ def test_wrong_assignment_and_roles_are_refused_on_the_server(opening, sessions)
     assert deliver(opening, ENGINEER2, key=shared).status_code == 303
 
 
-def test_viewer_only_and_covering_only_engineers_cannot_record_permit_events(opening, sessions):
+def test_any_engineer_with_access_records_permit_events_others_are_refused(opening, sessions):
     shared = "MKTB1.B01.001.0001.A"
-    approved = in_progress(shared, 2, market="MKTB1", status="Engineering Approved")
+    approved = in_progress(
+        shared, 2, market="MKTB1", status="Engineering Approved", engineering_vendor="Vendor B"
+    )
     approved["permitstatus"] = "Not Started"
     assert upload(opening, OPENING, [approved]).is_success
-    assert outside(opening, ENGINEER3, "submit_permit", key=shared).status_code == 403
-    assert outside(opening, ENGINEER, "submit_permit", key=shared).status_code == 403
-    assert outside(opening, VENDOR, "submit_permit", key=shared).status_code == 403
+    assert outside(opening, ENGINEER, "submit_permit", key=shared).status_code == 403  # no access
+    assert outside(opening, VENDOR, "submit_permit", key=shared).status_code == 403  # not theirs
+    assert "Record permit submission" not in as_user(opening, ENGINEER).get(f"/items/{shared}").text
     html = as_user(opening, ENGINEER3).get(f"/items/{shared}").text
-    assert "Record permit submission" not in html
+    assert "Record permit submission" in html  # covering, not responsible: still allowed now
+
     assert "Record permit submission" in as_user(opening, ENGINEER2).get(f"/items/{shared}").text
-    assert outside(opening, MANAGER, "submit_permit", key=shared).status_code == 303
+    assert outside(opening, ENGINEER3, "submit_permit", "SUB-3", key=shared).status_code == 303
+    (permit,) = records(sessions).decisions
+    assert permit.via == "outside_event" and permit.decided_by == ENGINEER3
     assert outside(opening, PERMITTING, "approve_permit", key=shared).status_code == 303
     (_, permit) = records(sessions).decisions
     assert permit.via is None  # permitting recording its own event is not "outside"
@@ -510,3 +515,57 @@ def test_a_database_from_before_this_task_upgrades_and_reads_back(tmp_path):
                 )
             )
             s.execute(text("UPDATE intake_cases SET reason='ambiguous'"))
+
+
+def _approved_job(opening, vendor="Vendor A", key=JOB):
+    r = row(key, 1, status="Engineering Approved", engineering_vendor=vendor)
+    r["permitstatus"] = "Not Started"
+    assert upload(opening, OPENING, [r]).is_success
+
+
+def test_vendor_records_permit_events_only_on_their_own_jobs(opening, sessions):
+    other = "MKTA1.B01.001.0002.A"
+    rows = []
+    for key, oid, vendor in ((JOB, 1, "Vendor A"), (other, 2, "Vendor B")):
+        r = row(key, oid, status="Engineering Approved", engineering_vendor=vendor)
+        r["permitstatus"] = "Not Started"
+        rows.append(r)
+    assert upload(opening, OPENING, rows).is_success
+    page = as_user(opening, VENDOR).get(f"/items/{JOB}")
+    assert page.status_code == 200 and "Record permit submission" in page.text
+    assert as_user(opening, VENDOR).get(f"/items/{other}").status_code == 403
+    assert outside(opening, VENDOR, "submit_permit", key=other).status_code == 403
+    assert outside(opening, VENDOR, "submit_permit", "SUB-V").status_code == 303
+    (d,) = records(sessions).decisions
+    assert d.decided_by == VENDOR and d.via == "outside_event" and d.reference == "SUB-V"
+    assert "Recorded by the vendor for an outside event" in (
+        as_user(opening, MANAGER).get(f"/items/{JOB}").text
+    )
+
+
+def test_permitting_still_records_and_config_can_block_vendors(opening, sessions, monkeypatch):
+    _approved_job(opening)
+    assert outside(opening, PERMITTING, "submit_permit").status_code == 303
+    from cadence.rules.config import IntakeRules
+
+    assert IntakeRules().permit_events_recorded_by == ["engineer", "vendor"]
+    with pytest.raises(ValueError):
+        IntakeRules(permit_events_recorded_by=["intern"])
+    assert IntakeRules(permit_events_recorded_by=["engineer"]).permit_events_recorded_by == [
+        "engineer"
+    ]
+
+
+def test_config_without_vendor_blocks_vendors_from_recording():
+    from cadence.core.models import User
+    from cadence.rules.config import IntakeRules
+    from cadence.web.queries import can_record_outside
+
+    vendor = User(id="v@example.com", name="V", roles=["vendor"], vendor="Vendor A")
+
+    class W:
+        vendor = "Vendor A"
+
+    assert can_record_outside(vendor, W, IntakeRules(), None, permit=True)
+    off = IntakeRules(permit_events_recorded_by=["engineer"])
+    assert not can_record_outside(vendor, W, off, None, permit=True)

@@ -625,16 +625,27 @@ def responsible_engineer(w: WorkItem) -> str | None:
     return people[0] if people else None
 
 
-def can_record_outside(user: User, w: WorkItem, intake: IntakeRules, *, permit: bool) -> bool:
+def can_record_outside(
+    user: User, w: WorkItem, intake: IntakeRules, markets, *, permit: bool
+) -> bool:
     """May this person record something that happened outside LP Flow (a delivery, a permit event)
-    without being the party it happened to? Managers always; an engineer only for a job they are
-    responsible for, and only while config allows it. Viewing a job grants nothing."""
+    without being the party it happened to? Managers always. Deliveries: only the job's
+    responsible engineer, while config allows it. Permit events (pilot): any engineer who can see
+    the job, and the job's own vendor, as far as `intake.permit_events_recorded_by` lists them."""
     if user.has_role("manager", "admin"):
         return True
-    allowed = (
-        intake.engineer_records_permit_events if permit else intake.engineer_records_deliveries
+    if permit:
+        by = intake.permit_events_recorded_by
+        if "engineer" in by and user.has_role("engineer") and can_view_item(user, w, markets):
+            return True
+        return bool(
+            "vendor" in by and user.has_role("vendor") and user.vendor and user.vendor == w.vendor
+        )
+    return (
+        intake.engineer_records_deliveries
+        and user.has_role("engineer")
+        and responsible_engineer(w) == user.id
     )
-    return allowed and user.has_role("engineer") and responsible_engineer(w) == user.id
 
 
 def natural_recorder(user: User, w: WorkItem, action: str) -> bool:
@@ -681,14 +692,17 @@ def job_actions(
     if w.court == "excluded":
         return actions
     # The engineer (or a manager) recording a delivery or a permit event for the party it belongs to.
-    if can_record_outside(user, w, intake, permit=False):
+    if can_record_outside(user, w, intake, markets, permit=False):
         extra = []
         if w.stage in ("gdbs", "construction"):  # an open construction record awaits as-builts too
             extra.append(RECEIVE_AS_BUILTS)
         elif eff.status in DELIVERY_FROM:
             extra.append(SUBMIT_DRAWINGS)
         actions.extend(a for a in extra if a not in actions)
-    if can_record_outside(user, w, intake, permit=True) and w.court in ("permitting", "authority"):
+    if can_record_outside(user, w, intake, markets, permit=True) and w.court in (
+        "permitting",
+        "authority",
+    ):
         actions.extend(a for a in PERMIT_TRANSITIONS.get(eff.permit_status, ()) if a not in actions)
     return actions
 
@@ -705,6 +719,14 @@ def outside_party(action: str, w: WorkItem) -> str:
     if action == SUBMIT_PERMIT:
         return "Permitting"
     return f"Permit authority for {w.municipality}" if w.municipality else "Permit authority"
+
+
+def recorder_word(cfg: AppConfig, user_id: str) -> str:
+    """How the history names someone who recorded an outside event for another party."""
+    u = cfg.users.get(user_id)
+    if u is not None and u.has_role("vendor") and not u.has_role("engineer", "manager", "admin"):
+        return "the vendor"
+    return "the engineer"
 
 
 def delivery_text(d) -> str:
@@ -725,6 +747,8 @@ def decision_detail(d, delivery, w: WorkItem) -> str:
             parts.append(
                 "Flagged for a manager: " + "; ".join(FLAG_LABELS[f] for f in delivery.flags) + "."
             )
+    elif d.action == SEND_BACK and d.reference:
+        parts.append(f"Markup notes: {d.reference}")
     elif d.reference or d.effective_at:
         bits = []
         if d.reference:
@@ -758,6 +782,11 @@ def workflow_detail(user: User, view: DataView, cfg: AppConfig, w: WorkItem, eff
     actions = job_actions(user, w, markets, eff, view.workflow_owned, cfg.rules.intake)
     history = list(reversed(view.decisions.get(w.job_key, [])))
     voided = voided_decisions(view.records)
+    latest_markup_notes = (
+        history[0].reference
+        if history and history[0].action == SEND_BACK and history[0].id not in voided
+        else None
+    )
     escalation = next(
         (e for e in reversed(view.records.escalations) if e.job_key == w.job_key), None
     )
@@ -782,7 +811,7 @@ def workflow_detail(user: User, view: DataView, cfg: AppConfig, w: WorkItem, eff
                         if d.redline_due_on
                         else ""
                     ),
-                    f"Recorded by the engineer for an outside event. Responsible: {outside_party(d.action, w)}."
+                    f"Recorded by {recorder_word(cfg, d.decided_by)} for an outside event. Responsible: {outside_party(d.action, w)}."
                     if d.via
                     else "",
                 )
@@ -886,6 +915,15 @@ def workflow_detail(user: User, view: DataView, cfg: AppConfig, w: WorkItem, eff
         "reasons": cfg.reasons,
         "seen_decision": history[0].id if history else "",
         "decision_history": history,
+        "latest_markup_notes": latest_markup_notes,
+        "can_flag": user.has_role("engineer") and w.court not in ("excluded",),
+        "job_flags": [
+            e
+            for e in reversed(list(latest_events(view.records, "followup").values()))
+            if e.context.get("kind") == "flag"
+            and e.context["job"] == w.job_key
+            and e.context["objectid"] == w.objectid
+        ],
         "sync_labels": SYNC_LABELS,
         "can_forecast": acting and w.court == "vendor",
         "latest_delivery": next(
@@ -1412,6 +1450,7 @@ TODO_ACTIONABLE = (
     "no_owner",
     "intake_unmatched",
     "intake_check",
+    "flagged_issues",
 )
 
 
@@ -1469,7 +1508,17 @@ def manager_todo(view: DataView, cfg: AppConfig, today: date, *, market: str | N
         and by_key[d.job_key].decision_id == d.decision_id  # self-clears once the job moves on
         and by_key[d.job_key].court not in ("done", "excluded")
     ]
+    flagged_issues = [
+        {"e": e, "w": by_key[e.context["job"]]}
+        for e in reversed(list(latest_events(view.records, "followup").values()))
+        if e.context.get("kind") == "flag"
+        and e.context["state"] != "closed"
+        and e.context["job"] in by_key
+        and by_key[e.context["job"]].objectid == e.context["objectid"]
+        and (not market or by_key[e.context["job"]].market == market)
+    ]
     data = {
+        "flagged_issues": flagged_issues,
         "intake_unmatched": intake_unmatched,
         "intake_check": intake_check,
         "unassigned_engineer": unassigned_eng,

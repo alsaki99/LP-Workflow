@@ -818,3 +818,5 @@ a.stale-pill:hover { outline: 2px solid var(--redline); }
 .file-round h3 { margin: 0 0 .5rem; }
 .file-removed { text-decoration: line-through; }
 .file-list .btn, .file-table .btn { width: auto; margin: 0; align-self: center; }
+
+.count-list { display: flex; flex-wrap: wrap; gap: .5rem 1.25rem; list-style: none; margin: 0 0 1rem; padding: 0; }

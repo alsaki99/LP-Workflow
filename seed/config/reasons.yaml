@@ -7,6 +7,7 @@
 # send_back:  why plans go back to the vendor with a redline
 # reopen:     why an approved job goes back for re-engineering
 # reassign:   why a manager gives a job to someone else
+# flag:       the kind of issue an engineer flags for a manager outside the normal stages
 
 on_list:
   - Waiting on information from the vendor
@@ -35,3 +36,9 @@ reassign:
   - Balancing the workload
   - Needs specialist knowledge
   - Vendor changed for this job
+
+flag:
+  - Customer or field escalation
+  - Information is missing or conflicting
+  - Needs a decision outside the normal steps
+  - Something looks wrong in Light Plan

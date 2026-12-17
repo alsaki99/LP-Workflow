@@ -100,7 +100,7 @@ router = APIRouter(include_in_schema=False)
 NO_ACCESS = "This job is in a market you are not assigned to. Ask a manager if you need access."
 
 
-def _job(c: AppContext, user: User, job_key: str):
+def _job(c: AppContext, user: User, job_key: str, *, permit_event: bool = False):
     view = c.view()
     w = view.by_key.get(job_key)
     eff = view.effective.get(job_key)
@@ -109,7 +109,10 @@ def _job(c: AppContext, user: User, job_key: str):
     markets = markets_of(view, c.cfg)
     if not can_view_item(user, w, markets):
         raise AccessDenied(NO_ACCESS)
-    if not can_act(user, w, markets):
+    if not (
+        can_act(user, w, markets)
+        or (permit_event and can_record_outside(user, w, c.cfg.rules.intake, markets, permit=True))
+    ):
         raise AccessDenied(
             "Only the people responsible for this job and managers can record this update. "
             "Ask a manager about a job assignment if you need access."
@@ -177,6 +180,7 @@ def decide(
     pane: str = Form(""),
     request_id: str = Form(""),
     emailed: str = Form(""),
+    markup_notes: str = Form(""),
     sample: list[str] = Form(default=[]),
     files: list[UploadFile | str] = File(default=[]),  # an empty picker arrives as ""
     csrf: str = Form(""),
@@ -192,7 +196,13 @@ def decide(
             return _back_to_job(
                 job_key, back, pane=in_pane, done=action
             )  # saved already: once only
-    typed_files = {"files": attachments.names_of(files)} if sending_files else {}
+    typed_files = (
+        {"files": attachments.names_of(files), "markup_notes": markup_notes[:2000]}
+        if sending_files
+        else {}
+    )
+    # Pages and comments in words, for a send-back with no marked-up PDF (or beside one). Optional.
+    notes_text = store.clean_text(markup_notes, 2000) if sending_files else None
     allowed = job_actions(
         user, w, markets_of(view, c.cfg), eff, view.workflow_owned, c.cfg.rules.intake
     )
@@ -275,6 +285,7 @@ def decide(
         decided_by=user.id,
         decided_at=c.clock.now(),
         request_id=_request_key(request_id) if sending_files else None,
+        reference=notes_text,
     )
     try:
         assigned = max((a.id for a in view.records.assignments if a.job_key == job_key), default=0)
@@ -395,7 +406,8 @@ def _recording_gate(request, c, user, view, w, eff, action, back, pane, *, permi
     if blocked:
         return _refuse(request, c, user, w.job_key, back, pane, "", blocked)
     if not (
-        natural_recorder(user, w, action) or can_record_outside(user, w, intake, permit=permit)
+        natural_recorder(user, w, action)
+        or can_record_outside(user, w, intake, markets_of(view, c.cfg), permit=permit)
     ):
         who = (
             "the engineer assigned to this job"
@@ -597,7 +609,7 @@ def record_outside_event(
     in_pane = pane == "1"
     if action not in PERMIT_EVENTS:
         raise HTTPException(400, "Unknown permit event.")
-    view, w, eff = _job(c, user, job_key)
+    view, w, eff = _job(c, user, job_key, permit_event=True)
     refused = _recording_gate(request, c, user, view, w, eff, action, back, in_pane, permit=True)
     if refused is not None:
         return refused
@@ -1902,6 +1914,7 @@ TODO_SECTIONS = {
     "custom_reasons": "Custom reasons",
     "intake_unmatched": "Deliveries without a matching job",
     "intake_check": "Deliveries to check",
+    "flagged_issues": "Issues flagged by engineers",
 }
 
 
@@ -2008,6 +2021,23 @@ def _todo_entries(data, market_by_object, names):
                 f"{r['d'].reference}: " + "; ".join(FLAG_LABELS[f] for f in r["d"].flags),
                 None,
                 r["d"].recorded_at,
+                None,
+            ),
+        )
+    for r in data["flagged_issues"]:
+        e = r["e"]
+        yield (
+            "flagged_issues",
+            r,
+            (
+                r["w"].market,
+                r["w"].job_key,
+                r["w"].project_title,
+                names.get(e.actor, e.actor),
+                r["w"].vendor,
+                e.context["outcome"],
+                None,
+                e.recorded_at,
                 None,
             ),
         )

@@ -68,8 +68,18 @@ class IntakeRules(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
     engineer_records_deliveries: bool = True  # the job's responsible engineer may record receipts
-    engineer_records_permit_events: bool = True  # ... and permit events that happen outside LP Flow
+    # Who may record permit events that happen outside LP Flow, besides managers, permitting and
+    # the authority: any engineer who can see the job, and/or the job's own vendor.
+    permit_events_recorded_by: list[str] = ["engineer", "vendor"]
     flag_receipt_older_than_days: int = 5  # an older receipt is recorded but flagged for a manager
+
+    @field_validator("permit_events_recorded_by")
+    @classmethod
+    def _recorders(cls, v: list[str]) -> list[str]:
+        bad = sorted(set(v) - {"engineer", "vendor"})
+        if bad:
+            raise ValueError(f"unknown roles {bad}; use engineer and/or vendor")
+        return v
 
     @field_validator("flag_receipt_older_than_days")
     @classmethod
@@ -440,7 +450,7 @@ def parse_kpis(data: object) -> tuple[dict, list[str]]:
     return out, problems
 
 
-REASON_PURPOSES = ("on_list", "approve", "send_back", "reopen", "reassign")
+REASON_PURPOSES = ("on_list", "approve", "send_back", "reopen", "reassign", "flag")
 
 
 def parse_reasons(data: object) -> tuple[dict[str, list[str]], list[str]]:

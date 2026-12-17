@@ -38,8 +38,29 @@ from cadence.workflow.management import (
     verification_status,
     voided_decisions,
 )
+from cadence.workflow.model import ACTION_PAST
 
 router = APIRouter(include_in_schema=False)
+
+VERIFICATION_STATES = (
+    "Awaiting manual entry",
+    "Reported applied",
+    "Needs review",
+    "Superseded",
+)
+LEDGER_STATE = {"confirm": "Reported applied", "review": "Needs review", "revoke": "Revoked"}
+AUDIT_COLUMNS = (
+    "Job",
+    "Event",
+    "Actor",
+    "Time (Eastern)",
+    "Field",
+    "Prior value",
+    "New value",
+    "Reason",
+    "Version",
+    "Reference",
+)
 
 
 def differences(before, after):
@@ -121,8 +142,17 @@ def changes_page(
         )
         if pending:
             status = "Needs review"
-        if params.get("status", status) != status:
-            continue
+        # A confirmation for an older version stays on record as Superseded once the job changed
+        # again; the new version is Awaiting manual entry.
+        newest = ledger.get(job.job_key)
+        superseded = (
+            newest
+            if newest
+            and newest.action == "confirm"
+            and newest.context["objectid"] == job.objectid
+            and newest.context["version"] != version
+            else None
+        )
         latest = {field: (old, decision) for field, old, _, decision in events}
         data.append(
             {
@@ -136,6 +166,7 @@ def changes_page(
                 "events": events,
                 "version": version,
                 "status": status,
+                "superseded": superseded,
                 "ledger": history,
                 "corrections": corrections,
                 "pending": pending,
@@ -152,6 +183,15 @@ def changes_page(
                 ],
             }
         )
+    state_counts = Counter(d["status"] for d in data)
+    state_counts["Superseded"] = sum(1 for d in data if d["superseded"])
+    wanted = params.get("status")
+    if wanted:
+        data = [
+            d
+            for d in data
+            if (d["superseded"] is not None if wanted == "Superseded" else d["status"] == wanted)
+        ]
     if wants_csv(request):
         return light_plan_csv((view.effective[d["job"].job_key] for d in data), c.clock.now())
     if request.query_params.get("format") == "json":
@@ -159,6 +199,8 @@ def changes_page(
 
         return light_plan_response((view.effective[d["job"].job_key] for d in data), c.clock.now())
     if wants_xlsx(request):
+        if request.query_params.get("report") == "audit":
+            return audit_workbook(data, view, c)
         return change_workbook(data, view, user, c)
     rows, page, pages = paginate(data, page_number(request.query_params.get("page")))
     return render(
@@ -175,6 +217,9 @@ def changes_page(
             "names": {u.id: u.name for u in c.cfg.users.users.values()},
             "download_json": "/reconciliation?" + urlencode(params | {"format": "json"}),
             "workflow_owned": view.workflow_owned,
+            "state_counts": [(name, state_counts.get(name, 0)) for name in VERIFICATION_STATES],
+            "audit_url": "/reconciliation?"
+            + urlencode(params | {"format": "xlsx", "report": "audit"}),
             "request_id": uuid.uuid4().hex,
             "decisions": view.decisions.get(specific, []),
         },
@@ -240,6 +285,19 @@ def change_workbook(data, view, user, c):
             audit,
         ),
         (
+            "Verification states",
+            ("Job", "State", "Superseded confirmation", "Version"),
+            [
+                (
+                    row["job"].job_key,
+                    row["status"],
+                    "Yes" if row["superseded"] else "No",
+                    row["version"],
+                )
+                for row in data
+            ],
+        ),
+        (
             "Review totals",
             ("Measure", "Count"),
             (
@@ -249,6 +307,85 @@ def change_workbook(data, view, user, c):
             ),
         ),
     )
+
+
+def audit_workbook(data, view, c):
+    """Every recorded event behind the filtered jobs: decisions (one row per Light Plan field they
+    changed), manual verification and corrections. Read-only; no file storage paths."""
+    names = {u.id: u.name for u in c.cfg.users.users.values()}
+    voided = voided_decisions(view.records)
+    out = []
+    for row in data:
+        job = row["job"]
+        rows = []
+        fields_by_decision: dict[int, list] = {}
+        for field, old, new, decision in row["events"]:
+            fields_by_decision.setdefault(decision.id, []).append((field, old, new))
+        for d in view.decisions.get(job.job_key, []):
+            if d.objectid != job.objectid:
+                continue
+            what = ACTION_PAST.get(d.action, d.action) + (" (corrected)" if d.id in voided else "")
+            reason = ". ".join(x for x in (d.reason_code, d.reason_text) if x) or None
+            changes = fields_by_decision.get(d.id) or [(None, None, None)]
+            for field, old, new in changes:
+                rows.append(
+                    (
+                        d.decided_at,
+                        (
+                            job.job_key,
+                            what,
+                            names.get(d.decided_by, d.decided_by),
+                            d.decided_at.astimezone(BUSINESS_TZ).isoformat(),
+                            field,
+                            old,
+                            new,
+                            reason,
+                            f"Decision {d.id}",
+                            d.reference,
+                        ),
+                    )
+                )
+        state = "Awaiting manual entry"
+        for event in row["ledger"]:
+            new_state = LEDGER_STATE.get(event.action, event.action)
+            rows.append(
+                (
+                    event.recorded_at,
+                    (
+                        job.job_key,
+                        f"Verification: {event.action}",
+                        names.get(event.actor, event.actor),
+                        event.recorded_at.astimezone(BUSINESS_TZ).isoformat(),
+                        "Verification state",
+                        state,
+                        new_state,
+                        event.context.get("reason"),
+                        event.context.get("version"),
+                        event.context.get("reference"),
+                    ),
+                )
+            )
+            state = new_state
+        for event in row["corrections"]:
+            rows.append(
+                (
+                    event.recorded_at,
+                    (
+                        job.job_key,
+                        f"Correction: {event.action}",
+                        names.get(event.actor, event.actor),
+                        event.recorded_at.astimezone(BUSINESS_TZ).isoformat(),
+                        "Correction",
+                        None,
+                        event.action,
+                        event.context.get("reason"),
+                        None,
+                        f"Decision {event.context.get('decision')}",
+                    ),
+                )
+            )
+        out.extend(values for _, values in sorted(rows, key=lambda r: r[0]))
+    return xlsx_sections("lp-flow-audit-history.xlsx", ("Audit history", AUDIT_COLUMNS, out))
 
 
 @router.post("/reconciliation/verification")

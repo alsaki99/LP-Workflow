@@ -19,6 +19,8 @@
   {% include "_review_summary.html" %}
   {% if actions %}{% include "_stage_actions.html" %}{% else %}
   <p class="pane-section muted">No update is open to you on this job right now.</p>{% endif %}
+  {% if flag_saved %}<p class="pane-section alert alert-ok" role="status">Flagged for your manager. Light Plan is unchanged.</p>{% endif %}
+  {% include "_flag_issue.html" %}
   <p class="pane-section pane-more"><a href="{{ full_url }}">Notes, reassignment and the full record</a></p>
   {% include "_job_files.html" %}
 {% include "_job_history.html" %}

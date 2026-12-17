@@ -5,6 +5,9 @@
   {% for g in file_groups %}
   <div class="file-round">
     <h3>Review round {{ g.round }}{% if g.revision %}, revision {{ g.revision }}{% else %}, revision not recorded{% endif %}</h3>
+    {% for n in g.get('notes', []) %}
+    <p class="file-notes"><strong>Markup notes:</strong> {{ n.reference }} <span class="sub">{{ names.get(n.decided_by, n.decided_by) }}, {{ n.decided_at|datetime }}</span></p>
+    {% endfor %}
     {% for heading, entries in (('Incoming prints', g.incoming), ('Outgoing markups', g.markups)) if entries %}
     <div class="table-wrap" tabindex="0" role="region" aria-label="{{ heading }} for review round {{ g.round }}"><table class="grid dense file-table">
       <caption class="sub">{{ heading }}</caption>
