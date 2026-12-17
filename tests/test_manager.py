@@ -405,3 +405,55 @@ def test_each_route_stop_says_who_holds_its_jobs(client):
 def test_the_list_names_the_engineer_for_every_job(client):
     html = as_user(client, MANAGER).get("/?court=vendor").text
     assert "Not applicable" not in html and "waiting on others" in html
+
+
+# ---- waiting on you, and a calmer to-do -------------------------------------------------------
+
+
+def test_a_manager_decision_note_reaches_the_top_of_the_todo(client):
+    from tests.test_workflow import received
+
+    job = received(client)
+    key = job["job_key"]
+    page = as_user(client, MANAGER).get("/todo")
+    before = as_user(client, MANAGER).get("/api/manager/summary").json()["attention"]["todo"]
+    assert "Customer wants a bore" not in page.text
+    r = post(
+        client,
+        ENGINEER,
+        f"/items/{enc(key)}/note",
+        {"reason_code": "Needs a manager's decision", "reason_text": "Customer wants a bore"},
+        key,
+    )
+    assert r.status_code == 303
+    assert item(client, key)["latest_note_reason"] == "Needs a manager's decision"
+    html = as_user(client, MANAGER).get("/todo").text
+    assert "Waiting on you" in html and "Customer wants a bore" in html
+    assert html.index("Waiting on you") < html.index("Nothing else needs you today")
+    assert f'href="/items/{enc(key)}"' in html or "Open" in html
+    after = as_user(client, MANAGER).get("/api/manager/summary").json()["attention"]["todo"]
+    assert after == before + 1
+    # An ordinary note does not reach the manager.
+    post(
+        client,
+        ENGINEER,
+        f"/items/{enc(key)}/note",
+        {"reason_code": "Waiting on a field visit"},
+        key,
+    )
+    assert "Customer wants a bore" not in as_user(client, MANAGER).get("/todo").text
+
+
+def test_empty_todo_sections_collapse_to_one_line(client):
+    html = as_user(client, MANAGER).get("/todo").text
+    assert "Nothing else needs you today" in html
+    assert html.count("<h2") < 6  # not a wall of empty headings
+
+
+def test_weekly_review_in_recurring_mode_is_a_friendly_page_not_an_error(client):
+    r = as_user(client, MANAGER).get("/performance/weekly")
+    assert r.status_code == 200
+    assert "That did not work" not in r.text and "initial-import" in r.text
+    assert 'href="/performance"' in r.text
+    assert "/performance/weekly" not in as_user(client, MANAGER).get("/manager").text
+    assert as_user(client, MANAGER).get("/api/manager/weekly").status_code == 409

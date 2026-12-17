@@ -178,6 +178,8 @@ textarea { resize: vertical; min-height: 3.5rem; width: 100%; }
 .attn > .icon { position: absolute; right: .95rem; bottom: 1.05rem; color: var(--pencil); }
 .attn:hover { border-color: var(--rule-strong); background: var(--sheet-2); }
 .attn-n { font-size: var(--fs-2xl); font-weight: 650; line-height: 1.12; letter-spacing: -.04em; }
+.attn-hint { font-size: var(--fs-sm); color: var(--pencil); line-height: 1.35; margin-top: .25rem; }
+.attn-primary .attn-hint { color: var(--select-ink); }
 .attn-l { font-size: var(--fs-sm); color: var(--pencil); font-weight: 550; }
 .attn.is-hot .attn-n, .attn.is-hot .icon { color: var(--redline); }
 .attn-primary { background: var(--select-bg); color: var(--select-ink); border-color: var(--rule); }

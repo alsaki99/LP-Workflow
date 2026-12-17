@@ -4,6 +4,8 @@
 <div class="empty">
   <h1>{{ title }}</h1>
   <p>{{ message }}</p>
-  <a class="btn btn-primary" href="{{ '/queue' if demo_mode else '/' }}">Go to my list</a>
+  {% if action_href %}<a class="btn btn-primary" href="{{ action_href }}">{{ action_label }}</a>
+  <a class="btn btn-ghost" href="{{ '/queue' if demo_mode else '/' }}">Go to my list</a>
+  {% else %}<a class="btn btn-primary" href="{{ '/queue' if demo_mode else '/' }}">Go to my list</a>{% endif %}
 </div>
 {% endblock %}

@@ -386,6 +386,10 @@ class EngineerRow:
     oldest_at_least: bool = False
     waiting: int = 0
     oldest_business: bool = False
+    # `stale` is the board's "Late": every open job of theirs past due. It splits into jobs the
+    # engineer is reviewing now and jobs waiting on someone else (vendor, permitting, authority).
+    late_reviewing: int = 0
+    late_waiting: int = 0
 
 
 @dataclass
@@ -405,15 +409,19 @@ def manager_summary(
     view: DataView, cfg: AppConfig, today: date, *, market: str | None = None
 ) -> ManagerSummary:
     rows = []
+    late = {r["id"]: r for r in workload(view, cfg, BoardFilters())["rows"]}
     for u in sorted(cfg.users.with_role("engineer"), key=lambda u: u.name):
         acts = queue_for(u, view.work_items, "actions")
         first = oldest(acts)
+        mine_late = late.get(u.id, {})
         rows.append(
             EngineerRow(
                 user_id=u.id,
                 name=u.name,
                 actions=len(acts),
-                stale=sum(1 for w in acts if w.is_stale),
+                stale=mine_late.get("late", 0),
+                late_reviewing=mine_late.get("late_reviewing", 0),
+                late_waiting=mine_late.get("late_waiting", 0),
                 oldest_days=first.age_days if first else None,
                 oldest_at_least=first.age_is_at_least if first else False,
                 oldest_business=bool(first and first.age_unit == "business_days"),
@@ -540,6 +548,9 @@ def item_detail(s: Session, user: User, view: DataView, cfg: AppConfig, job_key:
         "why": wc.explain(view.construction[job_key])
         if w.rule_id and w.rule_id.startswith("C-") and job_key in view.construction
         else cfg.rules.explain(eff, cls),
+        "why_plain": wc.explain(view.construction[job_key])
+        if w.rule_id and w.rule_id.startswith("C-") and job_key in view.construction
+        else cfg.rules.explain(eff, cls, plain=True),
         "age_basis_text": basis_text,
         "assignees": [(uid, _name(cfg, uid)) for uid in w.assignees],
         "watchers": [(uid, _name(cfg, uid)) for uid in w.watchers],
@@ -1443,6 +1454,7 @@ def neighbours(
 
 TODO_LIMIT = 100
 TODO_ACTIONABLE = (
+    "needs_decision",
     "unassigned_engineer",
     "unassigned_permitting",
     "unlinked",
@@ -1517,7 +1529,17 @@ def manager_todo(view: DataView, cfg: AppConfig, today: date, *, market: str | N
         and by_key[e.context["job"]].objectid == e.context["objectid"]
         and (not market or by_key[e.context["job"]].market == market)
     ]
+    asks = set(cfg.reasons.get("needs_manager", []))
+    latest_note = {n.job_key: n for n in sorted(view.records.notes, key=lambda n: n.id)}
+    needs_decision = [
+        {"w": w, "note": latest_note[w.job_key]}
+        for w in sort_queue(open_items)
+        if w.latest_note_reason in asks
+        and w.job_key in latest_note
+        and (not market or w.market == market)
+    ]
     data = {
+        "needs_decision": needs_decision,
         "flagged_issues": flagged_issues,
         "intake_unmatched": intake_unmatched,
         "intake_check": intake_check,
@@ -1610,6 +1632,7 @@ def performance(s: Session, view: DataView, cfg: AppConfig, today: date, days: i
     holidays = cfg.rules.holidays
     kpi = perf.engineer_kpis(revs, changes, reeng, start, end, holidays, targets)
     engineers = []
+    late_rows = {r["id"]: r for r in workload(view, cfg, BoardFilters())["rows"]}
     for u in sorted(cfg.users.with_role("engineer"), key=lambda u: u.name):
         acts = queue_for(u, view.work_items, "actions")
         first = oldest(acts)
@@ -1618,7 +1641,7 @@ def performance(s: Session, view: DataView, cfg: AppConfig, today: date, days: i
                 "id": u.id,
                 "name": u.name,
                 "open": len(acts),
-                "late": sum(1 for w in acts if w.is_stale),
+                "late": late_rows.get(u.id, {}).get("late", 0),
                 "oldest_days": first.age_days if first else None,
                 "oldest_business": bool(first and first.age_unit == "business_days"),
             }
@@ -1863,6 +1886,9 @@ def workload(view: DataView, cfg: AppConfig, f: BoardFilters) -> dict:
             "name": name,
             "markets": markets,
             **counts,
+            # "Late" splits into what the engineer is reviewing now and what waits on others.
+            "late_reviewing": sum(1 for w in items if w.is_stale and w.court == "engineer"),
+            "late_waiting": sum(1 for w in items if w.is_stale and w.court != "engineer"),
             "waiting_with": waiting_with,
             "oldest_review": (
                 {

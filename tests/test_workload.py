@@ -535,3 +535,54 @@ def test_priority_one_from_the_card_confirms_and_shows_the_reason(client):
     assert r.status_code == 303 and r.headers["location"] == "/board#lane-2"
     page = mgr(client).get("/board").text
     assert f"Priority One set on {key}" in page and "Why: Client escalation" in page
+
+
+def test_late_counts_agree_on_overview_board_api_and_list(client, app):
+    """One meaning of Late per engineer: every open job of theirs past due, split into
+    reviewing (with them) and waiting on others. Overview, board lanes, API and list agree."""
+    summary = mgr(client).get("/api/manager/summary").json()["engineers"]
+    wl = {r["id"]: r for r in api(client)["rows"]}
+    lanes = {
+        lane["id"]: lane
+        for lane in board_view.board_lanes(
+            app.state.ctx.view(), app.state.ctx.cfg, board_view.BoardFilters()
+        )["lanes"]
+    }
+    html = mgr(client).get("/manager").text
+    for e in summary:
+        row = wl[e["user_id"]]
+        assert e["stale"] == row["late"] == lanes[e["user_id"]]["late"]
+        assert e["late_reviewing"] == row["late_reviewing"]
+        assert e["late_waiting"] == row["late_waiting"]
+        assert row["late"] == row["late_reviewing"] + row["late_waiting"]
+        listed = all_pages(client, engineer=e["user_id"], metric="late")
+        assert len(listed) == e["stale"]
+        if e["stale"]:
+            assert f"{e['late_reviewing']} reviewing, {e['late_waiting']} waiting on others" in html
+
+
+def test_overview_late_tiles_open_exactly_the_jobs_they_count(client):
+    s = mgr(client).get("/api/manager/summary").json()
+    a = s["attention"]
+    rows = api(client)["rows"]
+    assert a["late_engineer"] == sum(r["late_reviewing"] for r in rows)
+    html = mgr(client).get("/manager").text
+    for court, key in (("engineer", "late_engineer"), ("vendor", "late_vendor")):
+        assert f"/board?engineer=all&amp;metric=late&amp;court={court}" in html
+        assert len(all_pages(client, engineer="all", metric="late", court=court)) == a[key]
+    assert html.count('class="attn-hint"') >= 4
+
+
+def test_work_items_carry_business_days_waited_for_the_board(client, app):
+    from cadence.rules.aging import business_days_between
+
+    today = app.state.ctx.clock.today()
+    holidays = app.state.ctx.cfg.rules.holidays
+    seen = 0
+    for w in app.state.ctx.view().work_items:
+        if w.age_from is None:
+            assert w.waited_business_days is None
+            continue
+        assert w.waited_business_days == business_days_between(w.age_from, today, holidays)
+        seen += 1
+    assert seen

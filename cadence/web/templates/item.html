@@ -26,7 +26,7 @@
     <div>
       <div class="handoff-owner">{{ court(w.court) }}{% if w.waiting_on %}<span>{{ w.waiting_on }}</span>{% endif %}</div>
       <h2 id="handoff-h" class="why-action">{{ w.action }}</h2>
-      <p>{{ why }}</p>
+      <p title="{{ 'Decided by rule ' ~ w.rule_id if w.rule_id else 'No rule matched' }}">{{ why_plain }}</p>
       <p class="muted small">{{ age_basis_text }}{% if w.age_from %}, from {{ w.age_from|date }}{% endif %}.</p>
     </div>
     {% if can_update %}<a class="btn btn-primary" href="#{{ 'act-h' if actions else 'job-notes' }}">Update job {{ icon('chevron-right') }}</a>{% endif %}
@@ -52,7 +52,7 @@
   <div class="tb-cell"><dt class="tb-label">Vendor</dt><dd class="tb-value">{{ w.vendor or 'No vendor' }}</dd></div>
   <div class="tb-cell"><dt class="tb-label">Municipality</dt><dd class="tb-value">{{ item.municipality or 'Not recorded' }}</dd></div>
   <div class="tb-cell"><dt class="tb-label">Permit status</dt><dd class="tb-value">{{ shown_record.permit_status|permit }}</dd></div>
-  <div class="tb-cell"><dt class="tb-label">Rule</dt><dd class="tb-value">{{ w.rule_id or 'None matched' }}</dd></div>
+  <div class="tb-cell"><dt class="tb-label">Handled as</dt><dd class="tb-value" title="{{ 'Rule ' ~ w.rule_id if w.rule_id else 'No rule matched' }}">{{ w.action if w.rule_id else 'Needs a look' }}{% if user.has_role('admin') and w.rule_id %}<span class="sub">Rule {{ w.rule_id }}</span>{% endif %}</dd></div>
   <div class="tb-cell"><dt class="tb-label">Waiting</dt><dd class="tb-value">{{ age(w) }}</dd></div>
   {% if w.vendor_forecast %}
   <div class="tb-cell"><dt class="tb-label">Late after</dt><dd class="tb-value">The vendor's date, {{ w.vendor_forecast|date }}</dd></div>

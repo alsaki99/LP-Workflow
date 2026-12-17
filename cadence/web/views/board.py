@@ -190,11 +190,16 @@ def _render_board(
     if f.view == "board" and not f.engineer:
         data = board_lanes(view, c.cfg, f)
         ids = [r["id"] for r in data["lanes"]]
-        for lane_row in data["lanes"]:  # how much of the late count is the engineer's own to fix
-            lane_row["late_reviewing"] = sum(1 for w in lane_row["reviewing"] if w.is_stale)
-            lane_row["late_waiting"] = sum(
-                1 for items in lane_row["waiting_by_court"].values() for w in items if w.is_stale
-            )
+        for lane_row in data["lanes"]:  # the split comes from workload(), the one source of numbers
+            if "late_reviewing" not in lane_row:
+                lane_row["late_reviewing"] = sum(1 for w in lane_row["reviewing"] if w.is_stale)
+            if "late_waiting" not in lane_row:
+                lane_row["late_waiting"] = sum(
+                    1
+                    for items in lane_row["waiting_by_court"].values()
+                    for w in items
+                    if w.is_stale
+                )
         ctx_.update(
             lanes=data["lanes"],
             wl=data,

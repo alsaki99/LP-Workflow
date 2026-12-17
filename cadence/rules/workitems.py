@@ -13,7 +13,7 @@ from cadence.core.vocab import (
     QUEUE_HIDDEN_COURTS,
     WAITING_COURTS,
 )
-from cadence.rules.aging import compute_age, due_at, due_date
+from cadence.rules.aging import business_days_between, compute_age, due_at, due_date
 from cadence.rules.assignment import assignees
 from cadence.rules.config import MarketMap
 from cadence.rules.engine import RuleSet
@@ -100,6 +100,11 @@ def build_work_items(
                 age_is_at_least=age.at_least,
                 age_basis=age.basis_used,
                 age_from=age.from_date,
+                waited_business_days=(
+                    business_days_between(age.from_date, today, rules.holidays)
+                    if age.from_date
+                    else None
+                ),
                 is_stale=age.is_stale,
                 stale_days=stale_days,
                 due_on=due_date(age.from_date, stale_days, age_unit=unit, holidays=rules.holidays),

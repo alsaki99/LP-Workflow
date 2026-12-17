@@ -12,22 +12,32 @@
 </form>
 {%- endmacro %}
 {% macro more(n, limit) %}{% if n > limit %}<p class="muted small">Showing the first {{ limit }} of {{ n }}.</p>{% endif %}{% endmacro %}
+{% macro open_btn(w) -%}<a class="btn btn-sm" href="/items/{{ w.job_key|urlq }}">Open<span class="sr-only"> {{ w.job_id }}</span></a>{%- endmacro %}
 {% block content %}
 {% set todo_url = '/todo' ~ ('?' ~ urlencode(report_params) if report_params else '') %}
-<div class="page-head">
-  <div>
-    <h1>To-do</h1>
-    <p><a href="/follow-ups{% if report_params.market %}?{{ urlencode({'market': report_params.market}) }}{% endif %}">Follow-ups and blockers</a></p>
-    <p class="lead">{% if actionable %}<strong>{{ actionable }} thing{{ 's' if actionable != 1 }}</strong> need{{ 's' if actionable == 1 }} a manager: jobs nobody holds, markets nobody is linked to, decisions Light Plan disagrees with, and re-engineering with no owner.{% elif report_params %}No manager actions match these filters.{% else %}Nothing needs a manager right now.{% endif %}</p>
-  </div>
-</div>
 
-{{ report_tools(report_fields, report_params, workbook_label='Download to-do report (Excel)') }}
+{% macro sec_needs_decision() %}
+<section class="section waiting-on-you" aria-labelledby="wou-h">
+  <h2 id="wou-h">Waiting on you <span class="count">{{ needs_decision|length + flagged_issues|length }}</span></h2>
+  <p class="muted">Engineers asked for a manager's decision, or flagged something outside the normal stages. Open the job to answer. Nothing here changes Light Plan.</p>
+  <div class="table-wrap" tabindex="0" role="region" aria-label="Waiting on you"><table class="grid stack">
+    <thead><tr><th scope="col">Job ID</th><th scope="col">Engineer</th><th scope="col">What they said</th><th scope="col" class="num">Waiting</th><th scope="col">Action</th></tr></thead>
+    <tbody>
+    {% for r in needs_decision[:limit] %}<tr class="{% if r.w.is_stale %}row-stale{% endif %}"><td data-label="Job ID">{{ jid(r.w.job_key, true, r.w.project_title) }}</td><td data-label="Engineer">{{ names.get(r.note.written_by, r.note.written_by) }}</td><td data-label="What they said">{{ r.note.text }}</td><td class="num" data-label="Waiting">{{ age(r.w) }}</td><td data-label="Action">{{ open_btn(r.w) }}</td></tr>
+    {% endfor %}
+    {% for r in flagged_issues[:limit] %}<tr><td data-label="Job ID">{{ jid(r.w.job_key, true, r.w.project_title) }}</td><td data-label="Engineer">{{ names.get(r.e.actor, r.e.actor) }}</td><td data-label="What they said">Flagged: {{ r.e.context.outcome }}{% if r.e.context.next_check %} Next check {{ r.e.context.next_check }}.{% endif %}</td><td class="num" data-label="Waiting">{{ r.e.recorded_at|datetime }}</td><td data-label="Action"><a class="btn btn-sm" href="/follow-ups/{{ r.e.subject }}">Open<span class="sr-only"> flagged issue on {{ r.w.job_id }}</span></a></td></tr>
+    {% endfor %}
+    </tbody></table></div>
+  {{ more(needs_decision|length, limit) }}
+</section>
+{% endmacro %}
 
-{% if selected_section in (none, 'unassigned_engineer') %}<section class="section" aria-labelledby="unassigned">
+{% macro sec_flagged_issues() %}{{ sec_needs_decision() }}{% endmacro %}
+
+{% macro sec_unassigned_engineer() %}
+<section class="section" aria-labelledby="unassigned">
   <h2 id="unassigned">Engineer jobs nobody holds <span class="count">{{ unassigned_engineer|length }}</span></h2>
   <p class="muted">Their market has no engineer. Assign one here, or link an engineer to the market on the <a href="/markets">Markets</a> page so future jobs go there too.</p>
-  {% if unassigned_engineer %}
   <div class="table-wrap" tabindex="0" role="region" aria-label="Engineer jobs nobody holds"><table class="grid stack">
     <thead><tr><th scope="col">Job ID</th><th scope="col">Market</th><th scope="col">What is needed</th><th scope="col" class="num">Waiting</th><th scope="col">Assign</th></tr></thead>
     <tbody>{% for w in unassigned_engineer[:limit] %}
@@ -35,12 +45,12 @@
     {% endfor %}</tbody></table></div>
   {{ more(unassigned_engineer|length, limit) }}
   {% if unassigned_engineer|length > limit %}<p><a href="/?court=engineer&amp;assigned=none">Open all unassigned engineering jobs</a></p>{% endif %}
-  {% else %}<p class="muted">None.</p>{% endif %}
-</section>{% endif %}
+</section>
+{% endmacro %}
 
-{% if selected_section in (none, 'unassigned_permitting') %}<section class="section" aria-labelledby="permitting">
+{% macro sec_unassigned_permitting() %}
+<section class="section" aria-labelledby="permitting">
   <h2 id="permitting">Permitting jobs nobody holds <span class="count">{{ unassigned_permitting|length }}</span></h2>
-  {% if unassigned_permitting %}
   <div class="table-wrap" tabindex="0" role="region" aria-label="Permitting jobs nobody holds"><table class="grid stack">
     <thead><tr><th scope="col">Job ID</th><th scope="col">Market</th><th scope="col">What is needed</th><th scope="col" class="num">Waiting</th><th scope="col">Assign</th></tr></thead>
     <tbody>{% for w in unassigned_permitting[:limit] %}
@@ -48,95 +58,112 @@
     {% endfor %}</tbody></table></div>
   {{ more(unassigned_permitting|length, limit) }}
   {% if unassigned_permitting|length > limit %}<p><a href="/?court=permitting&amp;assigned=none">Open all unassigned permitting jobs</a></p>{% endif %}
-  {% else %}<p class="muted">None.</p>{% endif %}
-</section>{% endif %}
+</section>
+{% endmacro %}
 
-{% if selected_section in (none, 'unlinked') %}<section class="section" aria-labelledby="unlinked-h">
+{% macro sec_unlinked() %}
+<section class="section" aria-labelledby="unlinked-h">
   <h2 id="unlinked-h">Markets nobody is linked to <span class="count">{{ unlinked|length }}</span></h2>
-  {% if unlinked %}<ul class="todo-list">{% for u in unlinked %}<li><strong>{{ u.code }}</strong>, {{ u.jobs }} open job{{ 's' if u.jobs != 1 }}. <a href="/markets?add={{ u.code|urlq }}#add-h">Add this market</a></li>{% endfor %}</ul>
-  {% else %}<p class="muted">None.</p>{% endif %}
-</section>{% endif %}
+  <ul class="todo-list">{% for u in unlinked %}<li><strong>{{ u.code }}</strong>, {{ u.jobs }} open job{{ 's' if u.jobs != 1 }}. <a class="btn btn-sm" href="/markets?add={{ u.code|urlq }}#add-h">Add this market</a></li>{% endfor %}</ul>
+</section>
+{% endmacro %}
 
-{% if selected_section in (none, 'contradicted') %}<section class="section" aria-labelledby="contra-h">
+{% macro sec_contradicted() %}
+<section class="section" aria-labelledby="contra-h">
   <h2 id="contra-h">Light Plan shows something else <span class="count">{{ contradicted|length }}</span></h2>
   <p class="muted">A decision or vendor change made here is not what the latest export shows. Open the job, check Light Plan and decide again if needed.</p>
-  {% if contradicted %}<ul class="todo-list">{% for i in contradicted[:limit] %}<li>{% if i.job_key %}{{ jid(i.job_key, true) }}{% else %}{{ i.job_id }}{% endif %}: {{ i.message }}</li>{% endfor %}</ul>
-  {% else %}<p class="muted">None.</p>{% endif %}
-</section>{% endif %}
+  <ul class="todo-list">{% for i in contradicted[:limit] %}<li>{% if i.job_key %}{{ jid(i.job_key, true) }}{% else %}{{ i.job_id }}{% endif %}: {{ i.message }}{% if i.job_key %} <a class="btn btn-sm" href="/items/{{ i.job_key|urlq }}">Open<span class="sr-only"> {{ i.job_id }}</span></a>{% endif %}</li>{% endfor %}</ul>
+</section>
+{% endmacro %}
 
-{% if selected_section in (none, 'no_owner') %}<section class="section" aria-labelledby="owner-h">
+{% macro sec_no_owner() %}
+<section class="section" aria-labelledby="owner-h">
   <h2 id="owner-h">Re-engineering with no owner <span class="count">{{ no_owner|length }}</span></h2>
-  {% if no_owner %}<ul class="todo-list">{% for r in no_owner[:limit] %}<li>{{ jid(r.w.job_key, true) }}, raised {{ r.e.raised_at|date }}{% if r.e.source == 'detected' %} from an export{% endif %}. Name an owner on the job page.</li>{% endfor %}</ul>
-  {% else %}<p class="muted">None.</p>{% endif %}
-</section>{% endif %}
+  <ul class="todo-list">{% for r in no_owner[:limit] %}<li>{{ jid(r.w.job_key, true) }}, raised {{ r.e.raised_at|date }}{% if r.e.source == 'detected' %} from an export{% endif %}. <a class="btn btn-sm" href="/items/{{ r.w.job_key|urlq }}">Name an owner<span class="sr-only"> for {{ r.w.job_id }}</span></a></li>{% endfor %}</ul>
+</section>
+{% endmacro %}
 
-{% if selected_section in (none, 'late_no_note') %}<section class="section" aria-labelledby="late-h">
+{% macro sec_late_no_note() %}
+<section class="section" aria-labelledby="late-h">
   <h2 id="late-h">Late engineer jobs with no note <span class="count">{{ late_no_note|length }}</span></h2>
   <p class="muted">Worth a word with the engineer. A note on the job says why it is waiting.</p>
-  {% if late_no_note %}
   <div class="table-wrap" tabindex="0" role="region" aria-label="Late engineer jobs with no note"><table class="grid stack">
-    <thead><tr><th scope="col">Job ID</th><th scope="col">Engineer</th><th scope="col">What is needed</th><th scope="col" class="num">Waiting</th></tr></thead>
+    <thead><tr><th scope="col">Job ID</th><th scope="col">Engineer</th><th scope="col">What is needed</th><th scope="col" class="num">Waiting</th><th scope="col">Action</th></tr></thead>
     <tbody>{% for w in late_no_note[:limit] %}
-    <tr class="row-stale"><td data-label="Job ID">{{ jid(w.job_key, true) }}</td><td data-label="Engineer">{{ names.get(w.primary_assignee, w.primary_assignee) }}</td><td data-label="Needed">{{ w.action }}</td><td class="num" data-label="Waiting">{{ age(w) }}</td></tr>
+    <tr class="row-stale"><td data-label="Job ID">{{ jid(w.job_key, true) }}</td><td data-label="Engineer">{{ names.get(w.primary_assignee, w.primary_assignee) }}</td><td data-label="Needed">{{ w.action }}</td><td class="num" data-label="Waiting">{{ age(w) }}</td><td data-label="Action">{{ open_btn(w) }}</td></tr>
     {% endfor %}</tbody></table></div>
   {{ more(late_no_note|length, limit) }}
-  {% else %}<p class="muted">None.</p>{% endif %}
-</section>{% endif %}
+</section>
+{% endmacro %}
 
-{% if selected_section in (none, 'cover_ending', 'vendor_waiting') %}<div class="section two-col">
-  {% if selected_section in (none, 'cover_ending') %}<section aria-labelledby="cover-h">
-    <h2 id="cover-h">Cover ending in the next 3 days</h2>
-    {% if cover_ending %}<ul class="todo-list">{% for cv in cover_ending %}<li>{{ names.get(cv.engineer, cv.engineer) }} on {{ cv.market }}, last day {{ cv.ends_on|date }}</li>{% endfor %}</ul>
-    {% else %}<p class="muted">None.</p>{% endif %}
-  </section>{% endif %}
-  {% if selected_section in (none, 'vendor_waiting') %}<section aria-labelledby="vw-h">
-    <h2 id="vw-h">Vendor changes waiting for Light Plan</h2>
-    {% if vendor_waiting %}<ul class="todo-list">{% for w in vendor_waiting %}<li>{{ jid(w.job_key, true) }} to {{ w.vendor }}</li>{% endfor %}</ul>
-    <p class="muted small">They are in the <a href="/admin/lp-updates.csv">Light Plan update file</a>.</p>
-    {% else %}<p class="muted">None.</p>{% endif %}
-  </section>{% endif %}
-</div>{% endif %}
+{% macro sec_cover_ending() %}
+<section class="section" aria-labelledby="cover-h">
+  <h2 id="cover-h">Cover ending in the next 3 days</h2>
+  <ul class="todo-list">{% for cv in cover_ending %}<li>{{ names.get(cv.engineer, cv.engineer) }} on {{ cv.market }}, last day {{ cv.ends_on|date }}</li>{% endfor %}</ul>
+</section>
+{% endmacro %}
 
-{% if selected_section in (none, 'intake_unmatched') %}<section class="section" aria-labelledby="intake-h">
+{% macro sec_vendor_waiting() %}
+<section class="section" aria-labelledby="vw-h">
+  <h2 id="vw-h">Vendor changes waiting for Light Plan</h2>
+  <ul class="todo-list">{% for w in vendor_waiting %}<li>{{ jid(w.job_key, true) }} to {{ w.vendor }}</li>{% endfor %}</ul>
+  <p class="muted small">They are in the <a href="/admin/lp-updates.csv">Light Plan update file</a>.</p>
+</section>
+{% endmacro %}
+
+{% macro sec_intake_unmatched() %}
+<section class="section" aria-labelledby="intake-h">
   <h2 id="intake-h">Deliveries without a matching job <span class="count">{{ intake_unmatched|length }}</span></h2>
-  <p><a href="/intake/cases{% if report_params.market %}?{{ urlencode({'market': report_params.market}) }}{% endif %}">Open intake cases</a></p>
   <p class="muted">An engineer entered a delivery whose job ID matched nothing. It is kept here until someone matches it to a job.</p>
-  {% if intake_unmatched %}
   <div class="table-wrap" tabindex="0" role="region" aria-label="Deliveries without a matching job"><table class="grid stack">
-    <thead><tr><th scope="col">Job ID entered</th><th scope="col">Vendor</th><th scope="col">Revision or reference</th><th scope="col">Arrived</th><th scope="col">Entered by</th><th scope="col">Why</th></tr></thead>
+    <thead><tr><th scope="col">Job ID entered</th><th scope="col">Vendor</th><th scope="col">Revision or reference</th><th scope="col">Arrived</th><th scope="col">Entered by</th><th scope="col">Why</th><th scope="col">Action</th></tr></thead>
     <tbody>{% for case in intake_unmatched[:limit] %}
-      <tr><td data-label="Job ID entered"><a href="/intake/cases/{{ case.id }}">{{ case.job_text }}</a></td><td data-label="Vendor">{{ case.vendor or 'Not given' }}</td><td data-label="Reference">{{ case.reference }}</td><td class="nowrap" data-label="Arrived">{{ case.received_at|datetime }}</td><td data-label="Entered by">{{ names.get(case.recorded_by, case.recorded_by) }}</td><td data-label="Why">{{ 'Several jobs match this ID' if case.reason == 'ambiguous' else 'No job has this ID' }}</td></tr>
+      <tr><td data-label="Job ID entered">{{ case.job_text }}</td><td data-label="Vendor">{{ case.vendor or 'Not given' }}</td><td data-label="Reference">{{ case.reference }}</td><td class="nowrap" data-label="Arrived">{{ case.received_at|datetime }}</td><td data-label="Entered by">{{ names.get(case.recorded_by, case.recorded_by) }}</td><td data-label="Why">{{ 'Several jobs match this ID' if case.reason == 'ambiguous' else 'No job has this ID' }}</td><td data-label="Action"><a class="btn btn-sm" href="/intake/cases/{{ case.id }}">Match<span class="sr-only"> {{ case.job_text }}</span></a></td></tr>
     {% endfor %}</tbody></table></div>
+  <p><a href="/intake/cases{% if report_params.market %}?{{ urlencode({'market': report_params.market}) }}{% endif %}">Open intake cases</a></p>
   {{ more(intake_unmatched|length, limit) }}
-  {% else %}<p class="muted">None.</p>{% endif %}
-</section>{% endif %}
+</section>
+{% endmacro %}
 
-{% if selected_section in (none, 'intake_check') %}<section class="section" aria-labelledby="intake-check-h">
+{% macro sec_intake_check() %}
+<section class="section" aria-labelledby="intake-check-h">
   <h2 id="intake-check-h">Deliveries to check <span class="count">{{ intake_check|length }}</span></h2>
   <p class="muted">The delivery was recorded and the review period started, but something about it needs a manager's eye.</p>
-  {% if intake_check %}
-  <ul class="todo-list">{% for r in intake_check[:limit] %}<li>{{ jid(r.w.job_key, true) }}, {{ r.d.reference }} from {{ r.d.vendor or 'the vendor' }}, arrived {{ r.d.received_at|datetime }}, entered {{ r.d.recorded_at|datetime }}. {% for f in r.d.flags %}{{ delivery_flags[f] }}{{ '. ' if loop.last else '; ' }}{% endfor %}</li>{% endfor %}</ul>
+  <ul class="todo-list">{% for r in intake_check[:limit] %}<li>{{ jid(r.w.job_key, true) }}, {{ r.d.reference }} from {{ r.d.vendor or 'the vendor' }}, arrived {{ r.d.received_at|datetime }}, entered {{ r.d.recorded_at|datetime }}. {% for f in r.d.flags %}{{ delivery_flags[f] }}{{ '. ' if loop.last else '; ' }}{% endfor %} {{ open_btn(r.w) }}</li>{% endfor %}</ul>
   {{ more(intake_check|length, limit) }}
-  {% else %}<p class="muted">None.</p>{% endif %}
-</section>{% endif %}
+</section>
+{% endmacro %}
 
-{% if selected_section in (none, 'flagged_issues') %}<section class="section" aria-labelledby="flagged-h">
-  <h2 id="flagged-h">Issues flagged by engineers <span class="count">{{ flagged_issues|length }}</span></h2>
-  <p class="muted">An engineer raised something outside the normal stages. Open it to respond or resolve it. Nothing here changes Light Plan.</p>
-  {% if flagged_issues %}
-  <ul class="todo-list">{% for r in flagged_issues[:limit] %}<li>{{ jid(r.w.job_key, true) }}, {{ r.e.context.outcome }} Flagged by {{ names.get(r.e.actor, r.e.actor) }} on {{ r.e.recorded_at|datetime }}{% if r.e.context.next_check %}, next check {{ r.e.context.next_check }}{% endif %}. <a href="/follow-ups/{{ r.e.subject }}">Open</a></li>{% endfor %}</ul>
-  {{ more(flagged_issues|length, limit) }}
-  {% else %}<p class="muted">None.</p>{% endif %}
-</section>{% endif %}
-
-{% if selected_section in (none, 'custom_reasons') %}<section class="section" aria-labelledby="cr-h">
+{% macro sec_custom_reasons() %}
+<section class="section" aria-labelledby="cr-h">
   <h2 id="cr-h">Reasons people typed themselves</h2>
   <p class="muted">The last 90 days of "Other" reasons. Add common ones to <code>config/reasons.yaml</code> so they become a choice.</p>
-  {% if custom_reasons %}
   <div class="table-wrap" tabindex="0" role="region" aria-label="Custom reasons"><table class="grid dense">
     <thead><tr><th scope="col">Used for</th><th scope="col">Reason</th><th scope="col" class="num">Times</th></tr></thead>
     <tbody>{% for r in custom_reasons %}<tr><td class="nowrap">{{ action_past.get(r.purpose, 'Note on a job') }}</td><td>{{ r.text }}</td><td class="num">{{ r.count }}</td></tr>{% endfor %}</tbody>
   </table></div>
-  {% else %}<p class="muted">None yet.</p>{% endif %}
-</section>{% endif %}
+</section>
+{% endmacro %}
+
+{% set sections = {
+  'needs_decision': sec_needs_decision, 'flagged_issues': sec_flagged_issues,
+  'unassigned_engineer': sec_unassigned_engineer, 'unassigned_permitting': sec_unassigned_permitting,
+  'unlinked': sec_unlinked, 'contradicted': sec_contradicted, 'no_owner': sec_no_owner,
+  'late_no_note': sec_late_no_note, 'cover_ending': sec_cover_ending, 'vendor_waiting': sec_vendor_waiting,
+  'intake_unmatched': sec_intake_unmatched, 'intake_check': sec_intake_check, 'custom_reasons': sec_custom_reasons } %}
+
+<div class="page-head">
+  <div>
+    <h1>To-do</h1>
+    <p><a href="/follow-ups{% if report_params.market %}?{{ urlencode({'market': report_params.market}) }}{% endif %}">Follow-ups and blockers</a></p>
+    <p class="lead">{% if actionable %}<strong>{{ actionable }} thing{{ 's' if actionable != 1 }}</strong> need{{ 's' if actionable == 1 }} a manager: questions from engineers, jobs nobody holds, markets nobody is linked to, decisions Light Plan disagrees with, and re-engineering with no owner.{% elif report_params %}No manager actions match these filters.{% else %}Nothing needs a manager right now.{% endif %}</p>
+  </div>
+</div>
+
+{{ report_tools(report_fields, report_params, workbook_label='Download to-do report (Excel)') }}
+
+{% for key in todo_order %}{{ sections[key]() }}{% else %}
+<p class="muted">Nothing else needs you today.</p>
+{% endfor %}
+{% if todo_order and not selected_section %}<p class="muted">Nothing else needs you today.{% if todo_empty %} Empty: {{ todo_empty|join(', ') }}.{% endif %}</p>{% endif %}
 {% endblock %}

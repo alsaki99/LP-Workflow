@@ -59,8 +59,8 @@ def _project_root() -> Path:
     )
 
 
-def upgrade(url: str) -> None:
-    """Run Alembic migrations to head."""
+def upgrade(url: str, revision: str = "head") -> None:
+    """Run Alembic migrations to `revision` (head unless a test wants an older database)."""
     from alembic import command
     from alembic.config import Config
 
@@ -69,4 +69,21 @@ def upgrade(url: str) -> None:
     cfg.set_main_option("script_location", str(root / "migrations"))
     cfg.set_main_option("sqlalchemy.url", url)
     make_engine(url).dispose()  # creates the sqlite directory if needed
-    command.upgrade(cfg, "head")
+    command.upgrade(cfg, revision)
+
+
+def schema_is_behind(engine: Engine) -> bool:
+    """True when the database was built by migrations but is not at the newest one, so code that
+    reads newer tables would fail. A database with no migration record (built directly for a
+    test or demo) is never reported behind. Never raises."""
+    try:
+        from alembic.runtime.migration import MigrationContext
+        from alembic.script import ScriptDirectory
+
+        root = _project_root()
+        script = ScriptDirectory(str(root / "migrations"))
+        with engine.connect() as conn:
+            current = set(MigrationContext.configure(conn).get_current_heads())
+        return bool(current) and current != set(script.get_heads())
+    except Exception:  # noqa: BLE001 - a failed check must never break the page
+        return False

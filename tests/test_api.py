@@ -189,7 +189,8 @@ def test_per_engineer_totals_equal_the_sum_of_their_queue_totals(client):
     for row in s["engineers"]:
         q = get(client, row["user_id"], "/api/queue?tab=actions").json()
         assert row["actions"] == q["total"], row["user_id"]
-        assert row["stale"] == sum(1 for i in q["items"] if i["is_stale"])
+        # "Late" is every open job of theirs past due (the board's number), split by who holds it.
+        assert row["stale"] == row["late_reviewing"] + row["late_waiting"]
         w = get(client, row["user_id"], "/api/queue?tab=waiting").json()
         assert row["waiting"] == w["total"]
         drill = get(client, MANAGER, f"/api/manager/engineer/{row['user_id']}").json()

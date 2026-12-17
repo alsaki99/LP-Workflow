@@ -88,8 +88,9 @@ class RuleSet:
                 )
         return UNMATCHED
 
-    def explain(self, item: Record, c: Classification) -> str:
-        """Plain-English 'why is this here' sentence."""
+    def explain(self, item: Record, c: Classification, *, plain: bool = False) -> str:
+        """Plain-English 'why is this here' sentence. `plain` leaves the rule code out (the job
+        page shows the code only as a tooltip)."""
         pair = f"{item.status} with permit status {item.permit_status}"
         if c.rule_id is None:
             return f"{pair} matches no rule, so it needs a look."
@@ -105,4 +106,15 @@ class RuleSet:
             "done": "marks it done",
             "excluded": "excludes it from queues",
         }.get(c.court, f"places it in {court}")
+        if plain:
+            here = {
+                "engineer": "it is with the engineer",
+                "vendor": "it is with the vendor",
+                "permitting": "it is with permitting",
+                "authority": "it is waiting on the permit authority",
+                "on_hold": "it is on hold",
+                "done": "it is done",
+                "excluded": "it is left out of queues",
+            }.get(c.court, f"it is in {court}")
+            return f"{pair}, so {here}."
         return f"{pair}, so rule {c.rule_id} {where}."

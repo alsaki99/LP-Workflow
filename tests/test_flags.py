@@ -65,7 +65,7 @@ def test_engineer_flags_manager_sees_and_resolves_without_a_status_change(openin
     )
 
     todo = as_user(opening, MANAGER).get("/todo").text
-    assert "Issues flagged by engineers" in todo and "Customer wants the route moved" in todo
+    assert "Waiting on you" in todo and "Customer wants the route moved" in todo
     listing = opening.get("/follow-ups", params={"job": JOB}).text
     assert "Issue flagged by an engineer" in listing and "Customer wants the route moved" in listing
 

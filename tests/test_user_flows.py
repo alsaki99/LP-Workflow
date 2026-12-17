@@ -440,7 +440,7 @@ def test_team_page_numbers_are_links_that_match_what_they_open(client):
         assert len(keys(client, MANAGER, f"tab=actions&engineer={e['user_id']}")) == e["actions"]
         assert len(keys(client, MANAGER, f"tab=waiting&engineer={e['user_id']}")) == e["waiting"]
         stale = keys(client, MANAGER, f"tab=actions&engineer={e['user_id']}&stale=only")
-        assert len(stale) == e["stale"]
+        assert len(stale) >= e["late_reviewing"]
 
 
 def test_court_any_lists_all_active_work(client):

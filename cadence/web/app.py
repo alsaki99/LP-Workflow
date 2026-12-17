@@ -12,6 +12,7 @@ from fastapi.exception_handlers import http_exception_handler, request_validatio
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
+from sqlalchemy.exc import DBAPIError
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.middleware.gzip import GZipMiddleware
@@ -22,7 +23,7 @@ from cadence.core.clock import Clock, SystemClock
 from cadence.files import make_file_store
 from cadence.services import ConfigProvider, Reader
 from cadence.settings import Settings, get_settings
-from cadence.store.db import create_all, make_engine, make_session_factory
+from cadence.store.db import create_all, make_engine, make_session_factory, schema_is_behind
 from cadence.web import rendering as _rendering
 from cadence.web.auth import (
     AuthProvider,
@@ -111,6 +112,9 @@ class StartupError(RuntimeError):
     pass
 
 
+UPGRADE_MESSAGE = "The database needs an upgrade: run `cadence db upgrade`."
+
+
 def check_startup(settings: Settings, *, auth_provider: AuthProvider | None = None) -> None:
     """Refuse unsafe combinations before serving anything."""
     if settings.env == "production" and settings.auth_mode == "dev":
@@ -153,6 +157,8 @@ def create_app(
     clock = clock or SystemClock(settings.timezone)
     engine = make_engine(settings.database_url)
     sessions = make_session_factory(engine)
+    if schema_is_behind(engine):
+        log.error("database schema is behind the migrations; run `cadence db upgrade`")
     config = ConfigProvider(settings.config_dir)
     config.get()  # fail fast on bad config
     project_titles = None
@@ -447,6 +453,16 @@ def create_app(
     @app.exception_handler(500)
     async def _500(request: Request, exc):  # pragma: no cover - safety net
         log.error("unhandled error path=%s error=%s", request.url.path, type(exc).__name__)
+        if isinstance(exc, DBAPIError) and schema_is_behind(engine):
+            log.error("database schema is behind the migrations; run `cadence db upgrade`")
+            if wants_json(request):
+                return JSONResponse({"detail": UPGRADE_MESSAGE}, status_code=503)
+            return HTMLResponse(
+                "<!doctype html><html lang=en><meta charset=utf-8><title>Database upgrade needed"
+                "</title><body><h1>The database needs an upgrade</h1>"
+                "<p>Run <code>cadence db upgrade</code>, then reload this page.</p></body></html>",
+                status_code=503,
+            )
         return HTMLResponse("Something went wrong. The error was logged.", status_code=500)
 
     return app
