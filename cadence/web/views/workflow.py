@@ -100,7 +100,7 @@ router = APIRouter(include_in_schema=False)
 NO_ACCESS = "This job is in a market you are not assigned to. Ask a manager if you need access."
 
 
-def _job(c: AppContext, user: User, job_key: str):
+def _job(c: AppContext, user: User, job_key: str, *, permit_event: bool = False):
     view = c.view()
     w = view.by_key.get(job_key)
     eff = view.effective.get(job_key)
@@ -109,7 +109,10 @@ def _job(c: AppContext, user: User, job_key: str):
     markets = markets_of(view, c.cfg)
     if not can_view_item(user, w, markets):
         raise AccessDenied(NO_ACCESS)
-    if not can_act(user, w, markets):
+    if not (
+        can_act(user, w, markets)
+        or (permit_event and can_record_outside(user, w, c.cfg.rules.intake, markets, permit=True))
+    ):
         raise AccessDenied(
             "Only the people responsible for this job and managers can record this update. "
             "Ask a manager about a job assignment if you need access."
@@ -395,7 +398,8 @@ def _recording_gate(request, c, user, view, w, eff, action, back, pane, *, permi
     if blocked:
         return _refuse(request, c, user, w.job_key, back, pane, "", blocked)
     if not (
-        natural_recorder(user, w, action) or can_record_outside(user, w, intake, permit=permit)
+        natural_recorder(user, w, action)
+        or can_record_outside(user, w, intake, markets_of(view, c.cfg), permit=permit)
     ):
         who = (
             "the engineer assigned to this job"
@@ -597,7 +601,7 @@ def record_outside_event(
     in_pane = pane == "1"
     if action not in PERMIT_EVENTS:
         raise HTTPException(400, "Unknown permit event.")
-    view, w, eff = _job(c, user, job_key)
+    view, w, eff = _job(c, user, job_key, permit_event=True)
     refused = _recording_gate(request, c, user, view, w, eff, action, back, in_pane, permit=True)
     if refused is not None:
         return refused

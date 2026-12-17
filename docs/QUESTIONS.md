@@ -133,9 +133,10 @@ The plan that follows from these is `docs/PLAN.md`.
   (5) and ones dated before the current review period.
 * **Same revision, different day.** A repeat of the revision under review never restarts the clock, whatever the day.
   Should a re-send after, say, a week of silence count as a new delivery?
-* **Who records permit events (task 05).** The pilot lets the job's responsible engineer record permit submission,
-  approval, rejection and issuance for permitting and the authority, and keeps both names in the history. Should
-  permitting alone own these, with the engineer only as cover? Should a covering engineer ever record them?
+* **Who records permit events (task 05).** Answered for the pilot (2026-12-17): any engineer who can see the job, and the
+  job's own vendor, may record permit events, as well as managers and permitting; the history names who recorded it
+  and that it was an outside event. Permitting gets its own entry point later. Still open: should vendors keep this
+  once permitting is let in? (`intake.permit_events_recorded_by`)
 * **Unmatched deliveries.** Cases wait on the To-do page with no resolution step until task 10. Who owns matching them, and
   should an ID that matches several live rows ever be matched automatically?
 * **Are markups mandatory? (task 06)** Attaching files is optional today. Should a send-back require at least one markup, and should a delivery require its print? Which file types beyond PDF, PNG and JPG (for example DWG or Bluebeam files) are needed, and what is the real size limit?

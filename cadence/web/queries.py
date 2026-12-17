@@ -624,16 +624,27 @@ def responsible_engineer(w: WorkItem) -> str | None:
     return people[0] if people else None
 
 
-def can_record_outside(user: User, w: WorkItem, intake: IntakeRules, *, permit: bool) -> bool:
+def can_record_outside(
+    user: User, w: WorkItem, intake: IntakeRules, markets, *, permit: bool
+) -> bool:
     """May this person record something that happened outside LP Flow (a delivery, a permit event)
-    without being the party it happened to? Managers always; an engineer only for a job they are
-    responsible for, and only while config allows it. Viewing a job grants nothing."""
+    without being the party it happened to? Managers always. Deliveries: only the job's
+    responsible engineer, while config allows it. Permit events (pilot): any engineer who can see
+    the job, and the job's own vendor, as far as `intake.permit_events_recorded_by` lists them."""
     if user.has_role("manager", "admin"):
         return True
-    allowed = (
-        intake.engineer_records_permit_events if permit else intake.engineer_records_deliveries
+    if permit:
+        by = intake.permit_events_recorded_by
+        if "engineer" in by and user.has_role("engineer") and can_view_item(user, w, markets):
+            return True
+        return bool(
+            "vendor" in by and user.has_role("vendor") and user.vendor and user.vendor == w.vendor
+        )
+    return (
+        intake.engineer_records_deliveries
+        and user.has_role("engineer")
+        and responsible_engineer(w) == user.id
     )
-    return allowed and user.has_role("engineer") and responsible_engineer(w) == user.id
 
 
 def natural_recorder(user: User, w: WorkItem, action: str) -> bool:
@@ -680,14 +691,17 @@ def job_actions(
     if w.court == "excluded":
         return actions
     # The engineer (or a manager) recording a delivery or a permit event for the party it belongs to.
-    if can_record_outside(user, w, intake, permit=False):
+    if can_record_outside(user, w, intake, markets, permit=False):
         extra = []
         if w.stage in ("gdbs", "construction"):  # an open construction record awaits as-builts too
             extra.append(RECEIVE_AS_BUILTS)
         elif eff.status in DELIVERY_FROM:
             extra.append(SUBMIT_DRAWINGS)
         actions.extend(a for a in extra if a not in actions)
-    if can_record_outside(user, w, intake, permit=True) and w.court in ("permitting", "authority"):
+    if can_record_outside(user, w, intake, markets, permit=True) and w.court in (
+        "permitting",
+        "authority",
+    ):
         actions.extend(a for a in PERMIT_TRANSITIONS.get(eff.permit_status, ()) if a not in actions)
     return actions
 
@@ -704,6 +718,14 @@ def outside_party(action: str, w: WorkItem) -> str:
     if action == SUBMIT_PERMIT:
         return "Permitting"
     return f"Permit authority for {w.municipality}" if w.municipality else "Permit authority"
+
+
+def recorder_word(cfg: AppConfig, user_id: str) -> str:
+    """How the history names someone who recorded an outside event for another party."""
+    u = cfg.users.get(user_id)
+    if u is not None and u.has_role("vendor") and not u.has_role("engineer", "manager", "admin"):
+        return "the vendor"
+    return "the engineer"
 
 
 def delivery_text(d) -> str:
@@ -776,7 +798,7 @@ def workflow_detail(user: User, view: DataView, cfg: AppConfig, w: WorkItem, eff
                     SYNC_LABELS.get(w.decision_sync or "")
                     if d.id == w.decision_id
                     else ("Due back " + d.redline_due_on.isoformat() if d.redline_due_on else ""),
-                    f"Recorded by the engineer for an outside event. Responsible: {outside_party(d.action, w)}."
+                    f"Recorded by {recorder_word(cfg, d.decided_by)} for an outside event. Responsible: {outside_party(d.action, w)}."
                     if d.via
                     else "",
                 )
