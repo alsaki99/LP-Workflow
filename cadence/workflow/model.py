@@ -12,6 +12,7 @@ ACTIONS = (APPROVE, SEND_BACK, REOPEN)
 SUBMIT_DRAWINGS, RECEIVE_AS_BUILTS = "submit_drawings", "receive_as_builts"
 SUBMIT_PERMIT, APPROVE_PERMIT = "submit_permit", "approve_permit"
 REJECT_PERMIT, ISSUE_PERMIT = "reject_permit", "issue_permit"
+REFILE_PERMIT = "refile_permit"  # the engineer fixed what the authority rejected, in house
 ACTION_LABELS = {
     APPROVE: "Approve",
     SEND_BACK: "Send back with a redline",
@@ -22,6 +23,7 @@ ACTION_LABELS = {
     REJECT_PERMIT: "Record authority rejection",
     ISSUE_PERMIT: "Record permit issuance",
     RECEIVE_AS_BUILTS: "Record as-built receipt",
+    REFILE_PERMIT: "Refile the permit (fixed in house)",
 }
 ACTION_PAST = {
     APPROVE: "Approved",
@@ -33,6 +35,7 @@ ACTION_PAST = {
     REJECT_PERMIT: "Authority rejected",
     ISSUE_PERMIT: "Permit issued",
     RECEIVE_AS_BUILTS: "As-builts received",
+    REFILE_PERMIT: "Permit refiled (fixed in house)",
 }
 # What Light Plan should show once a decision is applied (docs/LP_BOT.md).
 TARGET_STATUS = {
@@ -46,8 +49,9 @@ TARGET_PERMIT_STATUS = {
     APPROVE_PERMIT: "Permit Approved",
     REJECT_PERMIT: "Permit Rejected",
     ISSUE_PERMIT: "Permit Issued",
+    REFILE_PERMIT: "Not Started",  # ready to submit again, as after a re-approval
 }
-UPDATES_WITH_REASON = (SEND_BACK, REOPEN, REJECT_PERMIT)
+UPDATES_WITH_REASON = (SEND_BACK, REOPEN, REJECT_PERMIT, REFILE_PERMIT)
 PERMIT_EVENTS = (SUBMIT_PERMIT, APPROVE_PERMIT, REJECT_PERMIT, ISSUE_PERMIT)
 DELIVERY_ACTIONS = (SUBMIT_DRAWINGS, RECEIVE_AS_BUILTS)
 RECORD_ACTIONS = DELIVERY_ACTIONS + PERMIT_EVENTS  # things that happen outside LP Flow

@@ -72,6 +72,9 @@ class IntakeRules(BaseModel):
     # the authority: any engineer who can see the job, and/or the job's own vendor.
     permit_events_recorded_by: list[str] = ["engineer", "vendor"]
     flag_receipt_older_than_days: int = 5  # an older receipt is recorded but flagged for a manager
+    # After an authority rejection the engineer may record "refiled, fixed in house" (a required
+    # correction note) instead of a send-back, new revision and re-approval (docs/QUESTIONS.md).
+    allow_inhouse_refile: bool = False
 
     @field_validator("permit_events_recorded_by")
     @classmethod

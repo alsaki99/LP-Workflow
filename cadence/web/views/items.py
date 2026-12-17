@@ -320,6 +320,7 @@ DONE_ACTIONS = {
     "submit_permit",
     "approve_permit",
     "reject_permit",
+    "refile_permit",
     "issue_permit",
     "duplicate",  # a delivery that repeats the revision already under review
     *(f"construction_{kind}" for kind in CONSTRUCTION_KINDS),

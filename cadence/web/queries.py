@@ -55,6 +55,7 @@ from cadence.workflow.model import (
     RECEIVE_AS_BUILTS,
     RECORD_ACTIONS,
     RECORDED,
+    REFILE_PERMIT,
     REJECT_PERMIT,
     REOPEN,
     ROLE_LABELS,
@@ -724,6 +725,14 @@ def job_actions(
         elif eff.status in DELIVERY_FROM:
             extra.append(SUBMIT_DRAWINGS)
         actions.extend(a for a in extra if a not in actions)
+    if (
+        intake.allow_inhouse_refile
+        and eff.status == "Engineering Approved"
+        and eff.permit_status == "Permit Rejected"
+        and can_decide(user, w, markets)
+        and REFILE_PERMIT not in actions
+    ):
+        actions.append(REFILE_PERMIT)
     if can_record_outside(user, w, intake, markets, permit=True) and w.court in (
         "permitting",
         "authority",

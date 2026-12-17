@@ -219,3 +219,87 @@ def test_done_job_is_not_described_as_with_done():
 
     assert lp_field_label("as_builts_recieved") == "As-builts received"
     assert lp_field_label("some_new_field") == "Some new field"
+
+
+def rejected_job(opening):
+    approved = in_progress(status="Engineering Approved")
+    approved["permitstatus"] = "Not Started"
+    assert upload(opening, OPENING, [approved]).is_success
+    assert outside(opening, ENGINEER, "submit_permit", "SUB-1").status_code == 303
+    rejected = outside(opening, ENGINEER, "reject_permit", "REJ-1", reason_text="Pole location")
+    assert rejected.status_code == 303
+
+
+def test_engineer_can_refile_after_a_rejection_without_a_new_revision(opening, sessions):
+    from tests.test_intake import records, work
+
+    rejected_job(opening)
+    page = as_user(opening, ENGINEER).get(f"/items/{JOB}").text
+    assert "Refile the permit (fixed in house)" in page
+    # A correction note is required, with a plain message when it is missing.
+    empty = decide(opening, ENGINEER, "refile_permit")
+    assert empty.status_code == 400 and "Write the correction note" in empty.text
+    assert work(opening, ENGINEER)["record"]["permit_status"] == "Permit Rejected"
+    ok = decide(opening, ENGINEER, "refile_permit", reason_text="Moved the pole 4 ft east")
+    assert ok.status_code == 303
+    record = work(opening, ENGINEER)
+    assert record["record"]["permit_status"] == "Not Started"
+    assert record["record"]["status"] == "Engineering Approved"
+    assert record["work_item"]["court"] == "permitting"
+    # ...and the loop finishes: submit again, authority approves, permit issues.
+    for action, ref in (("submit_permit", "SUB-2"), ("approve_permit", "AUTH-2")):
+        assert outside(opening, ENGINEER, action, ref).status_code == 303
+    assert outside(opening, ENGINEER, "issue_permit", "ISS-2").status_code == 303
+    assert work(opening, ENGINEER)["record"]["permit_status"] == "Permit Issued"
+    actions = [d.action for d in records(sessions).decisions]
+    assert actions == [
+        "submit_permit",
+        "reject_permit",
+        "refile_permit",
+        "submit_permit",
+        "approve_permit",
+        "issue_permit",
+    ]
+    refile = records(sessions).decisions[2]
+    assert refile.reason_text == "Moved the pole 4 ft east" and refile.row_hash
+
+
+def test_refile_is_config_gated_and_chain_stays_intact(opening, sessions):
+    from cadence.store.workflow import chain_problems
+
+    rejected_job(opening)
+    ctx = opening.app.state.ctx
+    ctx.cfg.rules.intake.allow_inhouse_refile = False
+    try:
+        page = as_user(opening, ENGINEER).get(f"/items/{JOB}").text
+        assert "Refile the permit" not in page
+        assert decide(opening, ENGINEER, "refile_permit", reason_text="x").status_code == 409
+    finally:
+        ctx.cfg.rules.intake.allow_inhouse_refile = True
+    assert decide(opening, ENGINEER, "refile_permit", reason_text="Fixed").status_code == 303
+    assert chain_problems(sessions)[1] == []
+
+
+def test_config_dirs_agree_on_refile_flag():
+    from pathlib import Path
+
+    texts = {Path(d, "rules.yaml").read_text() for d in ("config", "seed/config", "pilot/config")}
+    assert len(texts) == 1 and "allow_inhouse_refile: true" in texts.pop()
+
+
+def test_required_fields_are_labelled_and_checked_on_the_server(opening):
+    rejected = in_progress(status="Engineering Approved")
+    rejected["permitstatus"] = "Permit Submitted"
+    assert upload(opening, OPENING, [rejected]).is_success
+    page = as_user(opening, ENGINEER).get(f"/items/{JOB}").text
+    assert "Required: the authority&#39;s reference or letter number" in page or (
+        "Required: the authority's reference or letter number" in page
+    )
+    assert (
+        'aria-describedby="rr-help-reject_permit"' in page and 'id="rr-help-reject_permit"' in page
+    )
+    assert 'aria-describedby="rn-help-reject_permit"' in page
+    empty = outside(opening, ENGINEER, "reject_permit", "", reason_text="No")
+    assert empty.status_code == 400
+    assert "Enter the permit or authority reference" in empty.text
+    assert "Required: what the authority said" in empty.text  # the form comes back with its hints

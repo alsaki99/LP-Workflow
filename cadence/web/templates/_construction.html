@@ -25,16 +25,20 @@
         {% if kind == 'field_change' %}
         <p class="muted small">Light Plan keeps showing the permit as issued. This opens a rework cycle in LP Flow; the original issuance and permit history stay as they are.</p>
         <label for="cn-reason">Reason category
-          <select id="cn-reason" name="reason_category" required>
+          <span class="field-hint" id="cn-reason-help">Required: pick the closest category</span>
+          <select id="cn-reason" name="reason_category" required aria-describedby="cn-reason-help">
             <option value="">Choose a category</option>
             {% for rid, rlabel in con.reasons %}<option value="{{ rid }}"{% if typed.get('reason_category') == rid %} selected{% endif %}>{{ rlabel }}</option>{% endfor %}
           </select></label>
         <label for="cn-detail">What changed
-          <textarea id="cn-detail" name="detail" rows="3" maxlength="1000" required>{{ typed.get('detail', '') }}</textarea></label>
-        <label for="cn-rev">Revision
-          <input id="cn-rev" type="text" name="revision" value="{{ typed.get('revision', '') }}" maxlength="120" required></label>
-        <label for="cn-source">Where it came from
-          <input id="cn-source" type="text" name="source" value="{{ typed.get('source', '') }}" maxlength="120" placeholder="Field crew, inspector, customer" required></label>
+          <span class="field-hint" id="cn-detail-help">Required: say what changed in the field</span>
+          <textarea id="cn-detail" name="detail" rows="3" maxlength="1000" required aria-describedby="cn-detail-help">{{ typed.get('detail', '') }}</textarea></label>
+        <label for="cn-rev">Drawing revision affected
+          <span class="field-hint" id="cn-rev-help">Required: the revision of the drawings this change touches, for example Rev C</span>
+          <input id="cn-rev" type="text" name="revision" value="{{ typed.get('revision', '') }}" maxlength="120" required aria-describedby="cn-rev-help"></label>
+        <label for="cn-source">Source (who reported it, e.g. field crew, inspector)
+          <span class="field-hint" id="cn-source-help">Required: who told us, so the record shows where the change came from</span>
+          <input id="cn-source" type="text" name="source" value="{{ typed.get('source', '') }}" maxlength="120" placeholder="Field crew, inspector, customer" required aria-describedby="cn-source-help"></label>
         <label for="cn-owner">Owner
           <select id="cn-owner" name="owner">
             {% for uid, name in con.engineers %}<option value="{{ uid }}"{% if (typed.get('owner') or con.default_owner) == uid %} selected{% endif %}>{{ name }}</option>{% endfor %}
@@ -53,7 +57,8 @@
         {% elif kind in ['supplement_submitted', 'supplement_issued', 'supplement_rejected'] %}
         <p class="muted small">{{ user.name }} records this for the permit authority. The history shows both.</p>
         <label for="cn-ref-{{ kind }}">Permit or authority reference
-          <input id="cn-ref-{{ kind }}" type="text" name="reference" value="{{ typed.get('reference', '') }}" maxlength="120" required></label>
+          <span class="field-hint" id="cn-ref-help-{{ kind }}">Required: the authority's reference or letter number</span>
+          <input id="cn-ref-{{ kind }}" type="text" name="reference" value="{{ typed.get('reference', '') }}" maxlength="120" required aria-describedby="cn-ref-help-{{ kind }}"></label>
         <label for="cn-note-{{ kind }}">{{ 'Why it was rejected' if kind == 'supplement_rejected' else 'Note (optional)' }}
           <textarea id="cn-note-{{ kind }}" name="detail" rows="2" maxlength="1000"{% if kind == 'supplement_rejected' %} required{% endif %}>{{ typed.get('detail', '') }}</textarea></label>
         {% else %}
