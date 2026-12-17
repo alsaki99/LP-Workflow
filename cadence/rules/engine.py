@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, time
 from pathlib import Path
 
 import yaml
@@ -39,6 +39,10 @@ class RuleSet:
     @property
     def holidays(self) -> frozenset[date]:
         return frozenset(self.header.holidays)
+
+    @property
+    def business_day_ends(self) -> time:
+        return self.header.business_day_ends_time
 
     @property
     def intake(self):

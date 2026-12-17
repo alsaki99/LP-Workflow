@@ -55,7 +55,7 @@
   {% if w.vendor_forecast %}
   <div class="tb-cell"><dt class="tb-label">Late after</dt><dd class="tb-value">The vendor's date, {{ w.vendor_forecast|date }}</dd></div>
   {% elif w.redline_due %}
-  <div class="tb-cell"><dt class="tb-label">Redline due back</dt><dd class="tb-value">{{ w.redline_due|date }}</dd></div>
+  <div class="tb-cell"><dt class="tb-label">Redline due back</dt><dd class="tb-value">{{ (w|due) if w.due_at else (w.redline_due|date) }}</dd></div>
   {% else %}
   <div class="tb-cell"><dt class="tb-label">Late after</dt><dd class="tb-value">{{ (w.stale_days ~ (' business' if w.age_unit == 'business_days' else '') ~ (' day' if w.stale_days == 1 else ' days')) if w.stale_days else 'Not applicable' }}</dd></div>
   {% endif %}

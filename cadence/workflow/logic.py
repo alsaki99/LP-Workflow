@@ -16,11 +16,16 @@ import json
 import re
 from collections import defaultdict
 from dataclasses import dataclass, field
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 
+from cadence.core.clock import BUSINESS_TZ
 from cadence.core.models import DQIssue, ItemState, Record, WorkItem
 from cadence.core.vocab import DECISION_NOT_IN_EXPORT
-from cadence.rules.aging import add_business_days
+from cadence.rules.aging import (
+    DEFAULT_BUSINESS_DAY_ENDS,
+    add_business_days,
+    end_of_business,
+)
 from cadence.rules.config import ConstructionRules, IntakeRules, Market, MarketMap
 from cadence.workflow.construction import eligible_for_construction, work_item_update
 from cadence.workflow.model import (
@@ -521,6 +526,8 @@ def finish(
     construction: dict[str, ConstructionRecord] | None = None,
     construction_rules: ConstructionRules | None = None,
     holidays: frozenset[date] = frozenset(),
+    now: datetime | None = None,
+    business_day_ends: time = DEFAULT_BUSINESS_DAY_ENDS,
 ) -> list[WorkItem]:
     """Add reassignments, forecasts, notes, decisions, coverage and re-engineering to each item."""
     chosen = latest_assignments(records.assignments)
@@ -534,13 +541,24 @@ def finish(
     escalations: dict[str, Escalation] = {}
     for e in sorted(records.escalations, key=lambda x: x.id):
         escalations[e.job_key] = e
+    if now is None:
+        now = datetime.combine(today, time(0, 0), tzinfo=BUSINESS_TZ)
     out = []
     for w in work_items:
         it = effective.get(w.job_key)
         rec = (construction or {}).get(w.job_key)
         if rec is not None and construction_rules is not None and it is not None:
             w = _with_construction(
-                w, it, rec, construction_rules, markets, eligible, today, holidays
+                w,
+                it,
+                rec,
+                construction_rules,
+                markets,
+                eligible,
+                today,
+                holidays,
+                now,
+                business_day_ends,
             )
         update: dict = {}
         eng = chosen.get((w.job_key, "engineer"))
@@ -577,6 +595,7 @@ def finish(
             if f is not None:
                 update["vendor_forecast"] = f.forecast_on
                 update["due_on"] = f.forecast_on
+                update["due_at"] = None
                 update["is_stale"] = today > f.forecast_on
         n = notes.get(w.job_key)
         if n is not None:
@@ -594,7 +613,8 @@ def finish(
             if d.action == SEND_BACK and it is not None and it.status == TARGET_STATUS[SEND_BACK]:
                 update["redline_due"] = d.redline_due_on
                 if d.redline_due_on is not None:
-                    update["due_on"] = d.redline_due_on
+                    limit = end_of_business(d.redline_due_on, business_day_ends)
+                    update.update(due_on=d.redline_due_on, due_at=limit, is_stale=now >= limit)
         cover = coverers.get(w.market, set())
         if cover:
             people = update.get("assignees") or update.get("watchers") or w.assignees or w.watchers
@@ -626,6 +646,8 @@ def _with_construction(
     eligible: dict[str, set[str]] | None,
     today: date,
     holidays: frozenset[date],
+    now: datetime,
+    business_day_ends: time,
 ) -> WorkItem:
     """Lay LP Flow's construction record over the Light Plan reading of an issued job. While Light Plan
     shows the job as issued, an open construction state decides whose move it is. When Light Plan shows
@@ -650,7 +672,16 @@ def _with_construction(
     if rec.owner and (eligible is None or rec.owner in eligible["engineer"]):
         people = [rec.owner] + [p for p in people if p != rec.owner]
     return w.model_copy(
-        update=work_item_update(w, rec, rules, engineers=people, today=today, holidays=holidays)
+        update=work_item_update(
+            w,
+            rec,
+            rules,
+            engineers=people,
+            today=today,
+            holidays=holidays,
+            now=now,
+            business_day_ends=business_day_ends,
+        )
     )
 
 

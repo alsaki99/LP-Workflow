@@ -13,7 +13,7 @@ from cadence.core.vocab import (
     QUEUE_HIDDEN_COURTS,
     WAITING_COURTS,
 )
-from cadence.rules.aging import compute_age, due_date
+from cadence.rules.aging import compute_age, due_at, due_date
 from cadence.rules.assignment import assignees
 from cadence.rules.config import MarketMap
 from cadence.rules.engine import RuleSet
@@ -47,6 +47,8 @@ def build_work_items(
             it,
             c,
             today=today,
+            now=clock.now(),
+            business_day_ends=rules.business_day_ends,
             age_unit=rules.age_unit,
             holidays=rules.holidays,
             default_stale_days=rules.default_stale_days,
@@ -101,6 +103,13 @@ def build_work_items(
                 is_stale=age.is_stale,
                 stale_days=stale_days,
                 due_on=due_date(age.from_date, stale_days, age_unit=unit, holidays=rules.holidays),
+                due_at=due_at(
+                    age.from_date,
+                    stale_days,
+                    age_unit=unit,
+                    holidays=rules.holidays,
+                    ends=rules.business_day_ends,
+                ),
                 assignees=who,
                 primary_assignee=who[0] if who else None,
                 watchers=watchers,

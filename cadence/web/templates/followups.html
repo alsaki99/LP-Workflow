@@ -18,7 +18,7 @@
 <thead><tr><th scope="col">Job</th><th scope="col">Follow-up</th><th scope="col">Internal owner</th><th scope="col">Workflow due</th><th scope="col">Promise</th><th scope="col">Next check</th><th scope="col">Status</th></tr></thead>
 <tbody>{% for r in rows %}<tr><td data-label="Job">{{ jid(r.job.job_key, true, r.job.project_title) }}<p>With {{ r.job.waiting_on or r.job.court }}</p></td>
 <td data-label="Follow-up"><a href="/follow-ups/{{ r.event.subject }}">{{ kinds[r.data.kind] }}</a><p>{{ r.data.outcome }}{% if r.data.party %} ({{ r.data.party }}){% endif %}</p></td><td data-label="Internal owner">{{ names.get(r.data.owner, r.data.owner) }}</td>
-<td data-label="Workflow due">{{ r.job.due_on|date }}</td><td data-label="Promise">{{ r.data.promise or '—' }}</td><td data-label="Next check">{{ r.data.next_check or '—' }}</td><td data-label="Status">{{ states[r.data.state] }}{% if r.data.state != 'closed' and r.when in ('overdue', 'today') %}. {{ 'Due today' if r.when == 'today' else 'Overdue' }}{% endif %}</td></tr>{% endfor %}
+<td data-label="Workflow due">{{ r.job|due }}</td><td data-label="Promise">{{ r.data.promise or '—' }}</td><td data-label="Next check">{{ r.data.next_check or '—' }}</td><td data-label="Status">{{ states[r.data.state] }}{% if r.data.state != 'closed' and r.when in ('overdue', 'today') %}. {{ 'Due today' if r.when == 'today' else 'Overdue' }}{% endif %}</td></tr>{% endfor %}
 </tbody></table></div>
 {{ pager(page, pages, params) }}
 {% else %}<p>No follow-ups match these filters.</p>{% endif %}

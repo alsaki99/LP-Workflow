@@ -272,6 +272,8 @@ class Reader:
             construction=construction,
             construction_rules=cfg.rules.construction,
             holidays=cfg.rules.holidays,
+            now=self.clock.now(),
+            business_day_ends=cfg.rules.business_day_ends,
         )
         # a job a manager has given to someone is no longer "no engineer for this market"
         placed = {w.objectid for w in work_items if w.court == "engineer" and w.assignees}

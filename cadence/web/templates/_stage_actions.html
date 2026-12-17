@@ -57,7 +57,7 @@
           {% if next.status or next.permit_status %}
           <p>{% if next.status %}{{ next.status }}{% endif %}{% if next.status and next.permit_status %}<br>{% endif %}{% if next.permit_status %}{{ next.permit_status|permit|sentence }}{% endif %}</p>
           {% endif %}
-          {% if action == 'send_back' %}<p>Due back by <strong>{{ redline_due_preview|date }}</strong></p>{% endif %}
+          {% if action == 'send_back' %}<p>Due back by <strong>{{ redline_due_preview|due_at }}</strong></p>{% endif %}
         </div>
         {% if reasons.get(action) %}
         <label for="r-{{ action }}">Reason{% if not reason_required %} (optional){% endif %}
@@ -105,7 +105,7 @@
           {% if action == 'submit_drawings' %}
           <span class="stage-handoff-label">Reviewing engineer</span>
           {% if record.has_reviewer %}<div class="stage-handoff-owner">{{ court(next.court) }}<strong>{{ next.owner or 'Assigned engineer' }}</strong></div>
-          <p>Due {{ record.review_due|date if record.review_due else 'with no limit' }} if it arrived now. The due date counts two business days from the arrival time you enter, not from today.</p>
+          <p>Due {{ record.review_due|due_at if record.review_due else 'with no limit' }} if it arrived now. The due date counts two business days from the arrival time you enter, not from today.</p>
           {% else %}<p><strong>No engineer holds this job.</strong> It is recorded now and a manager is asked to assign someone.</p>{% endif %}
           {% elif is_delivery %}<p>The as-built date is the arrival date you enter.</p>
           {% elif next.status or next.permit_status %}<p>{% if next.permit_status %}{{ next.permit_status|permit|sentence }}{% endif %}{% if next.owner %}. Next with {{ next.owner }}{% endif %}</p>{% endif %}

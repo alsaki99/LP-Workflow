@@ -126,9 +126,10 @@ The plan that follows from these is `docs/PLAN.md`.
 * **Specialist coverage (pilot).** The pilot models the specialist as the sole engineer of one market. Does the team
   want a specialist role or skill tag that routes jobs across markets? Until decided the pilot uses market ownership.
 
-* **Review timing and backdating (task 05).** Receipts count the two business days from the arrival date entered, in
-  Eastern time, with no cut-off hour (a 5 PM Friday arrival is due Tuesday). Is that right, or should late-day
-  arrivals count from the next business day, or should the limit be elapsed hours? How far back may an engineer
+* **Review timing and backdating (task 05).** ANSWERED 2026-12-17 by the user for the timing part: two business
+  days, rounded up to the end of the second business day (Monday 12 PM is due Wednesday 5 PM; the time of day of
+  the receipt does not matter, and a job is late from 5 PM, `business_day_ends` in `config/rules.yaml`). Still
+  open: how far back may an engineer
   backdate before a manager must enter it? The pilot only flags receipts older than `intake.flag_receipt_older_than_days`
   (5) and ones dated before the current review period.
 * **Same revision, different day.** A repeat of the revision under review never restarts the clock, whatever the day.

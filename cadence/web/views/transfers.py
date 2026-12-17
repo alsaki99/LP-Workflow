@@ -11,6 +11,7 @@ from fastapi.responses import RedirectResponse
 from itsdangerous import BadData, URLSafeTimedSerializer
 
 from cadence.core.models import User
+from cadence.format import fmt_due
 from cadence.store import management
 from cadence.store import workflow as store
 from cadence.store.tables import JobAssignmentRow
@@ -58,7 +59,7 @@ def _preview(view, cfg, keys, targets):
                 owner=owner,
                 to=to,
                 next_owner=to or (fallback[0] if fallback else "unassigned"),
-                due=job.due_on.isoformat() if job.due_on else None,
+                due=fmt_due(job) if job.due_on else None,
                 priority=job.priority_one,
                 review=job.court == "engineer",
             )

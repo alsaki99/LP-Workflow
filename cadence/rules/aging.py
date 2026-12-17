@@ -3,8 +3,9 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import date, timedelta
+from datetime import date, datetime, time, timedelta
 
+from cadence.core.clock import BUSINESS_TZ
 from cadence.core.models import Classification, DQIssue, ItemState
 from cadence.core.vocab import MISSING_AGE_DATE
 
@@ -43,6 +44,30 @@ def add_business_days(start: date, n: int, holidays: frozenset[date] = frozenset
     return d
 
 
+DEFAULT_BUSINESS_DAY_ENDS = time(17, 0)
+
+
+def end_of_business(day: date, ends: time = DEFAULT_BUSINESS_DAY_ENDS) -> datetime:
+    """The moment a business day ends (wall-clock time in the business time zone)."""
+    return datetime.combine(day, ends, tzinfo=BUSINESS_TZ)
+
+
+def due_at(
+    from_date: date | None,
+    threshold: int | None,
+    *,
+    age_unit: str,
+    holidays: frozenset[date] = frozenset(),
+    ends: time = DEFAULT_BUSINESS_DAY_ENDS,
+) -> datetime | None:
+    """For a business-day clock: the end of the threshold-th business day after the start date, and a
+    job is late once now is at or after it. The time of day of the start does not matter. None for a
+    calendar-day clock (late from the day after `due_date`) or when there is no clock."""
+    if from_date is None or threshold is None or age_unit != "business_days":
+        return None
+    return end_of_business(add_business_days(from_date, threshold, holidays), ends)
+
+
 def due_date(
     from_date: date | None,
     threshold: int | None,
@@ -50,8 +75,9 @@ def due_date(
     age_unit: str,
     holidays: frozenset[date] = frozenset(),
 ) -> date | None:
-    """When an item becomes late: the day the clock started plus its threshold. It is late once
-    today is after this date (age > threshold). None when there is no clock."""
+    """The day an item is due: the day the clock started plus its threshold. A calendar-day item is
+    late once today is after this date; a business-day item is late at the end of this day (see
+    `due_at`). None when there is no clock."""
     if from_date is None or threshold is None:
         return None
     if age_unit == "business_days":
@@ -64,9 +90,11 @@ def compute_age(
     c: Classification,
     *,
     today: date,
+    now: datetime | None = None,
     age_unit: str = "calendar_days",
     holidays: frozenset[date] = frozenset(),
     default_stale_days: int = 30,
+    business_day_ends: time = DEFAULT_BUSINESS_DAY_ENDS,
 ) -> Age:
     basis = c.age_basis
     if basis == "none":
@@ -92,11 +120,22 @@ def compute_age(
         at_least = item.first_seen_is_baseline
 
     assert from_date is not None
+    unit = c.age_unit or age_unit
     if from_date > today:
         days = 0  # FUTURE_DATE is already raised by quality checks
-    elif (c.age_unit or age_unit) == "business_days":
+    elif unit == "business_days":
         days = business_days_between(from_date, today, holidays)
     else:
         days = (today - from_date).days
     threshold = c.stale_days if c.stale_days is not None else default_stale_days
-    return Age(days, at_least, basis, from_date, days > threshold, issue)
+    if unit == "business_days":
+        # Late once now reaches the end of the threshold-th business day (a future start is never late).
+        if now is None:
+            now = datetime.combine(today, time(0, 0), tzinfo=BUSINESS_TZ)
+        limit = due_at(
+            from_date, threshold, age_unit=unit, holidays=holidays, ends=business_day_ends
+        )
+        stale = from_date <= today and limit is not None and now >= limit
+    else:
+        stale = days > threshold
+    return Age(days, at_least, basis, from_date, stale, issue)

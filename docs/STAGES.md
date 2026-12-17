@@ -63,27 +63,27 @@ Many combinations are unusual in practice; they are listed so nothing is a surpr
 | Engineering in Progress | On Hold | R12 | On hold | Permit on hold | Off the route | Late after 60 days (from time in this state) | None |
 | Engineering in Progress | Closed | R08 | Vendor | Vendor designing | Vendor design | Late after 45 days (from engineering in progress) | None |
 | Engineering in Progress | Canceled | R02 | Excluded | Cancelled | Off the route | No clock | None |
-| Engineering Received | Not Started | R04 | Engineer | Review submission | Engineering review | Late after 2 business days (from engineering received) | Approve, Send back with a redline |
-| Engineering Received | Permit Submitted | R04 | Engineer | Review submission | Engineering review | Late after 2 business days (from engineering received) | Approve, Send back with a redline |
-| Engineering Received | Permit Rejected | R04 | Engineer | Review submission | Engineering review | Late after 2 business days (from engineering received) | Approve, Send back with a redline |
-| Engineering Received | Permit Approved | R04 | Engineer | Review submission | Engineering review | Late after 2 business days (from engineering received) | Approve, Send back with a redline |
-| Engineering Received | Permit Issued, as-builts not received | R04 | Engineer | Review submission | Engineering review | Late after 2 business days (from engineering received) | Approve, Send back with a redline |
-| Engineering Received | Permit Issued, as-builts received | R04 | Engineer | Review submission | Engineering review | Late after 2 business days (from engineering received) | Approve, Send back with a redline |
+| Engineering Received | Not Started | R04 | Engineer | Review submission | Engineering review | Due 5 PM on business day 2, late from then (from engineering received) | Approve, Send back with a redline |
+| Engineering Received | Permit Submitted | R04 | Engineer | Review submission | Engineering review | Due 5 PM on business day 2, late from then (from engineering received) | Approve, Send back with a redline |
+| Engineering Received | Permit Rejected | R04 | Engineer | Review submission | Engineering review | Due 5 PM on business day 2, late from then (from engineering received) | Approve, Send back with a redline |
+| Engineering Received | Permit Approved | R04 | Engineer | Review submission | Engineering review | Due 5 PM on business day 2, late from then (from engineering received) | Approve, Send back with a redline |
+| Engineering Received | Permit Issued, as-builts not received | R04 | Engineer | Review submission | Engineering review | Due 5 PM on business day 2, late from then (from engineering received) | Approve, Send back with a redline |
+| Engineering Received | Permit Issued, as-builts received | R04 | Engineer | Review submission | Engineering review | Due 5 PM on business day 2, late from then (from engineering received) | Approve, Send back with a redline |
 | Engineering Received | On Hold | R12 | On hold | Permit on hold | Off the route | Late after 60 days (from time in this state) | Approve, Send back with a redline |
-| Engineering Received | Closed | R04 | Engineer | Review submission | Engineering review | Late after 2 business days (from engineering received) | Approve, Send back with a redline |
+| Engineering Received | Closed | R04 | Engineer | Review submission | Engineering review | Due 5 PM on business day 2, late from then (from engineering received) | Approve, Send back with a redline |
 | Engineering Received | Canceled | R02 | Excluded | Cancelled | Off the route | No clock | None |
-| Engineering Redline | Not Started | R07 | Vendor | Vendor revising redline | Engineering review (redline with the vendor) | Late after 2 business days (from internal redline) | None |
-| Engineering Redline | Permit Submitted | R07 | Vendor | Vendor revising redline | Engineering review (redline with the vendor) | Late after 2 business days (from internal redline) | None |
-| Engineering Redline | Permit Rejected | R06 | Vendor | Vendor revising after permit rejection | Engineering review (redline with the vendor) | Late after 2 business days (from time in this state) | None |
-| Engineering Redline | Permit Approved | R07 | Vendor | Vendor revising redline | Engineering review (redline with the vendor) | Late after 2 business days (from internal redline) | None |
-| Engineering Redline | Permit Issued, as-builts not received | R07 | Vendor | Vendor revising redline | Engineering review (redline with the vendor) | Late after 2 business days (from internal redline) | None |
-| Engineering Redline | Permit Issued, as-builts received | R07 | Vendor | Vendor revising redline | Engineering review (redline with the vendor) | Late after 2 business days (from internal redline) | None |
+| Engineering Redline | Not Started | R07 | Vendor | Vendor revising redline | Engineering review (redline with the vendor) | Due 5 PM on business day 2, late from then (from internal redline) | None |
+| Engineering Redline | Permit Submitted | R07 | Vendor | Vendor revising redline | Engineering review (redline with the vendor) | Due 5 PM on business day 2, late from then (from internal redline) | None |
+| Engineering Redline | Permit Rejected | R06 | Vendor | Vendor revising after permit rejection | Engineering review (redline with the vendor) | Due 5 PM on business day 2, late from then (from time in this state) | None |
+| Engineering Redline | Permit Approved | R07 | Vendor | Vendor revising redline | Engineering review (redline with the vendor) | Due 5 PM on business day 2, late from then (from internal redline) | None |
+| Engineering Redline | Permit Issued, as-builts not received | R07 | Vendor | Vendor revising redline | Engineering review (redline with the vendor) | Due 5 PM on business day 2, late from then (from internal redline) | None |
+| Engineering Redline | Permit Issued, as-builts received | R07 | Vendor | Vendor revising redline | Engineering review (redline with the vendor) | Due 5 PM on business day 2, late from then (from internal redline) | None |
 | Engineering Redline | On Hold | R12 | On hold | Permit on hold | Off the route | Late after 60 days (from time in this state) | None |
-| Engineering Redline | Closed | R07 | Vendor | Vendor revising redline | Engineering review (redline with the vendor) | Late after 2 business days (from internal redline) | None |
+| Engineering Redline | Closed | R07 | Vendor | Vendor revising redline | Engineering review (redline with the vendor) | Due 5 PM on business day 2, late from then (from internal redline) | None |
 | Engineering Redline | Canceled | R02 | Excluded | Cancelled | Off the route | No clock | None |
 | Engineering Approved | Not Started | R09 | Permitting | Submit permit | Ready to permit | Late after 7 days (from engineering approved) | Reopen for re-engineering |
 | Engineering Approved | Permit Submitted | R10 | Authority | Awaiting authority decision | Authority review | Late after 45 days (from time in this state) | Reopen for re-engineering |
-| Engineering Approved | Permit Rejected | R05 | Engineer | Permit rejected: send back with a redline | Engineering review (permit rejected, back with engineering) | Late after 2 business days (from time in this state) | Send back with a redline, Reopen for re-engineering |
+| Engineering Approved | Permit Rejected | R05 | Engineer | Permit rejected: send back with a redline | Engineering review (permit rejected, back with engineering) | Due 5 PM on business day 2, late from then (from time in this state) | Send back with a redline, Reopen for re-engineering |
 | Engineering Approved | Permit Approved | R11 | Permitting | Permit approved, awaiting issue | Permit issued (approved, awaiting issue) | Late after 14 days (from time in this state) | Reopen for re-engineering |
 | Engineering Approved | Permit Issued, as-builts not received | R13A | Vendor | GDBs and as-builts outstanding | GDBs and as-builts | Late after 60 days (from time in this state) | Reopen for re-engineering |
 | Engineering Approved | Permit Issued, as-builts received | R13 | Done | Permit issued | Complete | No clock | Reopen for re-engineering |
@@ -156,8 +156,8 @@ in construction -> as-builts received -> explicit closeout
 | Construction state | Whose move | What is needed | Route stop | Clock | Steps offered |
 |---|---|---|---|---|---|
 | In construction | Engineer | Construction in progress: record a field change or the as-built receipt | Construction | Late after 180 days | Record field change, Close out construction |
-| As-builts received, ready to close out | Engineer | As-builts received: confirm closeout | Construction (as-builts received, ready to close out) | Late after 5 business days | Record field change, Close out construction |
-| Field change in engineering review | Engineer | Review the field change | Engineering review (field change in engineering review) | Late after 2 business days | Complete engineering review |
+| As-builts received, ready to close out | Engineer | As-builts received: confirm closeout | Construction (as-builts received, ready to close out) | Due 5 PM on business day 5, late from then | Record field change, Close out construction |
+| Field change in engineering review | Engineer | Review the field change | Engineering review (field change in engineering review) | Due 5 PM on business day 2, late from then | Complete engineering review |
 | Supplement ready to file | Permitting | Submit the supplement for permitting | Ready to permit (supplement for an issued permit) | Late after 7 days | Record supplement submission |
 | Supplement with the permit authority | Authority | Awaiting authority decision on the supplement | Authority review (supplement for an issued permit) | Late after 45 days | Record supplement issued, Record supplement rejected |
 

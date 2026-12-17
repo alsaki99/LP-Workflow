@@ -12,7 +12,7 @@ from jinja2 import Environment, FileSystemLoader, select_autoescape
 
 from cadence.core.clock import BUSINESS_TZ
 from cadence.core.models import Event, User, WorkItem
-from cadence.format import fmt_age, fmt_date, fmt_datetime
+from cadence.format import fmt_age, fmt_date, fmt_datetime, fmt_due, fmt_due_at
 from cadence.rules.workitems import can_view_item, queue_for
 from cadence.services import DataView
 from cadence.workflow.management import latest_events, voided_decisions
@@ -26,7 +26,12 @@ _env = Environment(
     lstrip_blocks=True,
 )
 _env.filters.update(
-    date=fmt_date, datetime=fmt_datetime, age=fmt_age, urlq=lambda s: quote(s, safe="")
+    date=fmt_date,
+    datetime=fmt_datetime,
+    age=fmt_age,
+    due=fmt_due,
+    due_at=fmt_due_at,
+    urlq=lambda s: quote(s, safe=""),
 )
 
 

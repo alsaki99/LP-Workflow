@@ -70,7 +70,7 @@
         <p class="board-card-action">{{ w.action }}</p>
         <p class="sub">{{ w.market }}{% if w.municipality %}, {{ w.municipality }}{% endif %}</p>
         <p class="board-card-with">{{ court(w.court) }}{% if w.waiting_on and w.waiting_on != w.vendor and w.court != 'permitting' %} <span class="sub">{{ w.waiting_on }}</span>{% endif %}</p>
-        <p class="board-card-due">{% if w.due_on %}{% if w.is_stale %}<span class="stale-tag">{{ icon('clock') }}Late</span> since {{ w.due_on|short_date }}{% else %}Due {{ w.due_on|short_date }}{% endif %}{% elif w.is_stale %}<span class="stale-tag">{{ icon('clock') }}Late</span>{% else %}<span class="sub">No due date</span>{% endif %}</p>
+        <p class="board-card-due">{% if w.due_on %}{% if w.is_stale %}<span class="stale-tag">{{ icon('clock') }}Late</span> since {{ (w|due) if w.due_at else (w.due_on|short_date) }}{% else %}Due {{ (w|due) if w.due_at else (w.due_on|short_date) }}{% endif %}{% elif w.is_stale %}<span class="stale-tag">{{ icon('clock') }}Late</span>{% else %}<span class="sub">No due date</span>{% endif %}</p>
         {% if w.decision_sync == 'pending' or w.vendor_change == 'pending' or w.escalation_open %}
         <p class="board-card-tags">{% if w.decision_sync == 'pending' or w.vendor_change == 'pending' %}<span class="tag tag-sm">Waiting for Light Plan</span>{% endif %}{% if w.escalation_open %}<span class="tag tag-sm">Re-engineering</span>{% endif %}</p>
         {% endif %}
@@ -198,7 +198,7 @@
       <td class="col-id" data-label="Job ID">{{ jid(w.job_key, true, none, open_href) }}</td>
       <td data-label="Holder"><span>{{ court(w.court) }}{% if w.waiting_on and w.waiting_on != w.vendor and w.court != 'permitting' %}<span class="sub waiting-on">{{ w.waiting_on }}</span>{% endif %}</span></td>
       {% if f.engineer == all_id %}<td data-label="Engineer">{{ names.get(owner, owner) if owner != unassigned else 'Unassigned' }}</td>{% endif %}
-      <td class="nowrap" data-label="Due">{% if w.due_on %}{{ w.due_on|date }}{% else %}<span class="muted">No date</span>{% endif %}{% if w.is_stale %}<span class="stale-tag">{{ icon('clock') }}Late</span>{% endif %}</td>
+      <td class="nowrap" data-label="Due">{% if w.due_on %}{{ w|due }}{% else %}<span class="muted">No date</span>{% endif %}{% if w.is_stale %}<span class="stale-tag">{{ icon('clock') }}Late</span>{% endif %}</td>
       <td data-label="Next action"><strong>{{ w.action }}</strong></td>
       <td data-label="Change" class="wl-change">
         <a class="btn btn-sm" href="{{ to_board({'assign': w.job_key}) }}#assign-panel">{{ 'Assign' if owner == unassigned else 'Transfer' }}<span class="sr-only"> {{ w.project_title or w.job_key }}</span></a>

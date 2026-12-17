@@ -135,8 +135,13 @@ the daily Engineering Export Report.
 * **Filters by job ID part:** Project, Segment, Section and Permit letter filter any list (and its CSV and JSON).
   Case and leading zeros do not matter.
 * **Waiting on others** says who holds each item: the vendor, the permit authority for the town, or permitting.
-* **Ages:** engineer items and vendor redlines count business days and are late after 2 (team decision,
-  December 2026); other waits count calendar days. The page always says which.
+* **Ages and due times:** engineer items and vendor redlines count business days. The due time is 5 PM
+  (`business_day_ends` in `config/rules.yaml`, New York time) on the 2nd business day after the start date,
+  whatever the time of day it arrived: received Monday 12 PM, due Wednesday 5 PM; Friday 12 PM, due Tuesday
+  5 PM; a Saturday or Sunday receipt counts from that day, so it is due Tuesday 5 PM. A job is **late from the
+  due time**, not the day after (Wednesday 4:59 PM is not late, 5:00 PM is). Pages, emails and downloads show
+  "Due Wed 17 Dec, 5 PM". Other waits count calendar days and are late the day after their due date. The page
+  always says which.
 * **Moving through a queue:** open a job from a list, then use Previous and Next (or `j` and `k`). Back returns
   to the same tab, filters and page.
 * **Download CSV** on any list gives every row of the current filters, for a spreadsheet or a meeting.
@@ -158,7 +163,7 @@ the daily Engineering Export Report.
   Exceptions page as `DECISION_NOT_IN_EXPORT`.
 * **Decisions cannot be edited or deleted.** A mistake is corrected with a new decision. `cadence decisions
   verify` checks nothing was changed behind the app's back.
-* **A redline is due back 2 business days** after it is sent; after that it is late.
+* **A redline is due back at 5 PM on the 2nd business day** after it is sent, and is late from then.
 * **Vendor's forecast:** while the vendor holds a job, record the date the vendor gave. The job is late only
   after that date. Without one, the rule's usual limit applies.
 * **Note why it is here:** a reason from the list or your own words. The latest note shows on the list.
@@ -174,8 +179,8 @@ the daily Engineering Export Report.
   open job (with the engineer, the vendor, permitting or the permit authority), earliest due first. A column
   header shows the engineer's markets and a count by who holds the jobs, plus how many are late; each count opens
   that filtered list. A last "Unassigned" column appears when open jobs have no engineer. Filter by whose move,
-  market, or late only. A card's due date is the day the wait started plus the late threshold (business days where
-  the rule counts them); a vendor's forecast or a send-back's return date replaces it. The same numbers are at
+  market, or late only. A card's due time is the day the wait started plus the late threshold (business days where
+  the rule counts them, due at 5 PM); a vendor's forecast or a send-back's return date replaces it. The same numbers are at
   `/api/manager/board`.
 * **Priority One**: a manager (or admin) can set or clear it from a board card or the job page, with an optional
   short reason. Flagged jobs are listed first in the list, the board and the API (inside the flag, the usual order

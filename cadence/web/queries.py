@@ -12,7 +12,8 @@ from sqlalchemy.orm import Session
 
 from cadence.core.models import DQIssue, User, WorkItem
 from cadence.core.vocab import COURTS, ENG_STATUSES, NO_ENGINEER_FOR_MARKET, PERMIT_STATUSES
-from cadence.format import fmt_datetime
+from cadence.format import fmt_datetime, fmt_due_at
+from cadence.rules.aging import end_of_business
 from cadence.rules.config import AppConfig, IntakeRules
 from cadence.rules.stages import COMPLETE, FLAG_TEXT, STAGE_IDS, STAGES, StageInfo, route_for
 from cadence.rules.workitems import (
@@ -775,14 +776,21 @@ def workflow_detail(user: User, view: DataView, cfg: AppConfig, w: WorkItem, eff
                 for x in (
                     SYNC_LABELS.get(w.decision_sync or "")
                     if d.id == w.decision_id
-                    else ("Due back " + d.redline_due_on.isoformat() if d.redline_due_on else ""),
+                    else (
+                        "Due back "
+                        + fmt_due_at(end_of_business(d.redline_due_on, cfg.rules.business_day_ends))
+                        if d.redline_due_on
+                        else ""
+                    ),
                     f"Recorded by the engineer for an outside event. Responsible: {outside_party(d.action, w)}."
                     if d.via
                     else "",
                 )
                 if x
             ),
-            "due": d.redline_due_on,
+            "due": end_of_business(d.redline_due_on, cfg.rules.business_day_ends)
+            if d.redline_due_on
+            else None,
             "decision": True,
         }
         for d in history
@@ -1627,6 +1635,7 @@ def board_card(w: WorkItem) -> dict:
         "waiting_on": w.waiting_on,
         "vendor": w.vendor,
         "due_on": w.due_on,
+        "due_at": w.due_at,
         "is_stale": w.is_stale,
         "age_days": w.age_days,
         "age_unit": w.age_unit,

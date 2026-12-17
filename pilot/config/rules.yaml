@@ -12,6 +12,7 @@ version: 1
 default_stale_days: 30
 age_unit: calendar_days        # default; a rule can set its own age_unit (R04, R05, R07 do)
 holidays: []                   # ISO dates skipped by business-day ages. The team supplies the list
+business_day_ends: "17:00"      # a business-day clock is due at this time (New York) on its last day, and late from then
 emit_removed_events: true      # set false if the export turns out to be recent edits only
 intake:                        # recording deliveries and permit events by hand (docs/QUESTIONS.md)
   engineer_records_deliveries: true       # the job's responsible engineer may record a vendor receipt

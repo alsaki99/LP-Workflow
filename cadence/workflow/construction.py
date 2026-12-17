@@ -18,10 +18,15 @@ as-built receipt entered and dated after the cycle began, so an old receipt neve
 from __future__ import annotations
 
 from collections import defaultdict
-from datetime import date, datetime
+from datetime import date, datetime, time
 
 from cadence.core.clock import BUSINESS_TZ
-from cadence.rules.aging import business_days_between, due_date
+from cadence.rules.aging import (
+    DEFAULT_BUSINESS_DAY_ENDS,
+    business_days_between,
+    due_at,
+    due_date,
+)
 from cadence.rules.config import ConstructionRules
 from cadence.workflow.model import (
     AS_BUILTS,
@@ -321,6 +326,8 @@ def work_item_update(
     engineers: list[str],
     today: date,
     holidays: frozenset[date] = frozenset(),
+    now: datetime | None = None,
+    business_day_ends: time = DEFAULT_BUSINESS_DAY_ENDS,
 ) -> dict:
     """How an open construction state changes a job's work item: whose move it is, what is needed, the
     clock, and who holds it. `engineers` is the cycle's owner first (when still an eligible engineer),
@@ -336,6 +343,19 @@ def work_item_update(
         else max((today - rec.since).days, 0)
     )
     stage, flag = STAGE_OF[rec.state]
+    limit = due_at(
+        rec.since,
+        spec.stale_days,
+        age_unit=spec.age_unit,
+        holidays=holidays,
+        ends=business_day_ends,
+    )
+    if limit is not None:
+        late = (
+            now if now is not None else datetime.combine(today, time(0, 0), tzinfo=BUSINESS_TZ)
+        ) >= limit
+    else:
+        late = spec.stale_days is not None and days > spec.stale_days
     update: dict = {
         "court": court,
         "action": spec.action,
@@ -346,7 +366,8 @@ def work_item_update(
         "age_from": rec.since,
         "age_unit": spec.age_unit,
         "stale_days": spec.stale_days,
-        "is_stale": spec.stale_days is not None and days > spec.stale_days,
+        "is_stale": late,
+        "due_at": limit,
         "due_on": due_date(rec.since, spec.stale_days, age_unit=spec.age_unit, holidays=holidays),
         "stage": stage,
         "stage_flag": flag,

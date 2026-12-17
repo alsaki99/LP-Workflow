@@ -118,7 +118,7 @@
 {# The date a job is due, with a separate Late label when it is past due. #}
 {% macro due_info(w) -%}
 {% set d = w.redline_due or w.vendor_forecast or w.due_on %}
-<span class="due">{% if d %}{{ d|date }}{% else %}<span class="muted">No date</span>{% endif %}{% if w.is_stale %}<span class="stale-tag">{{ icon('flag') }}Late</span>{% endif %}</span>
+<span class="due">{% if w.due_at and not w.vendor_forecast %}{{ w|due }}{% elif d %}{{ d|date }}{% else %}<span class="muted">No date</span>{% endif %}{% if w.is_stale %}<span class="stale-tag">{{ icon('flag') }}Late</span>{% endif %}</span>
 {%- endmacro %}
 
 {# Previous and Next through the filtered list. In the review pane the links load in place. #}

@@ -11,7 +11,7 @@ from fastapi.templating import Jinja2Templates
 
 from cadence import __version__
 from cadence.core.vocab import COURT_LABELS, EXCEPTION_HELP
-from cadence.format import fmt_age, fmt_date, fmt_datetime
+from cadence.format import fmt_age, fmt_date, fmt_datetime, fmt_due, fmt_due_at
 from cadence.web.deps import AppContext, csrf_token
 
 HERE = Path(__file__).resolve().parent
@@ -21,6 +21,8 @@ templates.env.filters.update(
     short_date=lambda d: f"{d.day} {d:%b}",
     datetime=fmt_datetime,
     age=fmt_age,
+    due=fmt_due,
+    due_at=fmt_due_at,
     urlq=lambda s: quote(str(s), safe=""),
     court=lambda c: COURT_LABELS.get(c, c),
     dict_merge=lambda a, b: {**a, **b},

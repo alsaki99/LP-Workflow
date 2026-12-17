@@ -28,7 +28,7 @@ New since last import:
 Receipts and handoffs
 {% for row in activity %}
   {{ row.job.project_title or row.job.job_key }} — {{ row.label }}{% if row.reference %} ({{ row.reference }}){% endif %}
-  {% if row.received_at %}Received {{ row.received_at|datetime }}. {% endif %}Recorded {{ row.recorded_at|datetime }}. With {{ row.job.waiting_on or row.job.court }}{% if row.job.due_on %}, due {{ row.job.due_on|date }}{% endif %}.
+  {% if row.received_at %}Received {{ row.received_at|datetime }}. {% endif %}Recorded {{ row.recorded_at|datetime }}. With {{ row.job.waiting_on or row.job.court }}{% if row.job.due_on %}, due {{ row.job|due }}{% endif %}.
   {{ base_url }}/items/{{ row.job.job_key|urlq }}
 {% else %}
   No deliveries or handoffs were recorded in this period.
@@ -49,7 +49,7 @@ Your follow-ups
 
 {% if window %}Outstanding work{% else %}Oldest first:{% endif %}
 {% for w in actions %}
-  {{ w.job_key }}  {{ w.action }}  {{ w.age_days|age(w.age_is_at_least, w.age_unit == 'business_days') }}{% if w.is_stale %}  LATE{% endif %}{% if w.priority_one %}  Priority One{% endif %}{% if window and w.due_on %}, due {{ w.due_on|date }}{% endif %}
+  {{ w.job_key }}  {{ w.action }}  {{ w.age_days|age(w.age_is_at_least, w.age_unit == 'business_days') }}{% if w.is_stale %}  LATE{% endif %}{% if w.priority_one %}  Priority One{% endif %}{% if window and w.due_on %}, due {{ w|due }}{% endif %}
 
 {% endfor %}
 {% if more %}  ...and {{ more }} more: {{ base_url }}/

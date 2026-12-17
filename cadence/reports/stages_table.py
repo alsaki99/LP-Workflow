@@ -17,6 +17,7 @@ from cadence.core.vocab import (
     EXCEPTION_HELP,
     PERMIT_STATUSES,
 )
+from cadence.format import fmt_clock
 from cadence.rules.stages import COMPLETE, FLAG_TEXT, STAGES, stage_for
 from cadence.workflow.construction import STAGE_OF, STEPS_BY_STATE
 from cadence.workflow.logic import allowed_actions
@@ -35,9 +36,11 @@ def _clock(c, rules) -> str:
     if c.age_basis == "none":
         return "No clock"
     n = c.stale_days if c.stale_days is not None else rules.default_stale_days
-    unit = "business days" if (c.age_unit or rules.age_unit) == "business_days" else "days"
+    business = (c.age_unit or rules.age_unit) == "business_days"
     basis = BASIS_TEXT.get(c.age_basis, c.age_basis.removeprefix("field:").replace("_", " "))
-    return f"Late after {n} {unit} (from {basis})"
+    if business:
+        return f"Due {fmt_clock(rules.business_day_ends)} on business day {n}, late from then (from {basis})"
+    return f"Late after {n} days (from {basis})"
 
 
 def stage_rows(rules) -> list[dict]:
@@ -110,12 +113,12 @@ def construction_markdown(rules) -> str:
         spec = cons.states[state]
         stop, flag = STAGE_OF[state]
         stop_text = stop_label[stop] + (f" ({FLAG_TEXT[flag].lower()})" if flag else "")
-        clock = (
-            "No clock"
-            if spec.stale_days is None
-            else f"Late after {spec.stale_days} "
-            + ("business days" if spec.age_unit == "business_days" else "days")
-        )
+        if spec.stale_days is None:
+            clock = "No clock"
+        elif spec.age_unit == "business_days":
+            clock = f"Due {fmt_clock(rules.business_day_ends)} on business day {spec.stale_days}, late from then"
+        else:
+            clock = f"Late after {spec.stale_days} days"
         steps = ", ".join(CONSTRUCTION_LABELS[k] for k in STEPS_BY_STATE[state])
         body += (
             f"| {CONSTRUCTION_STATE_LABELS[state]} | {COURT_LABELS.get(spec.court, spec.court)} "

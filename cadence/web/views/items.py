@@ -16,7 +16,8 @@ from cadence.core.clock import BUSINESS_TZ
 from cadence.core.models import User
 from cadence.core.vocab import COURT_LABELS, EXCEPTION_CODES
 from cadence.files.samples import SAMPLE_LABELS
-from cadence.rules.aging import due_date
+from cadence.format import fmt_due, fmt_due_at
+from cadence.rules.aging import due_at, due_date, end_of_business
 from cadence.rules.config import AppConfig
 from cadence.rules.workitems import waiting_on
 from cadence.store import job_files
@@ -142,7 +143,7 @@ def _history_data(data: dict, params: dict) -> dict:
                 names.get(r["by"], r["by"]),
                 r.get("sub"),
                 r.get("detail"),
-                r.get("due"),
+                fmt_due_at(r.get("due")) if r.get("due") else None,
                 r.get("forecast"),
             )
         ],
@@ -195,7 +196,7 @@ def _job_export(data: dict, workflow_owned: bool):
         ("Age unit", w.age_unit),
         ("Late after (days)", w.stale_days),
         ("Late", w.is_stale),
-        ("Redline due", w.redline_due),
+        ("Redline due", fmt_due(w) if w.redline_due else None),
         ("Vendor forecast", w.vendor_forecast),
         ("Engineers", "; ".join(name for _, name in data["assignees"])),
         ("Watching engineers", "; ".join(name for _, name in data["watchers"])),
@@ -241,7 +242,7 @@ def _job_export(data: dict, workflow_owned: bool):
                     names.get(r["by"], r["by"]),
                     r.get("detail"),
                     r.get("sub"),
-                    r.get("due"),
+                    fmt_due_at(r.get("due")) if r.get("due") else None,
                     r.get("forecast"),
                 )
                 for r in data["timeline"]
@@ -366,7 +367,7 @@ class JobFormError:
     values: dict = field(default_factory=dict)  # what the person typed in a record form
 
 
-def review_due(cfg: AppConfig, eff, received_on: date) -> date | None:
+def review_due(cfg: AppConfig, eff, received_on: date) -> date | datetime | None:
     """When a review that started on `received_on` is due: rule R04's threshold from that day."""
     probe = eff.model_copy(
         update={"status": "Engineering Received", "engineering_received": received_on}
@@ -375,7 +376,13 @@ def review_due(cfg: AppConfig, eff, received_on: date) -> date | None:
     if c.stale_days is None:
         return None
     unit = c.age_unit or cfg.rules.age_unit
-    return due_date(received_on, c.stale_days, age_unit=unit, holidays=cfg.rules.holidays)
+    return due_at(
+        received_on,
+        c.stale_days,
+        age_unit=unit,
+        holidays=cfg.rules.holidays,
+        ends=cfg.rules.business_day_ends,
+    ) or due_date(received_on, c.stale_days, age_unit=unit, holidays=cfg.rules.holidays)
 
 
 def render_job_page(
@@ -442,7 +449,9 @@ def render_job_page(
         "back": back,
         "steps": steps,
         "decision_previews": _decision_previews(d, c.cfg, today, view.workflow_owned),
-        "redline_due_preview": redline_due(c.cfg, d["effective"], today),
+        "redline_due_preview": end_of_business(
+            redline_due(c.cfg, d["effective"], today), c.cfg.rules.business_day_ends
+        ),
         "today": today,
         "record": record_defaults(c, d, today),
         "file_groups": group_files(attached, removed),

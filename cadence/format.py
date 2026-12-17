@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import date, datetime
+from datetime import date, datetime, time
 
 
 def fmt_date(d: date | None) -> str:
@@ -25,3 +25,29 @@ def fmt_age(days: int | None, at_least: bool = False, business: bool = False) ->
     if business:
         unit = f"business {unit}"
     return f"{days}{'+' if at_least else ''} {unit}"
+
+
+def fmt_due_at(dt: datetime | None) -> str:
+    """A due moment for a sentence or a column: "Wed 17 Dec, 5 PM" ("Wed 17 Dec, 4:30 PM" if not on the hour)."""
+    if dt is None:
+        return "—"
+    if not isinstance(dt, datetime):
+        return fmt_date(dt)
+    hour = dt.hour % 12 or 12
+    clock = f"{hour} {dt:%p}" if dt.minute == 0 else f"{hour}:{dt:%M} {dt:%p}"
+    return f"{dt:%a} {dt.day} {dt:%b}, {clock}"
+
+
+def fmt_due(w) -> str:
+    """When a job is due. Business-day clocks carry a time; calendar clocks and forecasts are dates."""
+    at = getattr(w, "due_at", None)
+    if at is not None:
+        return fmt_due_at(at)
+    return fmt_date(getattr(w, "due_on", None))
+
+
+def fmt_clock(t: time) -> str:
+    """A time of day: "5 PM" or "4:30 PM"."""
+    hour = t.hour % 12 or 12
+    suffix = "AM" if t.hour < 12 else "PM"
+    return f"{hour} {suffix}" if t.minute == 0 else f"{hour}:{t.minute:02d} {suffix}"

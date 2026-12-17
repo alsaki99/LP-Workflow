@@ -7,7 +7,7 @@
     <tbody>
     {% for r in timeline %}
     <tr><td class="nowrap">{{ r.at|datetime }}</td><td><strong>{{ r.what }}</strong>{% if r.decision and r.sub and not r.due %}<div class="sub">{{ r.sub }}</div>{% endif %}</td><td>{{ names.get(r.by, r.by) }}</td>
-      <td>{% if r.forecast %}{{ r.forecast|date }}{% else %}{{ r.detail or 'No reason given' }}{% endif %}{% if r.due %}<div class="sub">Due back {{ r.due|date }}</div>{% elif r.sub and not r.decision %}<div class="sub">{{ r.sub }}</div>{% endif %}</td></tr>
+      <td>{% if r.forecast %}{{ r.forecast|date }}{% else %}{{ r.detail or 'No reason given' }}{% endif %}{% if r.due %}<div class="sub">Due back {{ r.due|due_at }}</div>{% elif r.sub and not r.decision %}<div class="sub">{{ r.sub }}</div>{% endif %}</td></tr>
     {% endfor %}
     </tbody></table></div>
 </section>

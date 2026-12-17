@@ -11,6 +11,7 @@ from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import RedirectResponse
 
 from cadence.core.models import User
+from cadence.format import fmt_due
 from cadence.rules.workitems import can_view_item
 from cadence.store import management
 from cadence.store import workflow as store
@@ -112,7 +113,7 @@ def followups(
                     r["data"]["owner"],
                     r["data"]["party"],
                     r["data"]["outcome"],
-                    r["job"].due_on,
+                    fmt_due(r["job"]),
                     r["data"].get("promise"),
                     r["data"].get("next_check"),
                     STATES[r["data"]["state"]],

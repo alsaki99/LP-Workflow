@@ -11,6 +11,7 @@ from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import RedirectResponse
 
 from cadence.core.models import User
+from cadence.format import fmt_due
 from cadence.web.deps import AppContext, check_csrf, ctx, require_role
 from cadence.web.queries import (
     BOARD_ALL,
@@ -116,7 +117,7 @@ def _export(request: Request, c: AppContext, f: BoardFilters, jobs):
                 w.waiting_on,
                 w.vendor,
                 w.action,
-                w.due_on,
+                fmt_due(w),
                 "Yes" if w.is_stale else "No",
                 "Yes" if w.priority_one else "No",
                 names.get(w.priority_by, w.priority_by) if w.priority_one else None,

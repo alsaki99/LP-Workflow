@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass, field
-from datetime import date
+from datetime import date, time
 from pathlib import Path
 from typing import Literal
 
@@ -209,10 +209,25 @@ class RulesHeader(BaseModel):
     default_stale_days: int = 30
     age_unit: Literal["calendar_days", "business_days"] = "calendar_days"
     holidays: list[date] = []
+    # When a business day ends (America/New_York, "HH:MM"). A business-day clock is due at this time on
+    # its last day and late from then on (docs/DECISIONS.md, 2026-12-17).
+    business_day_ends: str = "17:00"
     emit_removed_events: bool = True
     intake: IntakeRules = IntakeRules()
     construction: ConstructionRules = ConstructionRules()
     rules: list[dict]
+
+    @field_validator("business_day_ends")
+    @classmethod
+    def _ends(cls, v: str) -> str:
+        if not re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", str(v)):
+            raise ValueError('write the end of the business day as "HH:MM", for example "17:00"')
+        return str(v)
+
+    @property
+    def business_day_ends_time(self) -> time:
+        h, m = self.business_day_ends.split(":")
+        return time(int(h), int(m))
 
 
 def parse_rules(data: object) -> tuple[RulesHeader | None, list[RuleSpec], list[str]]:
