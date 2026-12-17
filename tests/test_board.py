@@ -195,7 +195,7 @@ def test_page_and_api_agree(client, app):
             assert f">{col['name']}</a>" in html
             shown = [k for k in col["cards"][:40]]
             for k in shown:
-                assert f"/items/{k['job_key'].replace('#', '%23')}?from=" in html
+                assert f'/items/{k["job_key"].replace("#", "%23")}?from=' in html
         assert len(re.findall(r'<li class="board-card[ "]', html)) == sum(
             min(len(col["cards"]), 40) for col in b["columns"]
         )

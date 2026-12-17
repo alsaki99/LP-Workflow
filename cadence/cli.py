@@ -1,9 +1,11 @@
 """Command line (handover chunks 3, 10, 13, 17, 18, 28, 29)."""
 
+
 import json
 import logging
 from datetime import date
 from pathlib import Path
+from typing import Optional  # noqa: UP035 - Typer 0.9 needs Optional, not X | None
 
 import typer
 
@@ -190,12 +192,12 @@ def queue_cmd(
         flag = " LATE" if w.is_stale else ""
         typer.echo(
             f"{w.job_key:<28} {w.action[:38]:<38} {w.market:<8} "
-            f"{fmt_age(w.age_days, w.age_is_at_least, w.age_unit == 'business_days'):>10}{flag}"
+            f"{fmt_age(w.age_days, w.age_is_at_least, w.age_unit == "business_days"):>10}{flag}"
         )
 
 
 @app.command("reconcile")
-def reconcile_cmd(out: Path | None = typer.Option(None, help="Also write CSV here")):
+def reconcile_cmd(out: Optional[Path] = typer.Option(None, help="Also write CSV here")):
     """Counts by court, action, market, rule and exception, for checking against the daily report."""
     from cadence.reports.reconcile import build_report
 
@@ -215,8 +217,8 @@ def reconcile_cmd(out: Path | None = typer.Option(None, help="Also write CSV her
 
 @digest_app.command("run")
 def digest_run(
-    on: str | None = typer.Option(None, "--date", help="YYYY-MM-DD, default today"),
-    user: str | None = typer.Option(None, "--user"),
+    on: Optional[str] = typer.Option(None, "--date", help="YYYY-MM-DD, default today"),
+    user: Optional[str] = typer.Option(None, "--user"),
     preview: bool = typer.Option(False, "--preview", help="Write files only; record nothing"),
     force: bool = typer.Option(False, "--force", help="Send again even if already sent today"),
 ):
@@ -276,7 +278,7 @@ def decisions_verify():
 
 @app.command("lp-updates")
 def lp_updates_cmd(
-    out: Path | None = typer.Option(None, help="Write the CSV here instead of printing it"),
+    out: Optional[Path] = typer.Option(None, help="Write the CSV here instead of printing it"),
 ):
     """Decisions Light Plan does not show yet, with the exact field changes (docs/LP_BOT.md)."""
     from cadence.web.queries import lp_update_rows

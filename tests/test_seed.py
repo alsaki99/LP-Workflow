@@ -229,7 +229,7 @@ def test_duplicate_rows_keep_unique_object_ids_and_follow_workflow_dedupe(built)
         else:
             assert job_id not in current
             for row in live:
-                assert current[f"{job_id}#{row['objectid']}"].objectid == row["objectid"]
+                assert current[f'{job_id}#{row["objectid"]}'].objectid == row["objectid"]
 
 
 def test_every_import_succeeds_and_the_history_has_movement(built):

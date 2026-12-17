@@ -243,9 +243,9 @@ def test_from_parameter_is_validated_too(client):
     key = keys(client, MANAGER, "court=engineer")[0]
     for bad in ("//evil.example", "https://evil.example/", "/admin/imports", "javascript:alert(1)"):
         html = as_user(client, MANAGER).get(f"/items/{enc(key)}?from={quote(bad, safe='')}").text
-        assert re.search(r'<p class="crumb"><a href="/(#row-\d+)?" class="back-results">', html), (
-            bad
-        )
+        assert re.search(
+            r'<p class="crumb"><a href="/(#row-\d+)?" class="back-results">', html
+        ), bad
 
 
 # ---- Previous and next walk the list you came from -------------------------------------------

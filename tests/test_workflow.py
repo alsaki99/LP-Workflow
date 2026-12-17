@@ -116,7 +116,7 @@ def test_reasons_file_is_checked():
     _, problems = parse_reasons({"reopen": "not a list"})
     assert problems
     assert parse_reasons(None) == (
-        {k: [] for k in ("on_list", "approve", "send_back", "reopen", "reassign")},
+        {k: [] for k in ("on_list", "approve", "send_back", "reopen", "reassign", "flag")},
         [],
     )
 

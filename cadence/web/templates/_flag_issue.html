@@ -1,0 +1,34 @@
+{% from "_macros.html" import icon %}
+{% if can_flag %}
+<section class="pane-section flag-issue" aria-labelledby="flag-h">
+  <details class="stage-option" name="job-stage-action" data-stage-action="flag">
+    <summary>
+      <span class="stage-option-icon">{{ icon('triangle-alert') }}</span>
+      <span class="stage-option-label"><strong id="flag-h">Flag an issue for my manager</strong><span>Something outside the normal stages. Changes nothing in Light Plan.</span></span>
+      <span class="stage-option-chevron">{{ icon('chevron-right') }}</span>
+    </summary>
+    <form class="act-card stage-form" method="post" action="/items/{{ w.job_key|urlq }}/flag">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <input type="hidden" name="request_id" value="{{ flag_request_id }}">
+      <input type="hidden" name="back" value="{{ back.url }}">
+      {% if pane %}<input type="hidden" name="pane" value="1">{% endif %}
+      <label for="flag-category{{ '-pane' if pane }}">Kind of issue
+        <select id="flag-category{{ '-pane' if pane }}" name="category" required>
+          <option value="">Choose a kind</option>
+          {% for r in reasons.get('flag', []) %}<option>{{ r }}</option>{% endfor %}
+          <option value="other">Other</option>
+        </select></label>
+      <label for="flag-detail{{ '-pane' if pane }}">What is the issue
+        <textarea id="flag-detail{{ '-pane' if pane }}" name="detail" rows="3" maxlength="1000" required></textarea></label>
+      <label for="flag-owner{{ '-pane' if pane }}">Manager
+        <select id="flag-owner{{ '-pane' if pane }}" name="owner" required>
+          {% for m in flag_managers %}<option value="{{ m.id }}">{{ m.name }}</option>{% endfor %}
+        </select></label>
+      <label for="flag-next{{ '-pane' if pane }}">Next check (optional)
+        <input id="flag-next{{ '-pane' if pane }}" type="date" name="next_check" min="{{ today.isoformat() }}"></label>
+      <button class="btn btn-primary" type="submit" data-once>Flag for my manager {{ icon('chevron-right') }}</button>
+    </form>
+  </details>
+  {% if job_flags %}<ul class="muted small">{% for e in job_flags %}<li>{{ e.context.category }}: {{ e.context.detail }}. {{ 'Resolved' if e.context.state == 'closed' else 'With ' ~ names.get(e.context.owner, e.context.owner) }}.</li>{% endfor %}</ul>{% endif %}
+</section>
+{% endif %}

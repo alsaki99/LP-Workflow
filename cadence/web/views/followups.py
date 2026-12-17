@@ -5,7 +5,7 @@ from __future__ import annotations
 import uuid
 from collections import Counter
 from datetime import date
-from urllib.parse import urlencode
+from urllib.parse import quote, urlencode
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import RedirectResponse
@@ -14,7 +14,7 @@ from cadence.core.models import User
 from cadence.rules.workitems import can_view_item
 from cadence.store import management
 from cadence.store import workflow as store
-from cadence.web.deps import AppContext, check_csrf, ctx, current_user, require_role
+from cadence.web.deps import AccessDenied, AppContext, check_csrf, ctx, current_user, require_role
 from cadence.web.queries import markets_of, page_number, paginate, responsible_engineer
 from cadence.web.rendering import render
 from cadence.web.reporting import (
@@ -31,6 +31,7 @@ from cadence.workflow.management import event_history, latest_events
 router = APIRouter(include_in_schema=False)
 FOLLOWUP_READER = require_role("engineer", "manager", "admin")
 KINDS = {
+    "flag": "Issue flagged by an engineer",
     "return": "Vendor return",
     "permit": "Permit response",
     "field": "Field or closeout issue",
@@ -221,6 +222,8 @@ def change(
                 if not manager and user.id != responsible_engineer(job):
                     raise HTTPException(403, "Only the assigned engineer can flag this job.")
                 owner = owner if manager else user.id
+                if kind == "flag":
+                    raise HTTPException(400, "Use Flag an issue on the job page for this.")
                 if (
                     kind not in KINDS
                     or not (outcome := store.clean_text(outcome))
@@ -303,3 +306,92 @@ def history(
             request_id=uuid.uuid4().hex,
         ),
     )
+
+
+# ---- an engineer flags something outside the normal stages for a manager ----------------------
+
+
+def _managers(c):
+    return sorted(
+        (u for u in c.cfg.users.users.values() if u.has_role("manager", "admin")),
+        key=lambda user: user.name,
+    )
+
+
+@router.post("/items/{job_key:path}/flag")
+def flag_issue(
+    request: Request,
+    job_key: str,
+    category: str = Form(""),
+    detail: str = Form(""),
+    owner: str = Form(""),
+    next_check: date | None = Form(None),
+    request_id: str = Form(""),
+    back: str = Form(""),
+    pane: str = Form(""),
+    csrf: str = Form(""),
+    user: User = Depends(current_user),
+    c: AppContext = Depends(ctx),
+):
+    """Flag something that does not fit the normal stages. It becomes a follow-up owned by a
+    manager. It changes nothing in Light Plan and is not a re-engineering reopen."""
+    check_csrf(request, csrf)
+    if not user.has_role("engineer"):
+        raise AccessDenied("Only engineers can flag an issue for a manager.")
+    if not request_id.isalnum() or len(request_id) > 64:
+        raise HTTPException(400, "Reload the job before flagging an issue.")
+    view = c.view()
+    job = view.by_key.get(job_key)
+    if job is None:
+        raise HTTPException(404)
+    if not _can_view(user, view, c.cfg, job):
+        raise AccessDenied("This job is in a market you are not assigned to.")
+    detail = store.clean_text(detail, 1000)
+    if category not in c.cfg.reasons.get("flag", []) and category != "other":
+        raise HTTPException(400, "Choose the kind of issue, or Other.")
+    if not detail:
+        raise HTTPException(400, "Describe the issue so the manager can act on it.")
+    if owner not in {u.id for u in _managers(c)}:
+        raise HTTPException(400, "Choose the manager to flag this for.")
+    if next_check is not None and next_check < c.clock.today():
+        raise HTTPException(400, "The next check date cannot be in the past.")
+    label = "Other" if category == "other" else category
+    data = dict(
+        job=job_key,
+        objectid=job.objectid,
+        kind="flag",
+        party=None,
+        owner=owner,
+        category=label,
+        detail=detail,
+        outcome=f"{label}: {detail}"[:1000],
+        revision=None,
+        promise=None,
+        next_check=next_check.isoformat() if next_check else None,
+        state="open",
+        misses=[],
+        note=None,
+    )
+    try:
+        with c.sessions.begin() as session:
+            store._lock(session)
+            if not management.repeated(session, request_id, "followup", request_id):
+                management.expect(session, "followup", request_id, 0)
+                management.append(
+                    session,
+                    "followup",
+                    request_id,
+                    "create",
+                    data,
+                    user.id,
+                    c.clock.now(),
+                    request_id,
+                )
+    except store.Conflict as exc:
+        raise HTTPException(409, "This flag was already saved.") from exc
+    url = f"/items/{quote(job_key, safe='')}?flagged=1"
+    if back.startswith("/") and not back.startswith("//"):
+        url += f"&from={quote(back, safe='')}"
+    if pane == "1":
+        url += "&pane=1"
+    return RedirectResponse(url, status_code=303)

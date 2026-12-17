@@ -435,7 +435,7 @@ def parse_kpis(data: object) -> tuple[dict, list[str]]:
     return out, problems
 
 
-REASON_PURPOSES = ("on_list", "approve", "send_back", "reopen", "reassign")
+REASON_PURPOSES = ("on_list", "approve", "send_back", "reopen", "reassign", "flag")
 
 
 def parse_reasons(data: object) -> tuple[dict[str, list[str]], list[str]]:

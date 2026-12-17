@@ -908,6 +908,14 @@ def workflow_detail(user: User, view: DataView, cfg: AppConfig, w: WorkItem, eff
         "seen_decision": history[0].id if history else "",
         "decision_history": history,
         "latest_markup_notes": latest_markup_notes,
+        "can_flag": user.has_role("engineer") and w.court not in ("excluded",),
+        "job_flags": [
+            e
+            for e in reversed(list(latest_events(view.records, "followup").values()))
+            if e.context.get("kind") == "flag"
+            and e.context["job"] == w.job_key
+            and e.context["objectid"] == w.objectid
+        ],
         "sync_labels": SYNC_LABELS,
         "can_forecast": acting and w.court == "vendor",
         "latest_delivery": next(
@@ -1434,6 +1442,7 @@ TODO_ACTIONABLE = (
     "no_owner",
     "intake_unmatched",
     "intake_check",
+    "flagged_issues",
 )
 
 
@@ -1491,7 +1500,17 @@ def manager_todo(view: DataView, cfg: AppConfig, today: date, *, market: str | N
         and by_key[d.job_key].decision_id == d.decision_id  # self-clears once the job moves on
         and by_key[d.job_key].court not in ("done", "excluded")
     ]
+    flagged_issues = [
+        {"e": e, "w": by_key[e.context["job"]]}
+        for e in reversed(list(latest_events(view.records, "followup").values()))
+        if e.context.get("kind") == "flag"
+        and e.context["state"] != "closed"
+        and e.context["job"] in by_key
+        and by_key[e.context["job"]].objectid == e.context["objectid"]
+        and (not market or by_key[e.context["job"]].market == market)
+    ]
     data = {
+        "flagged_issues": flagged_issues,
         "intake_unmatched": intake_unmatched,
         "intake_check": intake_check,
         "unassigned_engineer": unassigned_eng,

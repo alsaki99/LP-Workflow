@@ -120,6 +120,15 @@
   {% else %}<p class="muted">None.</p>{% endif %}
 </section>{% endif %}
 
+{% if selected_section in (none, 'flagged_issues') %}<section class="section" aria-labelledby="flagged-h">
+  <h2 id="flagged-h">Issues flagged by engineers <span class="count">{{ flagged_issues|length }}</span></h2>
+  <p class="muted">An engineer raised something outside the normal stages. Open it to respond or resolve it. Nothing here changes Light Plan.</p>
+  {% if flagged_issues %}
+  <ul class="todo-list">{% for r in flagged_issues[:limit] %}<li>{{ jid(r.w.job_key, true) }}, {{ r.e.context.outcome }} Flagged by {{ names.get(r.e.actor, r.e.actor) }} on {{ r.e.recorded_at|datetime }}{% if r.e.context.next_check %}, next check {{ r.e.context.next_check }}{% endif %}. <a href="/follow-ups/{{ r.e.subject }}">Open</a></li>{% endfor %}</ul>
+  {{ more(flagged_issues|length, limit) }}
+  {% else %}<p class="muted">None.</p>{% endif %}
+</section>{% endif %}
+
 {% if selected_section in (none, 'custom_reasons') %}<section class="section" aria-labelledby="cr-h">
   <h2 id="cr-h">Reasons people typed themselves</h2>
   <p class="muted">The last 90 days of "Other" reasons. Add common ones to <code>config/reasons.yaml</code> so they become a choice.</p>

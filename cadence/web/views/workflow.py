@@ -347,7 +347,7 @@ def download_file(
         data,
         media_type=row.content_type,
         headers={
-            "Content-Disposition": f'attachment; filename="{fallback}"; '
+            "Content-Disposition": f"attachment; filename=\"{fallback}\"; "
             f"filename*=UTF-8''{quote(row.original_name, safe='')}",
             "X-Content-Type-Options": "nosniff",
             "Cache-Control": "private, no-store",
@@ -1914,6 +1914,7 @@ TODO_SECTIONS = {
     "custom_reasons": "Custom reasons",
     "intake_unmatched": "Deliveries without a matching job",
     "intake_check": "Deliveries to check",
+    "flagged_issues": "Issues flagged by engineers",
 }
 
 
@@ -2020,6 +2021,23 @@ def _todo_entries(data, market_by_object, names):
                 f"{r['d'].reference}: " + "; ".join(FLAG_LABELS[f] for f in r["d"].flags),
                 None,
                 r["d"].recorded_at,
+                None,
+            ),
+        )
+    for r in data["flagged_issues"]:
+        e = r["e"]
+        yield (
+            "flagged_issues",
+            r,
+            (
+                r["w"].market,
+                r["w"].job_key,
+                r["w"].project_title,
+                names.get(e.actor, e.actor),
+                r["w"].vendor,
+                e.context["outcome"],
+                None,
+                e.recorded_at,
                 None,
             ),
         )

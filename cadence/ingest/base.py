@@ -77,9 +77,11 @@ class RawBatch:
 
 
 class SourceAdapter(Protocol):
-    def can_read(self, path: Path) -> bool: ...
+    def can_read(self, path: Path) -> bool:
+        ...
 
-    def read(self, path: Path) -> RawBatch: ...
+    def read(self, path: Path) -> RawBatch:
+        ...
 
 
 def sha256_of(path: Path) -> str:

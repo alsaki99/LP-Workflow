@@ -460,6 +460,12 @@ def render_job_page(
         "redline_due_preview": redline_due(c.cfg, d["effective"], today),
         "today": today,
         "record": record_defaults(c, d, today),
+        "flag_request_id": uuid.uuid4().hex,
+        "flag_managers": sorted(
+            (u for u in c.cfg.users.users.values() if u.has_role("manager", "admin")),
+            key=lambda u: u.name,
+        ),
+        "flag_saved": request.query_params.get("flagged") == "1",
         "file_groups": group_files(attached, removed, _markup_note_rounds(view, job_key)),
         "file_labels": job_files.SENT_LABELS,
         "demo_files": c.settings.auth_mode == "demo",

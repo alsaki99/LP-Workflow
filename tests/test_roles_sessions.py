@@ -41,9 +41,9 @@ def put_in_market(cfg, code, uid, role="engineers"):
     edit_config(
         cfg,
         "markets.yaml",
-        lambda d: (
-            next(m for m in d["markets"] if m["code"] == code).setdefault(role, []).append(uid)
-        ),
+        lambda d: next(m for m in d["markets"] if m["code"] == code)
+        .setdefault(role, [])
+        .append(uid),
     )
 
 
