@@ -30,7 +30,7 @@
   <aside class="workspace-sidebar" aria-label="Workspace">
     <div class="workspace-wordmark">
       {{ brand() }}
-      <span class="mobile-role">{{ user.roles|first|capitalize }}</span>
+      <span class="mobile-role">{{ user.role_label }}</span>
     </div>
     <details class="nav-disclosure" open>
       <summary>{{ icon('rows-3') }} Menu</summary>
@@ -91,7 +91,7 @@
     {% endif %}
     <div class="who">
       <span class="profile-mark" aria-hidden="true">{{ user.name[:1] }}</span>
-      <span class="who-identity"><span class="who-name">{{ user.name }}</span><span class="who-role">{{ user.roles|first|capitalize }}</span></span>
+      <span class="who-identity"><span class="who-name">{{ user.name }}</span><span class="who-role">{{ user.role_label }}</span></span>
       <form method="post" action="/logout" class="inline">
         <input type="hidden" name="csrf" value="{{ csrf }}">
         {% if demo_mode and work_item is defined %}<input type="hidden" name="job" value="{{ work_item.job_key }}">{% endif %}

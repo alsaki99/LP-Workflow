@@ -187,6 +187,15 @@ class WorkItem(BaseModel):
     construction_paused: bool = False  # recorded, but the job is on hold or cancelled
 
 
+_ROLE_LABELS = (  # highest first; an untitled manager and admin is shown as Admin
+    ("admin", "Admin"),
+    ("manager", "Manager"),
+    ("engineer", "Engineer"),
+    ("permitting", "Permitting"),
+    ("vendor", "Vendor"),
+)
+
+
 class User(BaseModel):
     """A person who can sign in."""
 
@@ -194,6 +203,24 @@ class User(BaseModel):
     name: str
     roles: list[str]
     vendor: str | None = None
+    title: str | None = None  # optional display title, e.g. "Director"
+
+    @property
+    def top_role(self) -> str | None:
+        """The highest role, which decides the group on the sign-in page."""
+        if self.title and self.has_role("manager"):
+            return "manager"
+        return next((r for r, _ in _ROLE_LABELS if r in self.roles), None)
+
+    @property
+    def role_label(self) -> str:
+        """What to call this person on screen: their title, else their highest role."""
+        if self.title:
+            return self.title
+        for role, label in _ROLE_LABELS:
+            if role in self.roles:
+                return label
+        return self.roles[0].capitalize() if self.roles else "Guest"
 
     def has_role(self, *roles: str) -> bool:
         return any(r in self.roles for r in roles)
