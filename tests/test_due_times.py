@@ -34,8 +34,10 @@ def review(received: date, clock: datetime, rules=RULES, cfg=None):
         (at(2026, 12, 14, 8), at(2026, 12, 16, 17)),
         (at(2026, 12, 14, 18, 30), at(2026, 12, 16, 17)),  # time of day does not matter
         (at(2026, 12, 18, 12), at(2026, 12, 22, 17)),  # Fri 12:00 -> Tue 17:00
-        (at(2026, 12, 19, 10), at(2026, 12, 22, 17)),  # Saturday counts from the day: Tue
-        (at(2026, 12, 20, 10), at(2026, 12, 22, 17)),  # Sunday too
+        (at(2026, 12, 18, 18), at(2026, 12, 22, 17)),  # Fri evening stays Fri -> Tue 17:00
+        (at(2026, 12, 19, 10), at(2026, 12, 23, 17)),  # Saturday rolls to Monday: Wed 17:00
+        (at(2026, 12, 20, 23), at(2026, 12, 23, 17)),  # Sunday 23:00 too
+        (at(2026, 12, 14, 7, 30), at(2026, 12, 16, 17)),  # early Monday: Wed 17:00
     ],
 )
 def test_review_is_due_at_five_on_the_second_business_day(cfg, received, due):
@@ -136,3 +138,22 @@ def test_late_counts_agree_at_the_boundary(cfg):
             business_day_ends=RULES.business_day_ends,
         )
         assert sum(w.is_stale for w in built) == sum(w.is_stale for w in out) == count
+
+
+def test_weekend_receipt_rolls_over_a_holiday_monday(cfg):
+    from cadence.rules.aging import add_business_days, business_days_between
+
+    hol = frozenset({date(2026, 12, 21)})
+    assert add_business_days(date(2026, 12, 19), 2, hol) == date(2026, 12, 24)  # Thu
+    assert business_days_between(date(2026, 12, 19), date(2026, 12, 21), hol) == 0
+    assert business_days_between(date(2026, 12, 19), date(2026, 12, 22), hol) == 0
+
+
+def test_weekend_receipt_lateness_and_age(cfg):
+    from cadence.rules.aging import business_days_between
+
+    sat = date(2026, 12, 19)
+    assert not review(sat, at(2026, 12, 23, 16, 59), cfg=cfg).is_stale
+    assert review(sat, at(2026, 12, 23, 17, 0), cfg=cfg).is_stale
+    assert business_days_between(sat, date(2026, 12, 21), frozenset()) == 0  # Monday
+    assert business_days_between(sat, date(2026, 12, 22), frozenset()) == 1

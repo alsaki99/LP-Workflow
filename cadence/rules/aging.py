@@ -20,8 +20,17 @@ class Age:
     issue: DQIssue | None = None
 
 
+def roll_to_business_day(d: date, holidays: frozenset[date] = frozenset()) -> date:
+    """d itself on a business day; otherwise the next business day (weekend or listed holiday)."""
+    while d.weekday() >= 5 or d in holidays:
+        d += timedelta(days=1)
+    return d
+
+
 def business_days_between(start: date, end: date, holidays: frozenset[date]) -> int:
-    """Weekdays after start up to and including end, skipping holidays."""
+    """Business days after start up to and including end. A start on a weekend or holiday counts from
+    the next business day, so a weekend receipt has waited 0 days on Monday."""
+    start = roll_to_business_day(start, holidays)
     if end <= start:
         return 0
     days = 0
@@ -34,8 +43,9 @@ def business_days_between(start: date, end: date, holidays: frozenset[date]) -> 
 
 
 def add_business_days(start: date, n: int, holidays: frozenset[date] = frozenset()) -> date:
-    """The date n working days after start (Saturday, Sunday and listed holidays skipped)."""
-    d = start
+    """The date n working days after start (Saturday, Sunday and listed holidays skipped). A start that
+    is not a business day rolls forward to the next one first (Saturday 2 days -> Wednesday)."""
+    d = roll_to_business_day(start, holidays)
     left = n
     while left > 0:
         d += timedelta(days=1)

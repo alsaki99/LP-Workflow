@@ -138,7 +138,7 @@ the daily Engineering Export Report.
 * **Ages and due times:** engineer items and vendor redlines count business days. The due time is 5 PM
   (`business_day_ends` in `config/rules.yaml`, New York time) on the 2nd business day after the start date,
   whatever the time of day it arrived: received Monday 12 PM, due Wednesday 5 PM; Friday 12 PM, due Tuesday
-  5 PM; a Saturday or Sunday receipt counts from that day, so it is due Tuesday 5 PM. A job is **late from the
+  5 PM; a weekend (or holiday) receipt counts from the next business day, so it is due Wednesday 5 PM. A job is **late from the
   due time**, not the day after (Wednesday 4:59 PM is not late, 5:00 PM is). Pages, emails and downloads show
   "Due Wed 17 Dec, 5 PM". Other waits count calendar days and are late the day after their due date. The page
   always says which.
