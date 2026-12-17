@@ -451,7 +451,8 @@ def parse_kpis(data: object) -> tuple[dict, list[str]]:
     return out, problems
 
 
-REASON_PURPOSES = ("on_list", "approve", "send_back", "reopen", "reassign", "flag")
+# `needs_manager` is not a form: it lists which `on_list` reasons put a job on the manager's To-do.
+REASON_PURPOSES = ("on_list", "approve", "send_back", "reopen", "reassign", "flag", "needs_manager")
 
 
 def parse_reasons(data: object) -> tuple[dict[str, list[str]], list[str]]:

@@ -1451,6 +1451,7 @@ def neighbours(
 
 TODO_LIMIT = 100
 TODO_ACTIONABLE = (
+    "needs_decision",
     "unassigned_engineer",
     "unassigned_permitting",
     "unlinked",
@@ -1525,7 +1526,17 @@ def manager_todo(view: DataView, cfg: AppConfig, today: date, *, market: str | N
         and by_key[e.context["job"]].objectid == e.context["objectid"]
         and (not market or by_key[e.context["job"]].market == market)
     ]
+    asks = set(cfg.reasons.get("needs_manager", []))
+    latest_note = {n.job_key: n for n in sorted(view.records.notes, key=lambda n: n.id)}
+    needs_decision = [
+        {"w": w, "note": latest_note[w.job_key]}
+        for w in sort_queue(open_items)
+        if w.latest_note_reason in asks
+        and w.job_key in latest_note
+        and (not market or w.market == market)
+    ]
     data = {
+        "needs_decision": needs_decision,
         "flagged_issues": flagged_issues,
         "intake_unmatched": intake_unmatched,
         "intake_check": intake_check,

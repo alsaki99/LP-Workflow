@@ -601,6 +601,7 @@ def finish(
         if n is not None:
             update["note"] = n.text
             update["note_by"] = n.written_by
+            update["latest_note_reason"] = n.reason_code
         if dec is not None:
             d, state = dec
             update.update(

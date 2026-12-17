@@ -140,6 +140,8 @@ class WorkItem(BaseModel):
     age_from: date | None
     is_stale: bool
     stale_days: int | None
+    # Business days since the current wait started (a weekend start counts from Monday).
+    waited_business_days: int | None = None
     due_on: date | None = None  # the day it is due (calendar clocks: late once today is after it)
     due_at: datetime | None = (
         None  # business-day clocks: the end of that day; late once now reaches it
@@ -161,6 +163,7 @@ class WorkItem(BaseModel):
     redline_due: date | None = None  # a send-back's return date (2 business days)
     note: str | None = None  # the latest note on why it is on a list
     note_by: str | None = None
+    latest_note_reason: str | None = None  # the reason picked from the list on the latest note
     decision_id: int | None = None  # the latest decision made in LP-Workflow
     decision_action: str | None = None
     decision_sync: str | None = None  # pending | confirmed | contradicted

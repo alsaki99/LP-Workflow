@@ -1903,6 +1903,7 @@ def lp_updates(
 
 
 TODO_SECTIONS = {
+    "needs_decision": "Waiting on you",
     "unassigned_engineer": "Unassigned engineering",
     "unassigned_permitting": "Unassigned permitting",
     "unlinked": "Unlinked markets",
@@ -1918,7 +1919,57 @@ TODO_SECTIONS = {
 }
 
 
+# Sections in the order a manager should look at them. "Waiting on you" is the engineers' own
+# asks (a note whose reason is configured under needs_manager, and flagged issues).
+TODO_ORDER = (
+    "needs_decision",
+    "flagged_issues",
+    "contradicted",
+    "no_owner",
+    "unassigned_engineer",
+    "unassigned_permitting",
+    "intake_unmatched",
+    "intake_check",
+    "unlinked",
+    "late_no_note",
+    "vendor_waiting",
+    "cover_ending",
+    "custom_reasons",
+)
+
+
+def todo_layout(groups: dict, selected: str | None) -> tuple[list[str], list[str]]:
+    """The sections to draw (those with something in them, most urgent first) and the names of the
+    empty ones. Flagged issues are drawn inside "Waiting on you", so they share its slot."""
+    if selected:
+        shown = "needs_decision" if selected == "flagged_issues" else selected
+        return [shown], []
+    full = [k for k in TODO_ORDER if groups.get(k)]
+    order = [k for k in full if k != "flagged_issues"]
+    if "flagged_issues" in full and "needs_decision" not in order:
+        order.insert(0, "needs_decision")
+    empty = [TODO_SECTIONS[k] for k in TODO_ORDER if k not in full and k != "flagged_issues"]
+    return order, empty
+
+
 def _todo_entries(data, market_by_object, names):
+    for r in data["needs_decision"]:
+        n = r["note"]
+        yield (
+            "needs_decision",
+            r,
+            (
+                r["w"].market,
+                r["w"].job_key,
+                r["w"].project_title,
+                names.get(n.written_by, n.written_by),
+                r["w"].vendor,
+                n.text,
+                r["w"].age_days,
+                n.written_at,
+                None,
+            ),
+        )
     for key in ("unassigned_engineer", "unassigned_permitting", "late_no_note", "vendor_waiting"):
         for w in data[key]:
             yield (
@@ -2104,6 +2155,7 @@ def todo_page(
             for w in groups[key]
         }
         objectids.update(row["w"].objectid for row in groups["no_owner"])
+        objectids.update(row["w"].objectid for row in groups["needs_decision"])
         objectids.update(row["w"].objectid for row in groups["intake_check"])
         objectids.update(row["objectid"] for row in groups["contradicted"])
         return light_plan_csv(
@@ -2126,11 +2178,14 @@ def todo_page(
             ),
             exported,
         )
+    order, empty = todo_layout(groups, params.get("section"))
     return render(
         request,
         "todo.html",
         groups
         | {
+            "todo_order": order,
+            "todo_empty": empty,
             "limit": data["limit"],
             "actionable": sum(len(groups[key]) for key in TODO_ACTIONABLE),
             "selected_section": params.get("section"),
