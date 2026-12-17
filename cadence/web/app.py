@@ -12,6 +12,7 @@ from fastapi.exception_handlers import http_exception_handler, request_validatio
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
+from sqlalchemy.exc import DBAPIError
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.middleware.gzip import GZipMiddleware
@@ -22,8 +23,6 @@ from cadence.core.clock import Clock, SystemClock
 from cadence.files import make_file_store
 from cadence.services import ConfigProvider, Reader
 from cadence.settings import Settings, get_settings
-from sqlalchemy.exc import DBAPIError
-
 from cadence.store.db import create_all, make_engine, make_session_factory, schema_is_behind
 from cadence.web import rendering as _rendering
 from cadence.web.auth import (

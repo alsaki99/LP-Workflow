@@ -548,6 +548,9 @@ def item_detail(s: Session, user: User, view: DataView, cfg: AppConfig, job_key:
         "why": wc.explain(view.construction[job_key])
         if w.rule_id and w.rule_id.startswith("C-") and job_key in view.construction
         else cfg.rules.explain(eff, cls),
+        "why_plain": wc.explain(view.construction[job_key])
+        if w.rule_id and w.rule_id.startswith("C-") and job_key in view.construction
+        else cfg.rules.explain(eff, cls, plain=True),
         "age_basis_text": basis_text,
         "assignees": [(uid, _name(cfg, uid)) for uid in w.assignees],
         "watchers": [(uid, _name(cfg, uid)) for uid in w.watchers],

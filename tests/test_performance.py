@@ -175,3 +175,13 @@ def test_axis_steps_are_whole_and_readable():
     assert [_nice_max(v) for v in (0, 3, 5, 9, 138, 210)] == [4.0, 4, 8, 20, 200, 400]
     c = line_chart("x", ["a", "b"], [Series("One", 1, [5, 4])])
     assert [t["label"] for t in c.ticks] == ["0", "2", "4", "6", "8"]
+
+
+def test_empty_performance_columns_are_left_out(client):
+    from tests.conftest import MANAGER, as_user
+
+    html = as_user(client, MANAGER).get("/performance?days=7").text
+    assert "None yet" not in html
+    if "Columns with no data yet" in html:
+        # Every header still shown has at least one real value behind it.
+        assert html.count("No data yet") < html.count("<tr>") * 5

@@ -1,8 +1,8 @@
 {% extends "base.html" %}
 {% from "_macros.html" import icon, report_tools %}
 {% block title %}Team performance{% endblock %}
-{% macro pct(v) %}{% if v is none %}<span class="muted">None yet</span>{% else %}{{ (v * 100)|round|int }}%{% endif %}{% endmacro %}
-{% macro days_(v) %}{% if v is none %}<span class="muted">None yet</span>{% else %}{{ '%g'|format(v|round(1)) }}{% endif %}{% endmacro %}
+{% macro pct(v) %}{% if v is none %}<span class="muted">No data yet</span>{% else %}{{ (v * 100)|round|int }}%{% endif %}{% endmacro %}
+{% macro days_(v) %}{% if v is none %}<span class="muted">No data yet</span>{% else %}{{ '%g'|format(v|round(1)) }}{% endif %}{% endmacro %}
 {% macro review_detail(week, slot) -%}
 /performance/weekly?{{ urlencode(week|dict_merge({'metric': 'approved' if slot == 1 else 'returned'})) }}
 {%- endmacro %}
@@ -52,26 +52,35 @@
 <section class="section" aria-labelledby="eng-h">
   <h2 id="eng-h">Engineers</h2>
   <p class="muted">Decisions are counted when made, in LP Flow or seen in an export. Median days: business days from received to decision (target {{ targets.review_days }}). Permit rejected later: of their approvals that reached a permit decision, the share the authority rejected. Reopened: of their approvals, the share sent back for re-engineering.</p>
+  {# A column with nothing in it for anyone is left out; the note below says so. #}
+  {% set has = {
+    'median': engineers|rejectattr('median_days', 'none')|list|length > 0,
+    'within': engineers|rejectattr('within_rate', 'none')|list|length > 0,
+    'sent': engineers|rejectattr('send_back_rate', 'none')|list|length > 0,
+    'permit': engineers|rejectattr('permit_rejection_rate', 'none')|list|length > 0,
+    'reopen': engineers|rejectattr('reengineering_rate', 'none')|list|length > 0 } %}
   {% if engineers %}<div class="table-wrap" tabindex="0" role="region" aria-label="Engineer KPIs"><table class="grid stack">
     <thead><tr>
-      <th scope="col">Engineer</th><th scope="col" class="num">Decisions</th><th scope="col" class="num">Median days</th>
-      <th scope="col" class="num">Within {{ targets.review_days }} days</th><th scope="col" class="num">Sent back</th>
-      <th scope="col" class="num">Permit rejected later</th><th scope="col" class="num">Reopened</th>
+      <th scope="col">Engineer</th><th scope="col" class="num">Decisions</th>{% if has.median %}<th scope="col" class="num">Median days</th>{% endif %}
+      {% if has.within %}<th scope="col" class="num">Within {{ targets.review_days }} days</th>{% endif %}{% if has.sent %}<th scope="col" class="num">Sent back</th>{% endif %}
+      {% if has.permit %}<th scope="col" class="num">Permit rejected later</th>{% endif %}{% if has.reopen %}<th scope="col" class="num">Reopened</th>{% endif %}
       <th scope="col" class="num">Open now</th><th scope="col" class="num">Late now</th>
     </tr></thead>
     <tbody>{% for e in engineers %}
     <tr>
       <td class="nowrap" data-label="Engineer"><a href="/?{{ urlencode({'engineer': e.id}) }}">{{ e.name }}</a></td>
       <td class="num" data-label="Decisions"><span>{{ e.reviews }}{% if e.reviews %}<span class="sub waiting-on nowrap">{{ e.approved }} approved</span><span class="sub waiting-on nowrap">{{ e.sent_back }} sent back</span>{% endif %}</span></td>
-      <td class="num" data-label="Median days">{{ days_(e.median_days) }}</td>
-      <td class="num" data-label="Within {{ targets.review_days }} days">{{ pct(e.within_rate) }}</td>
-      <td class="num" data-label="Sent back">{{ pct(e.send_back_rate) }}</td>
-      <td class="num" data-label="Permit rejected later"><span>{{ pct(e.permit_rejection_rate) }}{% if e.permit_decided %}<span class="sub waiting-on">{{ e.permit_rejected }} of {{ e.permit_decided }} permits</span>{% endif %}</span></td>
-      <td class="num" data-label="Reopened">{{ pct(e.reengineering_rate) }}</td>
+      {% if has.median %}<td class="num" data-label="Median days">{{ days_(e.median_days) }}</td>{% endif %}
+      {% if has.within %}<td class="num" data-label="Within {{ targets.review_days }} days">{{ pct(e.within_rate) }}</td>{% endif %}
+      {% if has.sent %}<td class="num" data-label="Sent back">{{ pct(e.send_back_rate) }}</td>{% endif %}
+      {% if has.permit %}<td class="num" data-label="Permit rejected later"><span>{{ pct(e.permit_rejection_rate) }}{% if e.permit_decided %}<span class="sub waiting-on">{{ e.permit_rejected }} of {{ e.permit_decided }} permits</span>{% endif %}</span></td>{% endif %}
+      {% if has.reopen %}<td class="num" data-label="Reopened">{{ pct(e.reengineering_rate) }}</td>{% endif %}
       <td class="num" data-label="Open now">{{ e.open }}</td>
       <td class="num" data-label="Late now">{% if e.late %}<a href="/?{{ urlencode({'engineer': e.id, 'stale': 'only'}) }}">{{ e.late }}</a>{% else %}0{% endif %}</td>
     </tr>{% endfor %}</tbody>
-  </table></div>{% else %}<p class="muted">No engineers match these filters.</p>{% endif %}
+  </table></div>
+  {% if not (has.median and has.within and has.sent and has.permit and has.reopen) %}<p class="muted small">Columns with no data yet in this period are left out.</p>{% endif %}
+  {% else %}<p class="muted">No engineers match these filters.</p>{% endif %}
 </section>
 {% endif %}
 
@@ -79,20 +88,26 @@
 <section class="section" aria-labelledby="ven-h">
   <h2 id="ven-h">Vendors</h2>
   <p class="muted">Redlines are due back in {{ targets.return_days }} business days. "Met their own date" counts jobs where the vendor gave a forecast in LP Flow.</p>
+  {% set vhas = {
+    'sent': vendors|rejectattr('send_back_rate', 'none')|list|length > 0,
+    'median': vendors|rejectattr('median_return_days', 'none')|list|length > 0,
+    'ontime': vendors|rejectattr('on_time_rate', 'none')|list|length > 0,
+    'own': vendors|rejectattr('forecast_rate', 'none')|list|length > 0 } %}
   {% if vendors %}
   <div class="table-wrap" tabindex="0" role="region" aria-label="Vendor KPIs"><table class="grid stack">
-    <thead><tr><th scope="col">Vendor</th><th scope="col" class="num">Jobs with them now</th><th scope="col" class="num">Submissions decided</th><th scope="col" class="num">Sent back</th><th scope="col" class="num">Median days to return a redline</th><th scope="col" class="num">Returned within {{ targets.return_days }} days</th><th scope="col" class="num">Met their own date</th></tr></thead>
+    <thead><tr><th scope="col">Vendor</th><th scope="col" class="num">Jobs with them now</th><th scope="col" class="num">Submissions decided</th>{% if vhas.sent %}<th scope="col" class="num">Sent back</th>{% endif %}{% if vhas.median %}<th scope="col" class="num">Median days to return a redline</th>{% endif %}{% if vhas.ontime %}<th scope="col" class="num">Returned within {{ targets.return_days }} days</th>{% endif %}{% if vhas.own %}<th scope="col" class="num">Met their own date</th>{% endif %}</tr></thead>
     <tbody>{% for v in vendors %}
     <tr>
       <td data-label="Vendor"><a href="/?{{ urlencode({'court': 'vendor', 'vendor': v.vendor}) }}">{{ v.vendor }}</a></td>
       <td class="num" data-label="With them now">{{ v.holding }}</td>
       <td class="num" data-label="Decided">{{ v.reviews }}</td>
-      <td class="num" data-label="Sent back">{{ pct(v.send_back_rate) }}</td>
-      <td class="num" data-label="Median return">{{ days_(v.median_return_days) }}</td>
-      <td class="num" data-label="On time">{{ pct(v.on_time_rate) }}</td>
-      <td class="num" data-label="Met own date">{{ pct(v.forecast_rate) }}</td>
+      {% if vhas.sent %}<td class="num" data-label="Sent back">{{ pct(v.send_back_rate) }}</td>{% endif %}
+      {% if vhas.median %}<td class="num" data-label="Median return">{{ days_(v.median_return_days) }}</td>{% endif %}
+      {% if vhas.ontime %}<td class="num" data-label="On time">{{ pct(v.on_time_rate) }}</td>{% endif %}
+      {% if vhas.own %}<td class="num" data-label="Met own date">{{ pct(v.forecast_rate) }}</td>{% endif %}
     </tr>{% endfor %}</tbody>
   </table></div>
+  {% if not (vhas.sent and vhas.median and vhas.ontime and vhas.own) %}<p class="muted small">Columns with no data yet in this period are left out.</p>{% endif %}
   {% else %}<p class="muted">No vendor activity in this period.</p>{% endif %}
 </section>
 {% endif %}

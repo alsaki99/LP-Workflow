@@ -239,6 +239,9 @@ def test_item_page(client):
     key = as_user(client, ENGINEER).get("/api/queue").json()["items"][0]["job_key"]
     html = page(client, ENGINEER, f"/items/{quote(key, safe='')}").text
     assert key in text_of(html) and "rule R0" in html and '<details class="fold">' in html
+    # The rule code is a tooltip, not the explanation: people read the plain sentence.
+    visible = text_of(html)
+    assert "so it is with the engineer" in visible and "R04" not in visible
     assert "Engineering notes" in html and "Key dates" in html and "Revisions" in html
     assert "Where it is on the route" in html and 'aria-current="step"' in html
     assert html.count("<h1") == 1  # one page heading: the job ID in the title block
