@@ -455,7 +455,14 @@ def render_job_page(
     with c.sessions() as s:
         attached, removed = job_files.list_files(s, job_key)
     done = request.query_params.get("done", "")
+    removed_ids = set(removed)
+    latest_file = max(
+        (f for f in attached if f.direction == job_files.INCOMING and f.id not in removed_ids),
+        key=lambda f: f.id,
+        default=None,
+    )
     extra = {
+        "latest_file": latest_file,
         "pane": pane,
         "done": done if done in DONE_ACTIONS else "",
         "after": request.query_params.get("after", "") if done in DONE_ACTIONS else "",

@@ -5,6 +5,12 @@ from __future__ import annotations
 from datetime import date, datetime, time
 
 
+def pluralise(n: int | None, singular: str, plural: str | None = None) -> str:
+    """ "1 job", "3 jobs", "0 jobs". Pass the plural for irregular words."""
+    n = int(n or 0)
+    return f"{n} {singular if n == 1 else (plural or singular + 's')}"
+
+
 def fmt_date(d: date | None) -> str:
     if d is None:
         return "—"

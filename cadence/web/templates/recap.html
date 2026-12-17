@@ -2,13 +2,27 @@
 {% from "_macros.html" import jid, pager, report_tools %}
 {% block title %}End-of-day recap{% endblock %}
 {% block content %}
-<div class="page-head"><div><a href="/queue">Back to your queue</a><h1>End-of-day recap</h1><p>{{ start|datetime }} through {{ end|datetime }} Eastern time</p></div></div>
-{{ report_tools([('day', 'Reporting day', 'date')], params, workbook_label='Download recap (Excel)', path='/recap') }}
-<p>{{ total }} recorded events</p>
+<div class="page-head"><div><a href="{{ '/manager' if seeing_all else '/queue' }}">Back to {{ 'the manager page' if seeing_all else 'your queue' }}</a><h1>End-of-day recap{% if who and seeing_all %}: {{ who.name }}{% elif team is not none %}: whole team{% endif %}</h1><p><strong>{{ title }}</strong>. {{ start|datetime }} through {{ end|datetime }} Eastern time.</p></div></div>
+<nav class="tabs" aria-label="Recap windows"><a href="{{ previous_link }}">Previous window ({{ previous_label }})</a>{% if next_link %}<a href="{{ next_link }}">Next window ({{ next_label }})</a>{% endif %}{% if team_link %}<a href="{{ team_link }}">Whole team</a>{% endif %}</nav>
+{% if seeing_all %}
+<form class="filters" method="get" action="/recap" aria-label="Choose an engineer">
+  {% if params.get('day') %}<input type="hidden" name="day" value="{{ params['day'] }}">{% endif %}
+  <label for="recap-engineer"><span>Engineer</span><select id="recap-engineer" name="engineer"><option value="">Whole team</option>{% for e in engineers %}<option value="{{ e.id }}"{% if who and who.id == e.id %} selected{% endif %}>{{ e.name }}</option>{% endfor %}</select></label>
+  <div class="filter-actions"><button type="submit" class="btn btn-primary">Show recap</button></div>
+</form>
+{% endif %}
+{{ report_tools([('day', 'Reporting day', 'date')], params, keep=({'engineer': who.id} if who and seeing_all else {}), workbook_label='Download recap (Excel)', path='/recap') }}
+<p>{{ total|count_of('recorded event') }}</p>
+{% if team is not none %}
+<div class="table-wrap" tabindex="0" role="region" aria-label="Recorded events per engineer"><table class="grid stack">
+<thead><tr><th scope="col">Engineer</th><th scope="col">Recorded events</th></tr></thead>
+<tbody>{% for t in team %}<tr><td data-label="Engineer"><a href="/recap?{{ urlencode(({'day': params['day']} if params.get('day') else {}) | dict_merge({'engineer': t.engineer.id})) }}">{{ t.engineer.name }}</a></td><td data-label="Recorded events">{{ t.rows|length }}</td></tr>{% endfor %}</tbody>
+</table></div>
+{% endif %}
 {% if rows %}
 <div class="table-wrap" tabindex="0" role="region" aria-label="Recap activity"><table class="grid stack">
-<thead><tr><th scope="col">Job</th><th scope="col">Event</th><th scope="col">Reference</th><th scope="col">Received</th><th scope="col">Recorded</th></tr></thead>
-<tbody>{% for row in rows %}<tr><td data-label="Job">{{ jid(row.job.job_key, true) }}</td><td data-label="Event">{{ row.label }}</td><td data-label="Reference">{{ row.reference or '—' }}</td><td data-label="Received">{{ row.received_at|datetime if row.received_at else '—' }}</td><td data-label="Recorded">{{ row.recorded_at|datetime }}</td></tr>{% endfor %}</tbody>
+<thead><tr>{% if team is not none %}<th scope="col">Engineer</th>{% endif %}<th scope="col">Job</th><th scope="col">Event</th><th scope="col">Reference</th><th scope="col">Received</th><th scope="col">Recorded</th></tr></thead>
+<tbody>{% for row in rows %}<tr>{% if team is not none %}<td data-label="Engineer">{{ row.engineer.name }}</td>{% endif %}<td data-label="Job">{{ jid(row.job.job_key, true) }}</td><td data-label="Event">{{ row.label }}</td><td data-label="Reference">{{ row.reference or '—' }}</td><td data-label="Received">{{ row.received_at|datetime if row.received_at else '—' }}</td><td data-label="Recorded">{{ row.recorded_at|datetime }}</td></tr>{% endfor %}</tbody>
 </table></div>
 {{ pager(page, pages, params) }}
 {% endif %}

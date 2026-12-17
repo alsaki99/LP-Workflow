@@ -38,7 +38,7 @@
         <div class="nav-group">
           <span class="nav-label">Work</span>
           {% if user.has_role('engineer', 'permitting', 'vendor') %}{{ nav_link('/queue' if demo_mode else '/', 'My list', 'list-checks', nav == '/queue' or (nav == '/' and (not demo_mode or request.url.query))) }}{% endif %}
-          {% if workflow_owned and user.has_role('engineer') %}{{ nav_link('/recap', 'End-of-day recap', 'clock', nav == '/recap') }}{% endif %}
+          {% if workflow_owned and user.has_role('engineer', 'manager', 'admin') %}{{ nav_link('/recap', 'End-of-day recap', 'clock', nav == '/recap') }}{% endif %}
           {% if user.has_role('engineer', 'manager', 'admin') %}{{ nav_link('/reengineering', 'Re-engineering', 'pencil-ruler', nav == '/reengineering') }}{% endif %}
         </div>
         {% if user.sees_everything %}
