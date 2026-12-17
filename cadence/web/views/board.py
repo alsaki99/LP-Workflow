@@ -1,5 +1,6 @@
-"""GET /board: compare every engineer's workload, open the jobs behind any count, and hand a job
-to someone else without leaving the page. The column board is a secondary view (?view=columns)."""
+"""GET /board: one lane per engineer showing what each is reviewing now. Every count opens the
+jobs behind it, and the comparison table (?view=comparison) shows the same numbers side by side.
+A job can be handed to someone else from its card. (?view=columns, the old name, is the board.)"""
 
 from __future__ import annotations
 
@@ -18,13 +19,14 @@ from cadence.web.queries import (
     BOARD_CARD_LIMIT,
     BOARD_COURTS,
     BOARD_UNASSIGNED,
+    BOARD_WAITING_LIMIT,
     METRIC_HELP,
     METRIC_LABELS,
     BoardFilters,
     board_jobs,
+    board_lanes,
     board_owner,
     clean_engineer,
-    engineer_board,
     paginate,
     workload,
 )
@@ -147,6 +149,7 @@ def _render_board(
     *,
     assign: str = "",
     to: str = "",
+    lane: str = "",
     error: str = "",
     form: dict | None = None,
     status: int = 200,
@@ -160,6 +163,7 @@ def _render_board(
         "courts": BOARD_COURTS,
         "court_labels": COURT_LABELS,
         "card_limit": BOARD_CARD_LIMIT,
+        "waiting_limit": BOARD_WAITING_LIMIT,
         "metric_labels": METRIC_LABELS,
         "metric_help": METRIC_HELP,
         "names": names,
@@ -167,10 +171,21 @@ def _render_board(
         "unassigned": BOARD_UNASSIGNED,
         "all_id": BOARD_ALL,
     }
-    if f.view == "columns":
-        board = engineer_board(view, c.cfg, f.court, f.market, f.late, f.priority, f.q)
-        ctx_["board"] = board
-        ctx_["here"] = "/board" + (f"?{urlencode(f.as_query())}" if f.as_query() else "")
+    here = "/board" + (f"?{urlencode(f.as_query())}" if f.as_query() else "")
+    if f.view == "board" and not f.engineer:
+        data = board_lanes(view, c.cfg, f)
+        ids = [r["id"] for r in data["lanes"]]
+        ctx_.update(
+            lanes=data["lanes"],
+            wl=data,
+            markets=data["markets"],
+            deliveries=data["deliveries"],
+            lane=lane
+            if lane in ids
+            else next((r["id"] for r in data["lanes"] if r["review"]), ids[0]),
+            here=here,
+            engineers=[],
+        )
         return render(request, "board.html", ctx_, status)
     wl = workload(view, c.cfg, f)
     ctx_["wl"] = wl
@@ -216,7 +231,9 @@ def board_page(
     if wants_csv(request) or wants_xlsx(request):
         return _export(request, c, f, board_jobs(c.view(), c.cfg, f))
     q = request.query_params
-    return _render_board(request, user, c, f, assign=q.get("assign", ""), to=q.get("to", ""))
+    return _render_board(
+        request, user, c, f, assign=q.get("assign", ""), to=q.get("to", ""), lane=q.get("lane", "")
+    )
 
 
 @router.post("/board/assign")

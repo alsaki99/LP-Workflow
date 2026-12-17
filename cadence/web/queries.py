@@ -1667,7 +1667,11 @@ def performance(s: Session, view: DataView, cfg: AppConfig, today: date, days: i
 # ---- Engineer board --------------------------------------------------------------------------
 
 BOARD_COURTS = ("engineer", "vendor", "permitting", "authority")
-BOARD_CARD_LIMIT = 40  # cards shown per column; the rest are one click away in the list
+BOARD_CARD_LIMIT = (
+    12  # "Reviewing now" cards shown per lane; the rest are one click away in the list
+)
+BOARD_WAITING_LIMIT = 15  # "Waiting on others" cards shown per lane
+BOARD_WAITING_COURTS = ("vendor", "permitting", "authority")
 BOARD_UNASSIGNED = "unassigned"
 BOARD_ALL = "all"  # engineer=all: the whole team, for the open total
 
@@ -1750,7 +1754,7 @@ class BoardFilters:
     q: str | None = None
     engineer: str | None = None
     metric: str = "open"
-    view: str = "workload"  # workload | columns
+    view: str = "board"  # board (lanes) | comparison (the table); engineer set means the table too
     page: int = 1
 
     @classmethod
@@ -1768,14 +1772,14 @@ class BoardFilters:
             q=query.get("q", "").strip()[:200] or None,
             engineer=query.get("engineer", "").strip()[:200] or None,
             metric=metric if metric in WORKLOAD_METRICS else "open",
-            view="columns" if query.get("view") == "columns" else "workload",
+            view="comparison" if query.get("view") == "comparison" else "board",
             page=page_number(query.get("page")),
         )
 
     def as_query(self, **over) -> dict[str, str]:
         """Only what is set, so addresses stay short. `over` replaces or (with None) drops a key."""
         d = {
-            "view": "columns" if self.view == "columns" else None,
+            "view": "comparison" if self.view == "comparison" else None,
             "court": self.court,
             "market": self.market,
             "late": "1" if self.late else None,
@@ -1885,6 +1889,34 @@ def workload(view: DataView, cfg: AppConfig, f: BoardFilters) -> dict:
         "metrics": list(WORKLOAD_METRICS),
         "filters": f.as_query(engineer=None, metric=None, page=None),
     }
+
+
+def board_lanes(view: DataView, cfg: AppConfig, f: BoardFilters) -> dict:
+    """One lane per engineer (and Unassigned) for the board. Counts come straight from
+    `workload()`, so a lane header and the comparison table cannot disagree. `reviewing` holds the
+    jobs with the engineer now and `waiting_by_court` the jobs with someone else, in board order."""
+    wl = workload(view, cfg, f)
+    known = {u.id for u in _engineers(cfg)}
+    by_owner: dict[str, list[WorkItem]] = defaultdict(list)
+    for w in board_pool(view, f):
+        by_owner[board_owner(w, known)].append(w)
+    latest: dict[str, object] = {}
+    for d in view.records.deliveries:  # oldest first, so the last one wins
+        if d.kind == "drawings":
+            latest[d.job_key] = d
+    lanes = []
+    for r in wl["rows"]:
+        items = priority_first(by_owner.get(r["id"], []), _board_order)
+        lanes.append(
+            {
+                **r,
+                "reviewing": [w for w in items if w.court == "engineer"],
+                "waiting_by_court": {
+                    c: [w for w in items if w.court == c] for c in BOARD_WAITING_COURTS
+                },
+            }
+        )
+    return {**wl, "lanes": lanes, "deliveries": latest}
 
 
 def board_neighbours(view: DataView, cfg: AppConfig, job_key: str, query: dict) -> dict | None:
