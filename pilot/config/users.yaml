@@ -28,6 +28,7 @@ users:
   - id: marta.lindqvist@example.com
     name: Marta Lindqvist
     roles: [manager, admin]
+    title: Director
   - id: noel.pryce@example.com
     name: Noel Pryce
     roles: [permitting]

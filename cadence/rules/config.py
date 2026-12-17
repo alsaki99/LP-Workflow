@@ -375,8 +375,9 @@ def parse_users(data: object) -> tuple[UserDirectory, list[str]]:
             problems.append(f"user {uid}: vendor role needs a vendor name")
         if vendor and "vendor" not in roles:
             problems.append(f"user {uid}: vendor name requires the vendor role")
+        title = str(u.get("title") or "").strip() or None
         ud.users[uid] = User(
-            id=uid, name=str(u.get("name") or uid), roles=list(roles), vendor=vendor
+            id=uid, name=str(u.get("name") or uid), roles=list(roles), vendor=vendor, title=title
         )
     return ud, problems
 

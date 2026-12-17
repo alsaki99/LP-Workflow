@@ -3,13 +3,6 @@
 {% block title %}Sign in{% endblock %}
 {% block page_class %}role-page{% endblock %}
 {% block content %}
-{% set role_details = {
-  'admin': ('upload', 'Practice an import and review its history.'),
-  'engineer': ('pencil-ruler', 'Review submissions and return redlines.'),
-  'manager': ('users', 'Assign work and follow the team’s queue.'),
-  'permitting': ('stamp', 'Track submissions, decisions, and issuance.'),
-  'vendor': ('hammer', 'Set forecasts and return drawings.')
-} %}
 <div class="login role-picker">
   <p class="crumb"><a href="/">{{ icon('chevron-left') }} Workspaces</a></p>
   <h1>Choose a role</h1>
@@ -22,17 +15,30 @@
   {% else %}
   <p class="lead">This is the development sign-in: choose a test user. Company single sign-on replaces this page before go-live.</p>
   {% endif %}
+  <p class="picker-help">Not sure who to pick? Choose the Director to see everything, an engineer to review work, or Permitting for permits.</p>
   <form method="post" action="/login" class="user-list">
     <input type="hidden" name="csrf" value="{{ csrf }}">
     <input type="hidden" name="next" value="{{ next }}">
     {% if job %}<input type="hidden" name="job" value="{{ job }}">{% endif %}
-    {% for u in users %}
-    {% set glyph, detail = role_details.get(u.roles|first, ('users', '')) %}
-    <button class="user-pick" type="submit" name="user_id" value="{{ u.id }}">
-      <span class="avatar" aria-hidden="true">{{ icon(glyph) }}</span>
-      <span class="user-pick-copy"><span class="user-name">{{ u.name }}</span><span class="user-meta">{% if demo_mode %}{{ detail }}{% else %}{{ u.roles|join(', ') }}, {{ u.id }}{% endif %}</span></span>
-      {{ icon('chevron-right') }}
-    </button>
+    {% for g in groups %}
+    <section class="user-group" aria-labelledby="group-{{ g.id }}">
+      <h2 id="group-{{ g.id }}">{{ g.label }}</h2>
+      <div class="user-group-list">
+      {% for p in g.people %}
+      {% set u = p.user %}
+      <button class="user-pick" type="submit" name="user_id" value="{{ u.id }}">
+        <span class="avatar" aria-hidden="true">{{ icon(p.glyph) }}</span>
+        <span class="user-pick-copy">
+          <span class="user-name">{{ u.name }} <span class="role-chip">{{ u.role_label }}</span></span>
+          {% if u.vendor and u.vendor != u.name %}<span class="user-meta">{{ u.vendor }}</span>{% endif %}
+          {% if p.markets %}<span class="user-meta">{{ p.markets }}</span>{% endif %}
+          <span class="user-meta">{{ p.about }}{% if not demo_mode %} Signs in as {{ u.id }}.{% endif %}</span>
+        </span>
+        {{ icon('chevron-right') }}
+      </button>
+      {% endfor %}
+      </div>
+    </section>
     {% endfor %}
   </form>
 </div>

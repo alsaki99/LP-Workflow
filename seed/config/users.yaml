@@ -27,7 +27,8 @@ users:
     roles: [engineer]
   - id: dana.whitfield@example.com
     name: Dana Whitfield
-    roles: [manager, admin]    # the director
+    roles: [manager, admin]
+    title: Director
   - id: ravi.lindqvist@example.com
     name: Ravi Lindqvist
     roles: [manager]

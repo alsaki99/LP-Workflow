@@ -22,6 +22,79 @@ def _safe_next(nxt: str | None, fallback: str = "/") -> str:
     return fallback
 
 
+GROUPS = (
+    ("manager", "Director and managers", "users"),
+    ("engineer", "Engineers", "pencil-ruler"),
+    ("permitting", "Permitting", "stamp"),
+    ("vendor", "Vendors", "hammer"),
+    ("admin", "Admin", "upload"),
+)
+_GLYPH = {role: glyph for role, _, glyph in GROUPS}
+
+
+def _words(codes: list[str]) -> str:
+    codes = sorted(codes)
+    return codes[0] if len(codes) == 1 else ", ".join(codes[:-1]) + " and " + codes[-1]
+
+
+def _about(user) -> str:
+    """One line on what this person can do here, and which markets they hold."""
+    if user.title == "Director":
+        return "See the whole team, workload and performance, and manage imports and markets."
+    if user.has_role("admin") and user.has_role("manager"):
+        return "Manage imports, markets and the team's queue."
+    if user.has_role("admin"):
+        return "Practice an import and review its history."
+    if user.has_role("manager"):
+        return "Assign work, follow the team's queue and cover markets."
+    if user.has_role("engineer"):
+        return "Review submissions in your markets and return redlines."
+    if user.has_role("permitting"):
+        return "Track permit submissions, decisions and issuance."
+    if user.has_role("vendor"):
+        return "Set forecasts and return drawings for your jobs."
+    return ""
+
+
+def _market_line(primary: list[str], backup: list[str], permit: list[str]) -> str:
+    parts = []
+    if primary:
+        parts.append(f"Primary engineer for {_words(primary)}")
+    if backup:
+        parts.append(f"{'backup' if parts else 'Backup engineer'} for {_words(backup)}")
+    if permit:
+        parts.append(f"{'permitting' if parts else 'Permitting'} for {_words(permit)}")
+    return ", ".join(parts)
+
+
+def _people_groups(c: AppContext) -> list[dict]:
+    """People for the sign-in page, grouped by role with the markets each holds."""
+    view = c.view()
+    base = view.base_markets or c.cfg.markets
+    effective = markets_of(view, c.cfg)
+    groups: dict[str, list[dict]] = {}
+    for u in c.auth.users().users.values():
+        primary = [code for code, m in base.markets.items() if m.engineers[:1] == (u.id,)]
+        backup = sorted(
+            {code for code, m in effective.markets.items() if u.id in m.engineers} - set(primary)
+        )
+        permit = sorted(code for code, m in effective.markets.items() if u.id in m.permitting)
+        key = u.top_role or "admin"
+        groups.setdefault(key, []).append(
+            {
+                "user": u,
+                "glyph": _GLYPH[key],
+                "about": _about(u),
+                "markets": _market_line(primary, backup, permit),
+            }
+        )
+    return [
+        {"id": role, "label": label, "people": sorted(groups[role], key=lambda p: p["user"].name)}
+        for role, label, _ in GROUPS
+        if role in groups
+    ]
+
+
 @router.get("/login")
 def login_page(
     request: Request, next: str | None = None, job: str = "", c: AppContext = Depends(ctx)
@@ -35,14 +108,12 @@ def login_page(
     demo = c.settings.auth_mode == "demo"
     if c.auth.current_user(request) and not demo:
         return RedirectResponse(_safe_next(next), status_code=303)
-    users = sorted(
-        c.auth.users().users.values(), key=lambda u: (u.roles[0] if u.roles else "", u.name)
-    )
+    groups = _people_groups(c)
     return render(
         request,
         "login.html",
         {
-            "users": users,
+            "groups": groups,
             "next": _safe_next(next, "" if demo else "/"),
             "job": job if demo else "",
         },
