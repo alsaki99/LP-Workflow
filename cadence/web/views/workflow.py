@@ -1706,6 +1706,8 @@ def priority(
     state: str = Form(""),
     reason: str = Form(""),
     back: str = Form(""),
+    anchor: str = Form(""),
+    to_board: str = Form(""),
     csrf: str = Form(""),
     user: User = Depends(require_role("manager", "admin")),
     c: AppContext = Depends(ctx),
@@ -1731,8 +1733,21 @@ def priority(
         by=user.id,
         at=c.clock.now(),
     )
-    if PRIORITY_BACK.fullmatch(back):  # the board or list the click came from
-        return RedirectResponse(back, status_code=303)
+    target = back if PRIORITY_BACK.fullmatch(back) else ""
+    if not target.startswith("/board") and to_board:
+        target = "/board"  # from the job page: show the board with a confirmation
+    if target.startswith("/board"):
+        words = (reason or "").strip()
+        text = (
+            f"Priority One set on {w.job_key}." + (f" Reason: {words[:200]}" if words else "")
+            if state == "on"
+            else f"Priority One cleared on {w.job_key}."
+        )
+        request.session["board_flash"] = {"kind": "ok", "text": text}
+        if re.fullmatch(r"lane-\d+", anchor or ""):
+            target += f"#{anchor}"
+    if target:  # the board or list the click came from
+        return RedirectResponse(target, status_code=303)
     return _back_to_job(job_key, back)
 
 

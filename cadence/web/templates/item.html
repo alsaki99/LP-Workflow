@@ -37,7 +37,7 @@
       <h2 id="priority-h">{% if w.priority_one %}{{ priority_tag() }}{% else %}Priority One{% endif %}</h2>
       <p class="muted small">{% if w.priority_one %}Set by {{ names.get(w.priority_by, w.priority_by) }} on {{ w.priority_at|datetime }}{% if w.priority_reason %}: {{ w.priority_reason }}{% endif %}. It puts this job first in lists and does not change its due date, owner or late status.{% else %}Not flagged.{% if can_prioritize %} A manager can move this job ahead without changing its due date.{% endif %}{% endif %}</p>
     </div>
-    {% if can_prioritize %}{{ priority_toggle(w, csrf, back.url, 'job') }}{% endif %}
+    {% if can_prioritize %}{{ priority_toggle(w, csrf, back.url, 'job', false, '', true) }}{% endif %}
   </section>
   {% endif %}
   {% if form_error and not form_error.panel %}<div class="decision-state">{{ job_form_error(form_error) }}</div>{% endif %}

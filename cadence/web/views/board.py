@@ -90,6 +90,19 @@ def scope_text(cfg, f: BoardFilters, count: int) -> str:
     return ", ".join(parts) + "."
 
 
+LANE_ANCHOR = re.compile(r"^lane-\d+$")
+
+
+def with_anchor(url: str, anchor: str) -> str:
+    """The board address plus a lane anchor, only when the anchor looks like one of ours."""
+    return f"{url}#{anchor}" if LANE_ANCHOR.fullmatch(anchor or "") else url
+
+
+def flash(request: Request, kind: str, text: str) -> None:
+    """One confirmation or error line, shown on the next board page (signed session cookie)."""
+    request.session["board_flash"] = {"kind": kind, "text": text[:300]}
+
+
 def return_filters(back: str) -> BoardFilters:
     if not BOARD_BACK.fullmatch(back or ""):
         return BoardFilters()
@@ -156,6 +169,7 @@ def _render_board(
 ):
     view = c.view()
     f = clean_engineer(c.cfg, f)
+    notice = request.session.pop("board_flash", None)
     names = {u.id: u.name for u in c.cfg.users.users.values()}
     engineer_ids = {u.id for u in c.cfg.users.with_role("engineer")}
     ctx_ = {
@@ -170,11 +184,17 @@ def _render_board(
         "today": c.clock.today(),
         "unassigned": BOARD_UNASSIGNED,
         "all_id": BOARD_ALL,
+        "notice": notice if isinstance(notice, dict) else None,
     }
     here = "/board" + (f"?{urlencode(f.as_query())}" if f.as_query() else "")
     if f.view == "board" and not f.engineer:
         data = board_lanes(view, c.cfg, f)
         ids = [r["id"] for r in data["lanes"]]
+        for lane_row in data["lanes"]:  # how much of the late count is the engineer's own to fix
+            lane_row["late_reviewing"] = sum(1 for w in lane_row["reviewing"] if w.is_stale)
+            lane_row["late_waiting"] = sum(
+                1 for items in lane_row["waiting_by_court"].values() for w in items if w.is_stale
+            )
         ctx_.update(
             lanes=data["lanes"],
             wl=data,
@@ -184,7 +204,8 @@ def _render_board(
             if lane in ids
             else next((r["id"] for r in data["lanes"] if r["review"]), ids[0]),
             here=here,
-            engineers=[],
+            engineers=sorted(c.cfg.users.with_role("engineer"), key=lambda u: (u.name, u.id)),
+            reasons=c.cfg.reasons.get("reassign", []),
         )
         return render(request, "board.html", ctx_, status)
     wl = workload(view, c.cfg, f)
@@ -244,6 +265,8 @@ def board_assign(
     reason_code: str = Form(""),
     reason_text: str = Form(""),
     back: str = Form(""),
+    anchor: str = Form(""),
+    inline: str = Form(""),
     csrf: str = Form(""),
     user: User = Depends(require_role("manager", "admin")),
     c: AppContext = Depends(ctx),
@@ -270,6 +293,9 @@ def board_assign(
     except HTTPException as exc:
         if exc.status_code == 404:
             raise
+        if inline:  # the form on a lane card: say what went wrong and stay on the board
+            flash(request, "error", f"Not moved. {exc.detail}")
+            return RedirectResponse(with_anchor(back, anchor), status_code=303)
         return _render_board(
             request,
             user,
@@ -281,4 +307,10 @@ def board_assign(
             form={"reason_code": reason_code, "reason_text": reason_text},
             status=400,
         )
-    return RedirectResponse(back, status_code=303)
+    if inline:
+        names = {u.id: u.name for u in c.cfg.users.users.values()}
+        w = c.view().by_key.get(job_key)
+        title = "" if w is None else (w.project_title or w.municipality or "")
+        who = names.get(person, person) if person else "the market's people"
+        flash(request, "ok", f"Moved {job_key}{f' ({title})' if title else ''} to {who}.")
+    return RedirectResponse(with_anchor(back, anchor), status_code=303)

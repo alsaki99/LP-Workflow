@@ -7,18 +7,21 @@
 {% macro and_list(items) -%}{% if items|length > 1 %}{{ items[:-1]|join(', ') }} and {{ items[-1] }}{% else %}{{ items|join('') }}{% endif %}{%- endmacro %}
 {% set comparison = f.view == 'comparison' or f.engineer %}
 {% block content %}
+{% if notice and notice.text %}
+<p class="alert {{ 'alert-ok' if notice.kind == 'ok' else 'alert-error' }}" role="{{ 'status' if notice.kind == 'ok' else 'alert' }}" id="board-notice" tabindex="-1">{{ icon('check' if notice.kind == 'ok' else 'triangle-alert') }}<span>{{ notice.text }}</span></p>
+{% endif %}
 <div class="page-head">
   <div>
     <h1>Workload</h1>
     {% if not comparison %}
-    <p class="lead"><strong>{{ wl.open_total }} open job{{ 's' if wl.open_total != 1 }}</strong> across {{ lanes|length - 1 }} engineer{{ 's' if lanes|length != 2 }} and Unassigned. Each lane shows what that engineer is reviewing now, Priority One first, then earliest due. Jobs waiting on others are folded away under each lane.</p>
+    <p class="lead"><strong>{{ wl.open_total }} open job{{ 's' if wl.open_total != 1 }}</strong> across {{ lanes|length - 1 }} engineer{{ 's' if lanes|length != 2 }} and Unassigned. Each lane is one engineer and the jobs they have to review now: Priority One first, then the earliest due. Jobs that are waiting on someone else are tucked under each lane. To give a job to someone else, open More on its card, or drag it to their lane.</p>
     {% else %}
     <p class="lead"><strong>{{ wl.open_total }} open job{{ 's' if wl.open_total != 1 }}</strong>, each counted once, shared across {{ wl.rows|length - 1 }} engineer{{ 's' if wl.rows|length != 2 }} and Unassigned. A job can be late and Priority One, so the other columns overlap and are not added up. Select a number to see exactly those jobs.</p>
     {% endif %}
   </div>
   <nav class="view-switch" aria-label="Workload view">
     <a class="btn btn-sm" href="{{ to_board({'view': none, 'engineer': none, 'metric': none, 'page': none}) }}"{% if not comparison %} aria-current="page"{% endif %}>Board</a>
-    <a class="btn btn-sm" href="{{ to_board({'view': 'comparison', 'engineer': none, 'metric': none, 'page': none}) }}"{% if comparison and not f.engineer %} aria-current="page"{% endif %}>Comparison</a>
+    <a class="btn btn-sm" href="{{ to_board({'view': 'comparison', 'engineer': none, 'metric': none, 'page': none}) }}"{% if comparison and not f.engineer %} aria-current="page"{% endif %}>Table</a>
   </nav>
 </div>
 
@@ -37,7 +40,7 @@
   {% if f.view == 'comparison' %}<input type="hidden" name="view" value="comparison">{% endif %}
   {% if not comparison and lane %}<input type="hidden" name="lane" value="{{ lane }}">{% endif %}
   {% if f.engineer %}<input type="hidden" name="engineer" value="{{ f.engineer }}">{% if f.metric != 'open' %}<input type="hidden" name="metric" value="{{ f.metric }}">{% endif %}{% endif %}
-  <label for="board-court">Whose move
+  <label for="board-court">Who has it
     <select id="board-court" name="court">
       <option value="">All</option>
       {% for c in courts %}<option value="{{ c }}"{% if f.court == c %} selected{% endif %}>{{ court_labels[c] }}</option>{% endfor %}
@@ -62,16 +65,24 @@
 
 {% if not comparison %}
 
-<div class="board" tabindex="0" role="region" aria-label="Engineer lanes, scrolls sideways">
+<nav class="lane-jump" aria-label="Jump to an engineer">
+  <p class="lane-jump-label">Jump to</p>
+  <ul>
+    {% for l in lanes %}<li><a href="#lane-{{ loop.index }}">{{ l.name }}<span class="lane-jump-n">{{ l.review }} reviewing{% if l.late %}, {{ l.late }} late{% endif %}</span></a></li>{% endfor %}
+  </ul>
+</nav>
+<p class="board-legend"><span class="priority-tag legend-tag">{{ icon('flag') }}Priority One</span> a manager has marked it as urgent. <span class="stale-tag">{{ icon('clock') }}Late</span> past its due date or waited too long.<span class="board-scroll-hint">Scroll sideways for more lanes.</span></p>
+<div class="board-wrap" data-board-wrap>
+<div class="board" tabindex="0" role="region" aria-label="Engineer lanes, scrolls sideways" data-board>
   {% for l in lanes %}
-  {% set lane_n = loop.index %}
-  <section class="board-col lane{% if l.id != lane %} lane-off{% endif %}" id="lane-{{ lane_n }}" data-lane="{{ l.id }}" aria-labelledby="lane-h-{{ lane_n }}">
+  {% set lane_n = loop.index %}{% set lane_back = here ~ ('&' if '?' in here else '?') ~ 'lane=' ~ (l.id|urlq) %}
+  <section class="board-col lane{% if l.id != lane %} lane-off{% endif %}" id="lane-{{ lane_n }}" data-lane="{{ l.id }}" data-lane-name="{{ l.name }}"{% if l.id != unassigned %} data-droppable{% endif %} aria-labelledby="lane-h-{{ lane_n }}">
     <header class="board-col-head lane-head">
       <h2 id="lane-h-{{ lane_n }}"><a href="{{ lane_link(l, 'open') }}">{{ l.name }}</a></h2>
       {% if l.markets %}<p class="sub">{{ and_list(l.markets) }}</p>{% elif l.id == unassigned %}<p class="sub">No engineer linked to the market</p>{% else %}<p class="sub">No markets linked</p>{% endif %}
       <ul class="board-tally" aria-label="Counts for {{ l.name }}">
         <li>{% if l.review %}<a href="{{ lane_link(l, 'review') }}" aria-label="Reviewing {{ l.review }} for {{ l.name }}">Reviewing {{ l.review }}</a>{% else %}<span class="zero">Reviewing 0</span>{% endif %}</li>
-        {% if l.late %}<li class="board-late"><a href="{{ lane_link(l, 'late') }}" aria-label="Late {{ l.late }} for {{ l.name }}">{{ icon('clock') }}Late {{ l.late }}</a></li>{% endif %}
+        {% if l.late %}{% set split = (l.late_reviewing + l.late_waiting == l.late) %}<li class="board-late"><a href="{{ lane_link(l, 'late') }}">{{ icon('clock') }}{% if split %}Late {{ l.late }}: {{ l.late_reviewing }} reviewing, {{ l.late_waiting }} waiting{% else %}Late {{ l.late }} (incl. waiting on others){% endif %}</a></li>{% endif %}
         {% if l.priority %}<li class="board-priority"><a href="{{ lane_link(l, 'priority') }}" aria-label="Priority One {{ l.priority }} for {{ l.name }}">{{ icon('flag') }}Priority One {{ l.priority }}</a></li>{% endif %}
         {% if l.waiting %}<li><a href="{{ lane_link(l, 'waiting') }}" aria-label="Waiting on others {{ l.waiting }} for {{ l.name }}">Waiting on others {{ l.waiting }}</a></li>{% endif %}
       </ul>
@@ -82,10 +93,16 @@
       <ul class="board-cards">
         {% for w in l.reviewing[:card_limit] %}
         {% set d = deliveries.get(w.job_key) %}
-        <li class="board-card{% if w.is_stale %} is-stale{% endif %}{% if w.priority_one %} is-priority{% endif %}">
+        {% set wait_n = w.waited_business_days|default(none) %}
+        {% set note_reason = w.latest_note_reason|default(none) %}
+        <li class="board-card{% if w.is_stale %} is-stale{% endif %}{% if w.priority_one %} is-priority{% endif %}" data-card data-job="{{ w.job_key }}" data-from="{{ l.id }}">
           <div class="board-card-id">{{ jid(w.job_key, true, w.project_title or w.municipality, '/items/' ~ (w.job_key|urlq) ~ '?from=' ~ (here|urlq)) }}</div>
+          {% if w.priority_one or w.is_stale %}<p class="board-card-flags">{{ priority_tag(w) }}{% if w.is_stale %}<span class="stale-tag">{{ icon('clock') }}Late</span>{% endif %}</p>{% endif %}
+          {% if w.priority_one and w.priority_reason %}<p class="board-card-why">Why: {{ w.priority_reason }}</p>{% endif %}
           <p class="board-card-action">{{ w.action }}</p>
-          <p class="board-card-due">{% if w.due_on or w.due_at %}Due {{ w|due }}{% else %}<span class="sub">No due date</span>{% endif %}{% if w.is_stale %}<span class="stale-tag">{{ icon('clock') }}Late</span>{% endif %}{{ priority_tag(w) }}</p>
+          <p class="board-card-due">{% if w.due_on or w.due_at %}Due {{ w|due }}{% else %}<span class="sub">No due date</span>{% endif %}</p>
+          {% if wait_n is not none %}<p class="sub">Waiting {{ wait_n }} business day{{ 's' if wait_n != 1 }}</p>{% endif %}
+          {% if note_reason %}<p class="board-card-tags"><span class="tag tag-sm">{{ note_reason }}</span></p>{% endif %}
           <p class="sub">Received {% if d %}{{ d.received_at|datetime }}{% elif w.received_on %}{{ w.received_on|date }}{% else %}date not recorded{% endif %}</p>
           {% if d and d.reference %}<p class="sub">Reference {{ d.reference }}</p>{% endif %}
           <p class="sub">Vendor {{ (d.vendor if d and d.vendor else w.vendor) or 'not set' }}</p>
@@ -95,8 +112,30 @@
           <details class="card-more">
             <summary>More<span class="sr-only"> for {{ w.project_title or w.job_key }}</span></summary>
             <div class="card-more-body">
-              <a class="btn btn-sm" href="{{ to_board({'engineer': l.id, 'view': none, 'metric': 'review', 'assign': w.job_key, 'page': none}) }}#assign-panel">{{ 'Assign' if l.id == unassigned else 'Transfer' }}<span class="sr-only"> {{ w.project_title or w.job_key }}</span></a>
-              {{ priority_toggle(w, csrf, here, lane_n ~ '-' ~ loop.index, true) }}
+              <form class="transfer-form" method="post" action="/board/assign" aria-label="{{ 'Assign' if l.id == unassigned else 'Transfer' }} {{ w.project_title or w.job_key }}">
+                <input type="hidden" name="csrf" value="{{ csrf }}">
+                <input type="hidden" name="job_key" value="{{ w.job_key }}">
+                <input type="hidden" name="back" value="{{ lane_back }}">
+                <input type="hidden" name="anchor" value="lane-{{ lane_n }}">
+                <input type="hidden" name="inline" value="1">
+                <p class="transfer-title">{{ 'Assign' if l.id == unassigned else 'Transfer' }} this job</p>
+                <label for="tr-to-{{ lane_n }}-{{ loop.index }}">To
+                  <select id="tr-to-{{ lane_n }}-{{ loop.index }}" name="person" required data-transfer-to>
+                    <option value="">Choose an engineer</option>
+                    {% for u in engineers %}{% if u.id != l.id %}<option value="{{ u.id }}">{{ u.name }}</option>{% endif %}{% endfor %}
+                  </select></label>
+                <label for="tr-why-{{ lane_n }}-{{ loop.index }}">Reason{% if l.id != unassigned %} (required){% endif %}
+                  <select id="tr-why-{{ lane_n }}-{{ loop.index }}" name="reason_code"{% if l.id != unassigned %} required{% endif %} data-transfer-why>
+                    <option value="">Choose a reason</option>
+                    {% for r in reasons %}<option>{{ r }}</option>{% endfor %}
+                    <option value="other">Other (write your own)</option>
+                  </select></label>
+                <label for="tr-txt-{{ lane_n }}-{{ loop.index }}">In your words (needed for Other)
+                  <input id="tr-txt-{{ lane_n }}-{{ loop.index }}" type="text" name="reason_text" maxlength="1000" autocomplete="off"></label>
+                <p class="transfer-drop" data-drop-note hidden></p>
+                <button class="btn btn-primary btn-sm" type="submit">{{ 'Assign' if l.id == unassigned else 'Transfer' }}<span class="sr-only"> {{ w.project_title or w.job_key }}</span></button>
+              </form>
+              {{ priority_toggle(w, csrf, lane_back, lane_n ~ '-' ~ loop.index, true, 'lane-' ~ lane_n) }}
             </div>
           </details>
         </li>
@@ -116,6 +155,8 @@
             {{ jid(w.job_key, true, w.project_title or w.municipality, '/items/' ~ (w.job_key|urlq) ~ '?from=' ~ (here|urlq)) }}
             {{ priority_tag(w) }}
             <p class="sub">{% if w.court == 'vendor' and w.vendor_forecast %}Forecast {{ w.vendor_forecast|short_date }}{% elif w.due_on or w.due_at %}Due {{ w|due }}{% else %}No date{% endif %}{% if w.waiting_on %}, {{ w.waiting_on }}{% endif %}{% if w.is_stale %} <span class="stale-tag">{{ icon('clock') }}Late</span>{% endif %}</p>
+            {% if w.priority_one and w.priority_reason %}<p class="board-card-why">Why: {{ w.priority_reason }}</p>{% endif %}
+            {% set wn = w.waited_business_days|default(none) %}{% if wn is not none %}<p class="sub">Waiting {{ wn }} business day{{ 's' if wn != 1 }}</p>{% endif %}
           </li>
           {% endfor %}
         </ul>
@@ -126,6 +167,7 @@
     </div>
   </section>
   {% endfor %}
+</div>
 </div>
 {% else %}
 

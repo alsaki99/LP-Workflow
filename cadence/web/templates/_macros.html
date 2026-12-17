@@ -18,10 +18,12 @@
 {%- endmacro %}
 
 {# The visible on/off control for Priority One. Managers and admins only; the server checks again. #}
-{% macro priority_toggle(w, csrf, back, uid, compact=false) -%}
+{% macro priority_toggle(w, csrf, back, uid, compact=false, anchor='', to_board=false) -%}
 <form class="priority-form{% if compact %} is-compact{% endif %}" method="post" action="/items/{{ w.job_key|urlq }}/priority">
   <input type="hidden" name="csrf" value="{{ csrf }}">
   <input type="hidden" name="back" value="{{ back }}">
+  {% if anchor %}<input type="hidden" name="anchor" value="{{ anchor }}">{% endif %}
+  {% if to_board %}<input type="hidden" name="to_board" value="1">{% endif %}
   {% if w.priority_one %}
   <input type="hidden" name="state" value="off">
   <button class="btn btn-sm" type="submit">{{ icon('flag') }}Clear Priority One</button>

@@ -317,4 +317,68 @@
       } catch (err) { /* the picker still works */ }
     });
   }
+
+  // Workload board: fade the right edge until the board is scrolled to the end.
+  var boardEl = document.querySelector("[data-board]");
+  if (boardEl && boardEl.parentElement) {
+    var wrap = boardEl.parentElement;
+    var edge = function () {
+      wrap.classList.toggle("at-end", boardEl.scrollLeft + boardEl.clientWidth >= boardEl.scrollWidth - 4);
+    };
+    boardEl.addEventListener("scroll", edge, { passive: true });
+    window.addEventListener("resize", edge);
+    edge();
+  }
+  var banner = document.getElementById("board-notice");
+  if (banner) { banner.focus({ preventScroll: true }); }
+
+  // Drag a "Reviewing now" card onto another engineer's lane. Nothing moves on drop: the card's own
+  // transfer form opens with that engineer chosen, and the manager still gives a reason and confirms.
+  if (boardEl) {
+    var dragging = null;
+    var cards = boardEl.querySelectorAll("[data-card]");
+    cards.forEach(function (card) {
+      card.setAttribute("draggable", "true");
+      card.addEventListener("dragstart", function (e) {
+        dragging = card;
+        card.classList.add("is-dragging");
+        try { e.dataTransfer.setData("text/plain", card.getAttribute("data-job")); e.dataTransfer.effectAllowed = "move"; } catch (err) { /* ok */ }
+      });
+      card.addEventListener("dragend", function () {
+        card.classList.remove("is-dragging");
+        dragging = null;
+        boardEl.querySelectorAll(".is-drop-target").forEach(function (l) { l.classList.remove("is-drop-target"); });
+      });
+    });
+    boardEl.querySelectorAll("section[data-droppable]").forEach(function (lane) {
+      lane.addEventListener("dragover", function (e) {
+        if (!dragging || dragging.getAttribute("data-from") === lane.getAttribute("data-lane")) { return; }
+        e.preventDefault();
+        lane.classList.add("is-drop-target");
+      });
+      lane.addEventListener("dragleave", function (e) {
+        if (!lane.contains(e.relatedTarget)) { lane.classList.remove("is-drop-target"); }
+      });
+      lane.addEventListener("drop", function (e) {
+        lane.classList.remove("is-drop-target");
+        if (!dragging || dragging.getAttribute("data-from") === lane.getAttribute("data-lane")) { return; }
+        e.preventDefault();
+        var card = dragging;
+        var select = card.querySelector("[data-transfer-to]");
+        var more = card.querySelector("details.card-more");
+        if (!select || !more) { return; }
+        select.value = lane.getAttribute("data-lane");
+        if (select.value !== lane.getAttribute("data-lane")) { return; }
+        more.open = true;
+        var note = card.querySelector("[data-drop-note]");
+        if (note) {
+          note.textContent = "Moving to " + lane.getAttribute("data-lane-name") + ". Choose a reason, then press Transfer.";
+          note.hidden = false;
+        }
+        var why = card.querySelector("[data-transfer-why]");
+        card.scrollIntoView({ block: "nearest" });
+        if (why) { why.focus(); }
+      });
+    });
+  }
 })();

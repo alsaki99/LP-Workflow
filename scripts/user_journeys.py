@@ -53,7 +53,9 @@ async def save_csv_response(page, path: Path) -> None:
     options = page.locator("details.list-options")
     if await options.count() and await options.get_attribute("open") is None:
         await options.locator("summary").click()
-    href = await page.get_by_role("link", name="Download Light Plan CSV", exact=True).get_attribute("href")
+    href = await page.get_by_role("link", name="Download Light Plan CSV", exact=True).get_attribute(
+        "href"
+    )
     if not href or not href.startswith("/export/queue.csv"):
         raise AssertionError(f"Unexpected CSV link: {href!r}")
     response = await page.request.get(urljoin(page.url, href))
@@ -88,23 +90,35 @@ async def engineer_journeys(browser, base, out: Path):
     await pane.wait_for()
     check(
         "a job opens in the review pane beside the list",
-        await page.locator("table.grid").is_visible() and f"Job 1 of {rows}" in await pane.inner_text(),
+        await page.locator("table.grid").is_visible()
+        and f"Job 1 of {rows}" in await pane.inner_text(),
         page.url,
     )
     check(
         "the address bar names the job and keeps the list",
-        "/items/" in page.url and "tab=waiting" in unquote(page.url) and "stale=only" in unquote(page.url),
+        "/items/" in page.url
+        and "tab=waiting" in unquote(page.url)
+        and "stale=only" in unquote(page.url),
         page.url,
     )
     await page.locator("#review-pane a[rel=next]").click()
     await pane.locator(".pager-info", has_text="Job 2 of").wait_for()
-    check("Next in the pane opens the second job in that list", f"Job 2 of {rows}" in await pane.inner_text())
+    check(
+        "Next in the pane opens the second job in that list",
+        f"Job 2 of {rows}" in await pane.inner_text(),
+    )
     await page.locator("#review-pane a[rel=prev]").click()
     await pane.locator(".pager-info", has_text="Job 1 of").wait_for()
-    check("Previous in the pane goes back to the first", f"Job 1 of {rows}" in await pane.inner_text())
+    check(
+        "Previous in the pane goes back to the first", f"Job 1 of {rows}" in await pane.inner_text()
+    )
     await page.keyboard.press("Escape")
     await page.locator("#review-pane").wait_for(state="hidden")
-    check("Escape closes the pane and keeps the filtered list", "stale=only" in unquote(page.url), page.url)
+    check(
+        "Escape closes the pane and keeps the filtered list",
+        "stale=only" in unquote(page.url),
+        page.url,
+    )
 
     # The full job page is still there: Open full page, Back, Next, and k.
     await page.locator("a.jid").first.click()
@@ -279,16 +293,39 @@ async def manager_journeys(browser, base, out: Path):
         await page.get_by_role("heading", name="Reviewing now").count() == lanes,
     )
 
+    # 3b2. a card transfers in one form and the board says what moved
+    await page.goto(f"{base}/board")
+    tcard = page.locator(".lane .board-card:has(form.transfer-form)").first
+    if await tcard.count():
+        await tcard.locator("details.card-more summary").click()
+        await tcard.locator("select[name=person]").select_option(index=1)
+        await tcard.locator("select[name=reason_code]").select_option(index=1)
+        await tcard.locator("form.transfer-form button[type=submit]").click()
+        await page.wait_for_load_state("networkidle")
+        check(
+            "a card transfer stays on the board with a confirmation",
+            "/board" in page.url and "Moved " in await page.locator("#board-notice").inner_text(),
+            page.url,
+        )
+    else:
+        check("a card transfer stays on the board with a confirmation", False, "no card")
+
     # 3c. the comparison keeps the counts side by side; a count opens exactly those jobs
-    await page.get_by_role("link", name="Comparison").first.click()
+    await page.get_by_role("link", name="Table", exact=True).first.click()
     await page.wait_for_load_state("networkidle")
-    check("the comparison table is one click away", await page.locator("table.workload").count() == 1, page.url)
+    check(
+        "the comparison table is one click away",
+        await page.locator("table.workload").count() == 1,
+        page.url,
+    )
     wl_link = page.locator("table.workload tbody td.num a").first
     if await wl_link.count():
         wl_n = (await wl_link.inner_text()).strip()
         await click_navigation(page, wl_link)
         wl_rows = await page.locator("#jobs table.grid tbody tr").count()
-        wl_total = re.search(r"(\d+) jobs?\b", await page.locator("#jobs table.grid caption").inner_text())
+        wl_total = re.search(
+            r"(\d+) jobs?\b", await page.locator("#jobs table.grid caption").inner_text()
+        )
         check(
             "a workload count opens the matching jobs",
             wl_rows >= 1 and wl_total and wl_total.group(1) == wl_n and wl_rows <= int(wl_n),
@@ -321,7 +358,9 @@ async def manager_journeys(browser, base, out: Path):
     await target.locator("details.card-more summary").click()
     await target.locator("input[name=reason]").fill("Journey check")
     await click_navigation(page, target.get_by_role("button", name="Set Priority One"))
-    first_card = page.locator(f".lane:has(a.jid[href^='{target_key}']) .lane-body > ul:first-of-type > .board-card").first
+    first_card = page.locator(
+        f".lane:has(a.jid[href^='{target_key}']) .lane-body > ul:first-of-type > .board-card"
+    ).first
     first_href = (await first_card.locator("a.jid").first.get_attribute("href")).split("?")[0]
     check(
         "a Priority One job is first in its lane and tagged",
@@ -332,7 +371,8 @@ async def manager_journeys(browser, base, out: Path):
     await click_navigation(page, first_card.get_by_role("button", name="Clear Priority One"))
     check(
         "Priority One can be cleared again",
-        await page.locator(f".board-card:has(a.jid[href^='{target_key}']) .priority-tag").count() == 0,
+        await page.locator(f".board-card:has(a.jid[href^='{target_key}']) .priority-tag").count()
+        == 0,
     )
 
     # 5. an item from exceptions goes back to exceptions
@@ -363,16 +403,31 @@ async def workflow_journeys(browser, base, out: Path):
     await page.locator("a.jid").first.click()
     pane = page.locator("#review-pane .pane-body")
     await pane.wait_for()
-    check("the decision forms are in the pane beside the list", await pane.locator(".stage-actions").is_visible())
+    check(
+        "the decision forms are in the pane beside the list",
+        await pane.locator(".stage-actions").is_visible(),
+    )
     approval = pane.locator('[data-stage-action="approve"] > summary')
     return_action = pane.locator('[data-stage-action="send_back"] > summary')
-    check("the pane offers Approve and Send back", await approval.is_visible() and await return_action.is_visible())
+    check(
+        "the pane offers Approve and Send back",
+        await approval.is_visible() and await return_action.is_visible(),
+    )
     await approval.press("Enter")
-    check("approval previews its next handoff", await page.get_by_role("button", name="Confirm approval").is_visible())
+    check(
+        "approval previews its next handoff",
+        await page.get_by_role("button", name="Confirm approval").is_visible(),
+    )
     await return_action.press("Enter")
-    check("choosing a redline closes the approval form", not await page.get_by_role("button", name="Confirm approval").is_visible())
+    check(
+        "choosing a redline closes the approval form",
+        not await page.get_by_role("button", name="Confirm approval").is_visible(),
+    )
     await page.select_option("#r-send_back", value="other")
-    check("a custom redline requires a note", await page.locator("#t-send_back").get_attribute("required") is not None)
+    check(
+        "a custom redline requires a note",
+        await page.locator("#t-send_back").get_attribute("required") is not None,
+    )
     await page.select_option("#r-send_back", index=1)
     await pane.locator("form.act-card:has(#r-send_back) button[type=submit]").click()
     await page.locator("[data-review-done]").wait_for()
@@ -411,10 +466,17 @@ async def workflow_journeys(browser, base, out: Path):
         await page.locator("form.assign-inline select").first.select_option(index=1)
         await click_navigation(page, page.locator("form.assign-inline button").first)
         after = await page.locator("#unassigned ~ div table tbody tr").count()
-        check("assigning from the to-do takes the job off it", after == before - 1, f"{before} -> {after}")
+        check(
+            "assigning from the to-do takes the job off it",
+            after == before - 1,
+            f"{before} -> {after}",
+        )
     await page.goto(f"{base}/performance")
     body = await page.inner_text("body")
-    check("Team performance shows engineers, vendors and trends", all(t in body for t in ("Engineers", "Vendors", "Trends")))
+    check(
+        "Team performance shows engineers, vendors and trends",
+        all(t in body for t in ("Engineers", "Vendors", "Trends")),
+    )
     await page.goto(f"{base}/?court=any")
     await page.locator("details.filter-fold > summary").click()
     await page.click("details.more-filters > summary")
@@ -423,9 +485,16 @@ async def workflow_journeys(browser, base, out: Path):
     check("More filters narrow the list", "status=Engineering+Received" in page.url, page.url)
     await page.fill("#sv-name", "Submissions")
     await click_navigation(page, page.locator("form.save-view button"))
-    check("a saved view appears on the list", await page.locator(".saved-view a", has_text="Submissions").count() == 1)
+    check(
+        "a saved view appears on the list",
+        await page.locator(".saved-view a", has_text="Submissions").count() == 1,
+    )
     await click_navigation(page, page.get_by_role("link", name="Remove filter Engineering status"))
-    check("removing one filter keeps the all-work scope", "court=any" in page.url and "status=" not in page.url, page.url)
+    check(
+        "removing one filter keeps the all-work scope",
+        "court=any" in page.url and "status=" not in page.url,
+        page.url,
+    )
     await page.goto(f"{base}/markets")
     await page.select_option("#cv-market", "MKTA1")
     await page.select_option("#cv-engineer", ENGINEER)
@@ -433,8 +502,10 @@ async def workflow_journeys(browser, base, out: Path):
     end = page.locator("#m-MKTA1").get_by_role("link", name="Review end of cover")
     check("a manager adds cover to a market", await end.count() == 1)
     await click_navigation(page, end)
-    check("a manager can review the end of temporary cover",
-          await page.get_by_role("heading", name="Review end of cover").is_visible())
+    check(
+        "a manager can review the end of temporary cover",
+        await page.get_by_role("heading", name="Review end of cover").is_visible(),
+    )
     await click_navigation(page, page.get_by_role("button", name="Confirm end of cover"))
     check("and ends it again", await end.count() == 0)
     await context.close()
@@ -452,7 +523,10 @@ async def phone_journeys(browser, base, out: Path):
     )
     await page.goto(f"{base}/")
     check("the Find box is on screen", await page.locator("#find-q").is_visible())
-    check("the active role is visible on a phone", await page.locator(".mobile-role", has_text="Engineer").is_visible())
+    check(
+        "the active role is visible on a phone",
+        await page.locator(".mobile-role", has_text="Engineer").is_visible(),
+    )
     open_attr = await page.evaluate("document.querySelector('details.filter-fold').open")
     check("the filters start folded away", open_attr is False)
     await page.click("details.filter-fold > summary")

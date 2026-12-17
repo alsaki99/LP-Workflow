@@ -165,6 +165,13 @@ def test_the_count_link_in_the_page_is_the_exact_list(app, client):
     links = re.findall(
         r'<a href="(/board\?[^"#]+)#jobs" aria-label="[^"\d]*?(\d+)([^"]*?) for ([^"]+)"', html
     )
+    # the late chip's own words ("Late 5: 1 reviewing, 4 waiting") are its accessible name
+    links += [
+        (href, n, "", "")
+        for href, n in re.findall(
+            r'<li class="board-late"><a href="(/board\?[^"#]+)#jobs">.*?Late (\d+)', html
+        )
+    ]
     assert len(links) >= 3
     for href, n, _label, _who in links:
         q = {k: v[0] for k, v in parse_qs(urlparse(href.replace("&amp;", "&")).query).items()}
@@ -421,7 +428,7 @@ def test_old_board_addresses_still_work_and_columns_stay_available(client):
     assert 'class="board-col lane' in cols and "Reviewing now" in cols
     assert 'aria-current="page">Board' in cols
     comparison = mgr(client).get("/board", params={"view": "comparison"}).text
-    assert 'aria-current="page">Comparison' in comparison
+    assert 'aria-current="page">Table' in comparison
     assert 'aria-current="page">Board' in mgr(client).get("/board").text
     assert mgr(client).get("/api/manager/board").status_code == 200
 
@@ -458,3 +465,73 @@ def test_team_menu_groups_four_destinations_with_one_active(client):
         active = re.search(r'<a href="([^"]+)" aria-current="page">', nav).group(1)
         assert active == path and label in group
         assert 'class="tabs"' not in html.split("</nav>")[1].split("<h1>")[1] or path != "/manager"
+
+
+# ---- board v2: transfer and Priority One stay on the board ------------------------------------
+
+
+def test_lanes_have_a_jump_bar_a_legend_and_an_inline_transfer_form(client):
+    html = mgr(client).get("/board").text
+    assert 'class="lane-jump"' in html and 'href="#lane-1"' in html
+    assert 'class="board-legend"' in html and "Who has it" in html and "Whose move" not in html
+    assert 'action="/board/assign"' in html and 'name="inline"' in html
+
+
+def test_inline_transfer_returns_to_the_same_board_lane_with_a_confirmation(app, client):
+    row = next(j for j in api(client, engineer=ENGINEER2, metric="review")["jobs"])
+    key = row["job_key"]
+    back = "/board?" + urlencode({"lane": ENGINEER2})
+    token = csrf(client)
+    r = mgr(client).post(
+        "/board/assign",
+        data={
+            "csrf": token,
+            "job_key": key,
+            "person": ENGINEER3,
+            "back": back,
+            "anchor": "lane-2",
+            "inline": "1",
+            "reason_code": "other",
+            "reason_text": "Balance the load",
+        },
+        follow_redirects=False,
+    )
+    assert r.status_code == 303 and r.headers["location"] == back + "#lane-2"
+    page = mgr(client).get(back).text
+    assert f"Moved {key}" in page and "Engineer Three" in page and 'role="status"' in page
+    assert "Moved " not in mgr(client).get(back).text  # shown once
+
+
+def test_inline_transfer_without_a_reason_stays_on_the_board_and_says_why(client):
+    key = api(client, engineer=ENGINEER2, metric="review")["jobs"][0]["job_key"]
+    r = mgr(client).post(
+        "/board/assign",
+        data={
+            "csrf": csrf(client),
+            "job_key": key,
+            "person": ENGINEER3,
+            "back": "/board",
+            "inline": "1",
+        },
+        follow_redirects=False,
+    )
+    assert r.status_code == 303 and r.headers["location"] == "/board"
+    assert "Not moved" in mgr(client).get("/board").text
+
+
+def test_priority_one_from_the_card_confirms_and_shows_the_reason(client):
+    key = api(client, engineer=ENGINEER2, metric="review")["jobs"][0]["job_key"]
+    r = mgr(client).post(
+        f"/items/{quote(key, safe='')}/priority",
+        data={
+            "csrf": csrf(client),
+            "state": "on",
+            "reason": "Client escalation",
+            "back": "/board",
+            "anchor": "lane-2",
+        },
+        follow_redirects=False,
+    )
+    assert r.status_code == 303 and r.headers["location"] == "/board#lane-2"
+    page = mgr(client).get("/board").text
+    assert f"Priority One set on {key}" in page and "Why: Client escalation" in page
