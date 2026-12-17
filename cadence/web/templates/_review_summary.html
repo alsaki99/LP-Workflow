@@ -12,13 +12,14 @@
   <h2 id="summary-h" class="sr-only">Who has it and when it is due</h2>
   <dl class="review-facts">
     <div><dt>Owner</dt><dd>{{ court(w.court) }}
-      <span class="sub waiting-on">{% if w.court == 'engineer' %}{% for uid, name in assignees %}{{ name }}{% if not loop.last %}, {% endif %}{% else %}Unassigned{% endfor %}{% elif w.waiting_on %}{{ w.waiting_on }}{% endif %}</span></dd></div>
+      <span class="sub waiting-on">{% if w.court == 'engineer' %}{% for uid, name in assignees %}{{ name }}{% if not loop.last %}, {% endif %}{% else %}Unassigned{% endfor %}{% elif w.court == 'permitting' %}{% for uid in w.permitting_assignees %}{{ names.get(uid, uid) }}{% if not loop.last %}, {% endif %}{% else %}Permitting team{% endfor %}{% elif w.waiting_on %}{{ w.waiting_on }}{% endif %}</span>
+      {% if permit_recorder_line %}<span class="sub waiting-on">{{ permit_recorder_line }}</span>{% endif %}</dd></div>
     <div><dt>Deadline</dt><dd>{{ due_info(w) }}{{ priority_tag(w) }}
       <span class="sub waiting-on">{% if w.redline_due %}Redline due back{% elif w.vendor_forecast %}Late after the vendor's date{% elif w.stale_days %}Late after {{ w.stale_days }}{{ ' business' if w.age_unit == 'business_days' }} day{{ 's' if w.stale_days != 1 }}{% else %}No limit set{% endif %}</span></dd></div>
-    <div><dt>Received</dt><dd>{{ w.received_on|date if w.received_on else 'Not recorded' }}{% if latest_delivery %}
-      <span class="sub waiting-on">{{ latest_delivery.vendor or 'Vendor' }}, {{ latest_delivery.reference }}. Arrived {{ latest_delivery.received_at|datetime }}, entered {{ latest_delivery.recorded_at|datetime }}.</span>{% endif %}</dd></div>
+    {% if w.received_on or latest_delivery or w.court != 'vendor' %}<div><dt>Received</dt><dd>{{ w.received_on|date if w.received_on else 'Not recorded' }}{% if latest_delivery %}
+      <span class="sub waiting-on">{{ latest_delivery.vendor or 'Vendor' }}, {{ latest_delivery.reference }}. Arrived {{ latest_delivery.received_at|datetime }}, entered {{ latest_delivery.recorded_at|datetime }}.</span>{% endif %}</dd></div>{% endif %}
     <div><dt>Latest note</dt><dd>{% if w.note %}{{ w.note }}{% if w.note_by %}<span class="sub waiting-on">{{ names.get(w.note_by, w.note_by) }}</span>{% endif %}{% else %}<span class="muted">No note on this job yet.</span>{% endif %}</dd></div>
     {% if latest_markup_notes %}<div><dt>Markup notes</dt><dd>{{ latest_markup_notes }}<span class="sub waiting-on">From the latest send-back</span></dd></div>{% endif %}
-    <div data-revision-slot><dt>File revision</dt><dd><span class="muted">No file revision recorded yet.</span></dd></div>
+    <div data-revision-slot><dt>File revision</dt><dd>{% if latest_revision_delivery or latest_file %}{% if latest_revision_delivery %}{{ latest_revision_delivery.reference }}<span class="sub waiting-on">Delivered {{ latest_revision_delivery.received_at|datetime }}{% if latest_revision_delivery.vendor %} by {{ latest_revision_delivery.vendor }}{% endif %}</span>{% endif %}{% if latest_file %}<span class="sub waiting-on">Latest file: <a href="{{ job_url }}/files/{{ latest_file.id }}" download>{{ latest_file.original_name }}</a></span>{% endif %}{% else %}<span class="muted">No file revision recorded yet.</span>{% endif %}</dd></div>
   </dl>
 </section>

@@ -83,14 +83,24 @@ def stage_for(it: Record) -> StageInfo:
     return StageInfo(None)
 
 
-def route_for(info: StageInfo) -> list[dict] | None:
-    """The seven stops with done / current / upcoming state, or None if the job is off the route."""
+def route_for(info: StageInfo, construction_state: str | None = None) -> list[dict] | None:
+    """The seven stops with done / current / upcoming state, or None if the job is off the route.
+
+    Construction sits before GDBs on the route, but a just-issued job has not been built. Its stop is
+    done only once the construction record is closed out ("closed"; the state comes from
+    workflow/construction.py), current while construction is open, and upcoming before it starts. A job
+    complete with no construction record at all (older jobs) shows it done."""
     if info.stage is None:
         return None
     current = len(STAGES) if info.stage == COMPLETE else STAGE_IDS.index(info.stage)
     out = []
     for i, s in enumerate(STAGES):
         state = "done" if i < current else "current" if i == current else "upcoming"
+        if s.id == "construction" and state == "done":
+            closed = construction_state == "closed" or (
+                info.stage == COMPLETE and construction_state is None
+            )
+            state = "done" if closed else "upcoming"
         out.append(
             {
                 "id": s.id,

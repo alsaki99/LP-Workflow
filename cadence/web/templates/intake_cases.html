@@ -9,7 +9,7 @@
 <thead><tr><th scope="col">Reference</th><th scope="col">Entered job</th><th scope="col">Arrival</th><th scope="col">Status</th><th scope="col">Owner</th><th scope="col">Linked job</th></tr></thead>
 <tbody>{% for case, status, owner, job, age in rows %}<tr>
 <td data-label="Reference"><a href="/intake/cases/{{ case.id }}">{{ case.reference }}</a></td>
-<td data-label="Entered job">{{ case.job_text }}</td><td data-label="Arrival">{{ case.received_at|datetime }} ({{ age }} days ago)</td>
+<td data-label="Entered job">{{ case.job_text }}</td><td data-label="Arrival">{{ case.received_at|datetime }} ({{ age|count_of('day') }} ago)</td>
 <td data-label="Status">{{ status|capitalize }}</td><td data-label="Owner">{{ names.get(owner, owner) if owner else 'Unassigned' }}</td><td data-label="Linked job">{{ jid(job.job_key, true) if job else '—' }}</td>
 </tr>{% endfor %}</tbody></table></div>
 {{ pager(page, pages, params) }}

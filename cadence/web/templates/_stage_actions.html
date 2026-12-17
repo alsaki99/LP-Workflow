@@ -5,7 +5,7 @@
    (unless it is the only thing this person can do). #}
 {% set decision_actions = actions|rejectattr(0, 'in', outside_actions)|list %}
 {% set record_actions = actions|selectattr(0, 'in', outside_actions)|list %}
-{% set rare_actions = ['reopen'] if decision_actions|length > 1 else [] %}
+{% set rare_actions = ['reopen'] if decision_actions|length > 1 or w.court == 'done' else [] %}
 {% set rare = decision_actions|selectattr(0, 'in', rare_actions)|list %}
 {% set more_open = form_error and form_error.panel in rare_actions %}
 {% macro file_field(action, title, draft, with_email) %}
@@ -69,7 +69,7 @@
         </label>
         {% endif %}
         <label for="t-{{ action }}">
-          <span data-custom-reason-label>{% if reasons.get(action) %}Details (required for Other){% elif reason_required %}Reason{% else %}Note (optional){% endif %}</span>
+          <span data-custom-reason-label>{% if reasons.get(action) %}Details (required for Other){% elif action == 'refile_permit' %}Correction note: what you fixed (required){% elif reason_required %}Reason{% else %}Note (optional){% endif %}</span>
           <textarea id="t-{{ action }}" name="reason_text" rows="2" maxlength="1000"{% if reason_required and not reasons.get(action) %} required{% endif %}>{{ draft.reason_text if draft else '' }}</textarea>
         </label>
         {% if action == 'send_back' %}{{ file_field(action, 'Add markups', draft, true) }}
@@ -119,7 +119,8 @@
           <input id="rv-{{ action }}" type="text" name="vendor" value="{{ typed.get('vendor', record.vendor) }}" maxlength="120" required></label>
         {% endif %}
         <label for="rr-{{ action }}">{{ 'Revision or reference' if is_delivery else 'Permit or authority reference' }}
-          <input id="rr-{{ action }}" type="text" name="reference" value="{{ typed.get('reference', '') }}" maxlength="120" required></label>
+          <span class="field-hint" id="rr-help-{{ action }}">{% if is_delivery %}Required: the revision or reference that came with the delivery{% else %}Required: the authority's reference or letter number{% endif %}</span>
+          <input id="rr-{{ action }}" type="text" name="reference" value="{{ typed.get('reference', '') }}" maxlength="120" required aria-describedby="rr-help-{{ action }}"></label>
         {% if is_delivery %}
         <label for="ra-{{ action }}">Arrived
           <input id="ra-{{ action }}" type="datetime-local" name="received_at" value="{{ typed.get('received_at') or record.now_local }}" max="{{ record.now_local }}" required></label>
@@ -130,7 +131,8 @@
         {% endif %}
         {% if action == 'reject_permit' %}
         <label for="rn-{{ action }}">Reason
-          <textarea id="rn-{{ action }}" name="reason_text" rows="2" maxlength="1000" required>{{ typed.get('reason_text', '') }}</textarea></label>
+          <span class="field-hint" id="rn-help-{{ action }}">Required: what the authority said, in a sentence</span>
+          <textarea id="rn-{{ action }}" name="reason_text" rows="2" maxlength="1000" required aria-describedby="rn-help-{{ action }}">{{ typed.get('reason_text', '') }}</textarea></label>
         {% else %}
         <label for="rn-{{ action }}">Note (optional)
           <textarea id="rn-{{ action }}" name="{{ 'note' if is_delivery else 'reason_text' }}" rows="2" maxlength="1000">{{ typed.get('note', typed.get('reason_text', '')) }}</textarea></label>
@@ -141,11 +143,13 @@
     </details>
 {% endmacro %}
 {% if decision_actions %}
+{% set primary = decision_actions|rejectattr(0, 'in', rare_actions)|list %}
 <section class="stage-actions" aria-labelledby="act-h">
-  <h2 id="act-h" tabindex="-1">Move this job</h2>
-  <div class="stage-options">
-  {% for action, label, reason_required in decision_actions if not (action in rare_actions) %}{{ stage_option(action, label, reason_required) }}{% endfor %}
-  </div>
+  <h2 id="act-h" tabindex="-1">{{ 'Move this job' if primary else 'Nothing to move' }}</h2>
+  {% if not primary and w.court == 'done' %}<p class="muted small">This job is done. Reopen it for re-engineering only if the field finds a problem; it goes back to engineering and the vendor.</p>{% endif %}
+  {% if primary %}<div class="stage-options">
+  {% for action, label, reason_required in primary %}{{ stage_option(action, label, reason_required) }}{% endfor %}
+  </div>{% endif %}
   {% if rare %}
   <details class="more-actions"{% if more_open %} open{% endif %}>
     <summary>More actions</summary>

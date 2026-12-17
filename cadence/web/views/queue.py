@@ -14,6 +14,7 @@ from cadence.web.queries import (
     markets_of,
     page_number,
     paginate,
+    permit_recorder_line,
     queue_summary,
     user_queue,
 )
@@ -149,6 +150,7 @@ def my_list(
             "permit_statuses": PERMIT_STATUSES,
             "saved_views": saved_views_for(c, user),
             "names": names,
+            "permit_line": lambda w: permit_recorder_line(user, w, c.cfg),
         },
     )
 

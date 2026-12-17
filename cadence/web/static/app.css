@@ -661,7 +661,9 @@ a.stale-pill:hover { outline: 2px solid var(--redline); }
 .job-link { font-weight: 650; text-decoration: none; overflow-wrap: anywhere; }
 .job-link:hover { text-decoration: underline; }
 .grid tbody tr.is-selected { background: var(--select-bg); box-shadow: inset 3px 0 0 var(--primary); }
-.handled-tag { color: var(--pencil); font-style: italic; }
+.handled-tag { color: var(--pencil); font-weight: 650; }
+.grid tbody tr.is-handled:not(.is-selected) { background: var(--sheet-2); }
+.grid tbody tr.is-handled td, .grid tbody tr.is-handled .sub, .grid tbody tr.is-handled .job-link { color: var(--pencil); }
 .review-pane { display: none; }
 .pane-id { display: none; }
 .pane-body { display: block; }
@@ -891,3 +893,8 @@ a.stale-pill:hover { outline: 2px solid var(--redline); }
 }
 .board-scroll-hint { margin-inline-start: auto; }
 @media (max-width: 720px) { .board-scroll-hint { display: none; } }
+/* Verification: the action bar stays at the bottom of the list, beside the ticked jobs */
+.verify-bar { position: sticky; bottom: 0; z-index: 4; margin-block: 1rem 0; padding: .75rem 1rem; background: var(--sheet); border: 1px solid var(--rule-strong); border-radius: var(--r-data); box-shadow: var(--shadow-panel); }
+.verify-bar .verify-count { flex-basis: 100%; margin: 0; font-weight: 650; }
+.field-hint { display: block; color: var(--pencil); font-size: var(--fs-xs); font-weight: 400; }
+@media (min-width: 1024px) { .review-split .grid[data-rows] tbody tr { cursor: pointer; } .review-split .grid[data-rows] tbody tr:hover:not(.is-selected) { background: var(--sheet-2); } }

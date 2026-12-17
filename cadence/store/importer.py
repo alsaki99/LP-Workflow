@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from cadence.core.clock import Clock
 from cadence.core.vocab import MISSING_REQUIRED_FIELD
+from cadence.format import pluralise
 from cadence.ingest import IngestError, read_any
 from cadence.ingest.base import sha256_of, taken_at_for
 from cadence.lessons.capture import capture_candidates
@@ -251,10 +252,10 @@ def _run(
         "events": len(events),
         "lessons": lessons,
     }
-    label = "baseline" if imp.is_baseline else f"{len(events)} changes"
+    label = "baseline" if imp.is_baseline else pluralise(len(events), "change")
     return ImportOutcome(
         "ok",
-        f"Imported {batch.source_name}: {len(norm.records)} records, {len(issues)} issues, {label}.",
+        f"Imported {batch.source_name}: {pluralise(len(norm.records), 'record')}, {pluralise(len(issues), 'issue')}, {label}.",
         import_id=imp.id,
         source_name=batch.source_name,
         counts=counts,

@@ -18,6 +18,7 @@ intake:                        # recording deliveries and permit events by hand 
   engineer_records_deliveries: true       # the job's responsible engineer may record a vendor receipt
   permit_events_recorded_by: [engineer, vendor]   # who may record permit events that happened outside LP Flow (besides managers and permitting)
   flag_receipt_older_than_days: 5         # an older receipt date is recorded, then flagged for a manager
+  allow_inhouse_refile: true              # after an authority rejection the engineer may record "refiled, fixed in house" with a correction note
 
 rules:
   - id: R01

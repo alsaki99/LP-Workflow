@@ -2,11 +2,11 @@
 {# The review pane: the same partials as the full job page, with the job's identity pinned above them. #}
 {% set w = work_item %}
 {% set full_url = job_url ~ '?from=' ~ (back.url|urlq) %}
-<article class="pane-body" aria-labelledby="pane-title" data-job="{{ w.job_key }}" data-full-url="{{ full_url }}" data-row="{{ row_id }}">
+<article class="pane-body" aria-labelledby="pane-title" data-job="{{ w.job_key }}" data-full-url="{{ full_url }}" data-row="{{ row_id }}" data-holder-label="{{ 'With ' ~ (w.court|court|lower) if w.court in ('engineer', 'vendor', 'permitting', 'authority') else w.court|court }}" data-action="{{ w.action }}">
   <header class="pane-head">
     <div class="pane-identity">
-      <h2 id="pane-title" tabindex="-1">{{ w.project_title or w.job_key }}</h2>
-      <p class="job-code">{{ jid(w.job_key) }}</p>
+      <h2 id="pane-title" tabindex="-1">{{ w.project_title or jid(w.job_key) }}</h2>
+      {% if w.project_title %}<p class="job-code">{{ jid(w.job_key) }}</p>{% endif %}
     </div>
     <div class="pane-tools">
       {% if steps %}{{ stepper(steps, back, true) }}{% endif %}
@@ -18,7 +18,7 @@
   {% if done %}<div class="pane-section">{% include "_review_done.html" %}</div>{% endif %}
   {% include "_review_summary.html" %}
   {% if actions %}{% include "_stage_actions.html" %}{% else %}
-  <p class="pane-section muted">No update is open to you on this job right now.</p>{% endif %}
+  <p class="pane-section muted">{{ permit_recorder_line or 'No update is open to you on this job right now.' }}</p>{% endif %}
   {% if flag_saved %}<p class="pane-section alert alert-ok" role="status">Flagged for your manager. Light Plan is unchanged.</p>{% endif %}
   {% include "_flag_issue.html" %}
   <p class="pane-section pane-more"><a href="{{ full_url }}">Notes, reassignment and the full record</a></p>

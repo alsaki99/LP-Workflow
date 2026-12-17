@@ -55,6 +55,7 @@ from cadence.workflow.model import (
     RECEIVE_AS_BUILTS,
     RECORD_ACTIONS,
     RECORDED,
+    REFILE_PERMIT,
     REJECT_PERMIT,
     REOPEN,
     ROLE_LABELS,
@@ -557,7 +558,10 @@ def item_detail(s: Session, user: User, view: DataView, cfg: AppConfig, job_key:
         "superseded": superseded,
         "events": events,
         "issues": issues,
-        "route": route_for(StageInfo(w.stage, w.stage_flag)),
+        "route": route_for(
+            StageInfo(w.stage, w.stage_flag),
+            view.construction[job_key].state if job_key in view.construction else None,
+        ),
         "effective": eff,
     } | workflow_detail(user, view, cfg, w, eff)
 
@@ -604,6 +608,28 @@ def can_permit_update(user: User, w: WorkItem) -> bool:
         user.has_role("manager", "admin")
         or (user.has_role("permitting") and user.id in w.permitting_assignees)
     )
+
+
+def permit_recorder_line(user: User, w: WorkItem, cfg: AppConfig) -> str:
+    """For a permitting person who cannot update this job: who records its permit events for now
+    (config `intake.permit_events_recorded_by`), so an empty actions area never looks broken."""
+    if (
+        not user.has_role("permitting")
+        or user.has_role("engineer", "manager", "admin")
+        or w.court not in ("permitting", "authority")
+        or can_permit_update(user, w)
+    ):
+        return ""
+    by = cfg.rules.intake.permit_events_recorded_by
+    names = {u.id: u.name for u in cfg.users.users.values()}
+    if "engineer" in by:
+        who = responsible_engineer(w)
+        return "The engineer records permit events for now" + (
+            f": {names.get(who, who)}" if who else ""
+        )
+    if "vendor" in by:
+        return "The vendor records permit events for now" + (f": {w.vendor}" if w.vendor else "")
+    return ""
 
 
 def find_job_matches(user: User, view: DataView, cfg: AppConfig, text: str) -> list[WorkItem]:
@@ -710,6 +736,14 @@ def job_actions(
         elif eff.status in DELIVERY_FROM:
             extra.append(SUBMIT_DRAWINGS)
         actions.extend(a for a in extra if a not in actions)
+    if (
+        intake.allow_inhouse_refile
+        and eff.status == "Engineering Approved"
+        and eff.permit_status == "Permit Rejected"
+        and can_decide(user, w, markets)
+        and REFILE_PERMIT not in actions
+    ):
+        actions.append(REFILE_PERMIT)
     if can_record_outside(user, w, intake, markets, permit=True) and w.court in (
         "permitting",
         "authority",
@@ -937,6 +971,15 @@ def workflow_detail(user: User, view: DataView, cfg: AppConfig, w: WorkItem, eff
         ],
         "sync_labels": SYNC_LABELS,
         "can_forecast": acting and w.court == "vendor",
+        "permit_recorder_line": permit_recorder_line(user, w, cfg),
+        "latest_revision_delivery": next(
+            (
+                x
+                for x in reversed(view.records.deliveries)
+                if x.job_key == w.job_key and x.kind == "drawings"
+            ),
+            None,
+        ),
         "latest_delivery": next(
             (
                 x

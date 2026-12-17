@@ -25,6 +25,7 @@ send_back:
   - Route conflicts with existing plant
   - Permit authority comments not addressed
   - Does not meet the design standards
+  - Pole or route change
 
 reopen:
   - Field conditions changed

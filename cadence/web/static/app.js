@@ -219,6 +219,16 @@
       var close = e.target.closest ? e.target.closest("[data-pane-close]") : null;
       if (close) { closePane(true); }
     });
+    // The whole row opens the pane. The real link stays in the row for keyboard, no-JS and new-tab use,
+    // and a click on any control inside the row (link, button, checkbox, label) keeps its own job.
+    document.addEventListener("click", function (e) {
+      var tr = e.target.closest ? e.target.closest("table[data-rows] tbody tr") : null;
+      if (!tr || !wide.matches || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) { return; }
+      if (e.target.closest("a, button, input, select, textarea, label, summary, details")) { return; }
+      if (window.getSelection && String(window.getSelection())) { return; }
+      var link = tr.querySelector("a[data-pane-link]");
+      if (link) { loadPane(link.href, true); }
+    });
     pane.addEventListener("submit", function (e) {
       var form = e.target;
       e.preventDefault();
@@ -234,14 +244,24 @@
           if (res.ok && res.url.indexOf("/items/") !== -1) {
             window.history.pushState({ pane: true }, "", fullHref(res.url));
             var tr = rowId ? document.getElementById(rowId) : null;
-            if (tr && !tr.querySelector(".handled-tag")) {
+            var fresh = pane.querySelector(".pane-body");
+            var holder = fresh ? fresh.getAttribute("data-holder-label") : "";
+            var action = fresh ? fresh.getAttribute("data-action") : "";
+            if (tr) {
               tr.classList.add("is-handled");
+              var holderCell = tr.querySelector(".col-holder");
+              if (holderCell && holder) { holderCell.textContent = holder; }
+              var next = tr.querySelector("td:last-child strong");
+              if (next && action) { next.textContent = action; }
               var cell = tr.querySelector("td");
               if (cell) {
-                var tag = document.createElement("span");
-                tag.className = "sub waiting-on handled-tag";
-                tag.textContent = "Updated, no longer on this list after a refresh";
-                cell.appendChild(tag);
+                var tag = cell.querySelector(".handled-tag");
+                if (!tag) {
+                  tag = document.createElement("span");
+                  tag.className = "sub waiting-on handled-tag";
+                  cell.appendChild(tag);
+                }
+                tag.textContent = holder ? "Updated. " + holder + " now. It leaves this list on refresh." : "Updated. It leaves this list on refresh.";
               }
             }
           }
@@ -380,5 +400,17 @@
         if (why) { why.focus(); }
       });
     });
+  }
+
+  // Verification page: say how many jobs are ticked.
+  var verifyCount = document.querySelector("[data-verify-count]");
+  if (verifyCount) {
+    var ticks = document.querySelectorAll("[data-verify-select]");
+    var showTicks = function () {
+      var n = document.querySelectorAll("[data-verify-select]:checked").length;
+      verifyCount.textContent = n ? n + (n === 1 ? " job" : " jobs") + " ticked." : "Tick the jobs above to include them.";
+    };
+    ticks.forEach(function (box) { box.addEventListener("change", showTicks); });
+    showTicks();
   }
 })();

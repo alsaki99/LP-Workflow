@@ -9,7 +9,7 @@
   <a class="attn{% if key == metric %} attn-primary{% endif %}" {% if key == metric %}aria-current="page"{% endif %} href="?{{ urlencode(params | dict_merge({'metric': key})) }}#weekly-detail"><span class="attn-l">{{ label }}</span><span class="attn-n">{{ count }}</span></a>
   {% endfor %}
 </div>
-<p class="muted weekly-rollup">{{ totals.opening }} opening + {{ totals.entries }} entries − {{ totals.exits }} exits = {{ totals.closing }} closing. {{ current_open }} open jobs across all stages now.</p>
+<p class="muted weekly-rollup">{{ totals.opening }} opening + {{ totals.entries }} entries − {{ totals.exits }} exits = {{ totals.closing }} closing. {{ current_open|count_of('open job') }} across all stages now.</p>
 {% if pre_cutover %}<p class="muted small">The opening backlog comes from the first Light Plan export. Earlier activity is unavailable.</p>{% endif %}
 {% if partial %}<p class="muted small">This period ends before the end of the week.</p>{% endif %}
 </section>
@@ -20,7 +20,7 @@
 <a class="chip-link" {% if key == metric %}aria-current="page"{% endif %} href="?{{ urlencode(params | dict_merge({'metric': key})) }}#weekly-detail">{{ label }} ({{ detail_counts[key] }})</a>
 {% endfor %}
 </nav>
-<p>{{ totals.jobs_reviewed }} distinct jobs reviewed. {% if totals.timed %}{{ ((100 * totals.on_time / totals.timed)|round)|int }}% on time ({{ totals.on_time }} of {{ totals.timed }} timed reviews, within {{ target }} business days).{% else %}No timed reviews.{% endif %} {{ totals.unknown }} unknown receipt dates.{% if totals.median is not none %} Median {{ totals.median }} business days.{% endif %} {{ totals.permit_rejections }} subsequent permit rejections.</p>
+<p>{{ totals.reviews|count_of('review decision') }}: {{ totals.approved|count_of('approval') }}, {{ totals.returned|count_of('send-back') }}. {{ totals.jobs_reviewed|count_of('distinct job') }} reviewed. {% if totals.timed %}{{ ((100 * totals.on_time / totals.timed)|round)|int }}% on time ({{ totals.on_time }} of {{ totals.timed }} timed reviews, within {{ target }} business days).{% else %}No timed reviews.{% endif %} {{ totals.unknown|count_of('unknown receipt date') }}.{% if totals.median is not none %} Median {{ totals.median }} business days.{% endif %} {{ totals.permit_rejections|count_of('subsequent permit rejection') }}.</p>
 <h3>{{ measures[metric] }}</h3>
 {% if rows %}
 <div class="table-wrap" tabindex="0" role="region" aria-label="Weekly review details"><table class="grid stack">

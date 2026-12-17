@@ -89,6 +89,7 @@ from cadence.workflow.model import (
     OTHER,
     PERMIT_EVENTS,
     RECORD_ACTIONS,
+    REFILE_PERMIT,
     SEND_BACK,
     SUBMIT_DRAWINGS,
     UPDATES_WITH_REASON,
@@ -157,6 +158,10 @@ def _reason(
             )
         return None, words
     if not code:
+        if required and purpose == REFILE_PERMIT:
+            raise HTTPException(
+                400, "Write the correction note: what was fixed before the permit is refiled."
+            )
         if required:
             raise HTTPException(400, "Pick a reason, or choose Other and write your own.")
         return None, words

@@ -44,7 +44,7 @@
   {% if done %}<div class="decision-state">{% include "_review_done.html" %}</div>{% endif %}
   {% include "_review_summary.html" %}
   {% if flag_saved %}<div class="decision-state"><p class="alert alert-ok" role="status">Flagged for your manager. Light Plan is unchanged.</p></div>{% endif %}
-  {% if actions %}{% include "_stage_actions.html" %}{% endif %}
+  {% if actions %}{% include "_stage_actions.html" %}{% elif permit_recorder_line %}<p class="pane-section muted">{{ permit_recorder_line }}</p>{% endif %}
   {% include "_flag_issue.html" %}
   {% include "_construction.html" %}
   <dl class="titleblock">
