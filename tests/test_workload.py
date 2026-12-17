@@ -482,3 +482,17 @@ def test_late_counts_agree_on_overview_board_api_and_list(client, app):
         assert len(listed) == e["stale"]
         if e["stale"]:
             assert f"{e['late_reviewing']} reviewing, {e['late_waiting']} waiting on others" in html
+
+
+def test_overview_late_tiles_open_exactly_the_jobs_they_count(client):
+    s = mgr(client).get("/api/manager/summary").json()
+    a = s["attention"]
+    rows = api(client)["rows"]
+    assert a["late_engineer"] == sum(r["late_reviewing"] for r in rows)
+    html = mgr(client).get("/manager").text
+    for court, key in (("engineer", "late_engineer"), ("vendor", "late_vendor")):
+        assert f"/board?court={court}&amp;engineer=all&amp;metric=late" in html or (
+            "metric=late" in html and f"court={court}" in html
+        )
+        assert len(all_pages(client, engineer="all", metric="late", court=court)) == a[key]
+    assert html.count('class="attn-hint"') >= 4

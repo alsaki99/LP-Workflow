@@ -8,7 +8,7 @@
   <div>
     <h1>Team</h1>
     <p class="lead"><strong>{{ on_route }} job{{ 's' if on_route != 1 }}</strong> {{ 'is' if on_route == 1 else 'are' }} on the engineering route.
-      {% if stale_total %}{{ stale_total }} {{ 'has' if stale_total == 1 else 'have' }} waited too long.{% else %}None have waited too long.{% endif %}
+      {% if stale_total %}<a href="/board?{{ urlencode({'engineer': 'all', 'metric': 'late'} | dict_merge(report_params)) }}#jobs">{{ stale_total }} {{ 'has' if stale_total == 1 else 'have' }} waited too long</a>.{% else %}None have waited too long.{% endif %}
       {% if s.unassigned %}{{ s.unassigned }} {{ 'has' if s.unassigned == 1 else 'have' }} no engineer.{% endif %}</p>
   </div>
   <div class="page-actions team-tools">
@@ -25,13 +25,13 @@
 <section aria-labelledby="attn-h" class="attention-panel">
   <h2 id="attn-h">Needs attention</h2>
   <div class="attention">
-  <a class="attn attn-primary{% if a.todo %} is-hot{% endif %}" href="/todo{{ '?' ~ urlencode(report_params) if report_params else '' }}"><span class="attn-l">On your to-do</span><span class="attn-n">{{ a.todo }}</span>{{ icon('list-checks') }}</a>
-  <a class="attn{% if a.late_engineer %} is-hot{% endif %}" href="/?{{ urlencode(report_params | dict_merge({'court': 'engineer', 'stale': 'only'})) }}"><span class="attn-l">Late with engineering</span><span class="attn-n">{{ a.late_engineer }}</span>{{ icon('pencil-ruler') }}</a>
-  <a class="attn{% if a.late_vendor %} is-hot{% endif %}" href="/?{{ urlencode(report_params | dict_merge({'court': 'vendor', 'stale': 'only'})) }}"><span class="attn-l">Late with vendors</span><span class="attn-n">{{ a.late_vendor }}</span>{{ icon('hammer') }}</a>
-  {% if not workflow_owned %}<a class="attn" href="/?{{ urlencode(report_params | dict_merge({'court': 'any', 'decision': 'pending'})) }}"><span class="attn-n">{{ a.waiting_light_plan }}</span><span class="attn-l">waiting for Light Plan</span></a>
-  <a class="attn{% if a.light_plan_disagrees %} is-hot{% endif %}" href="/exceptions?{{ urlencode(report_params | dict_merge({'code': 'DECISION_NOT_IN_EXPORT'})) }}"><span class="attn-n">{{ a.light_plan_disagrees }}</span><span class="attn-l">Light Plan disagrees</span></a>
+  <a class="attn attn-primary{% if a.todo %} is-hot{% endif %}" href="/todo{{ '?' ~ urlencode(report_params) if report_params else '' }}"><span class="attn-l">On your to-do</span><span class="attn-n">{{ a.todo }}</span><span class="attn-hint">{{ 'Answer engineers and assign jobs nobody holds.' if a.todo else 'Nothing needs you right now.' }}</span>{{ icon('list-checks') }}</a>
+  <a class="attn{% if a.late_engineer %} is-hot{% endif %}" href="/board?{{ urlencode({'engineer': 'all', 'metric': 'late', 'court': 'engineer'} | dict_merge(report_params)) }}#jobs"><span class="attn-l">Late with engineering</span><span class="attn-n">{{ a.late_engineer }}</span><span class="attn-hint">Open each one and ask the engineer what is blocking it.</span>{{ icon('pencil-ruler') }}</a>
+  <a class="attn{% if a.late_vendor %} is-hot{% endif %}" href="/board?{{ urlencode({'engineer': 'all', 'metric': 'late', 'court': 'vendor'} | dict_merge(report_params)) }}#jobs"><span class="attn-l">Late with vendors</span><span class="attn-n">{{ a.late_vendor }}</span><span class="attn-hint">Chase the vendor or move the job to another one.</span>{{ icon('hammer') }}</a>
+  {% if not workflow_owned %}<a class="attn" href="/?{{ urlencode(report_params | dict_merge({'court': 'any', 'decision': 'pending'})) }}"><span class="attn-n">{{ a.waiting_light_plan }}</span><span class="attn-l">waiting for Light Plan</span><span class="attn-hint">Update Light Plan by hand, then import the next export.</span></a>
+  <a class="attn{% if a.light_plan_disagrees %} is-hot{% endif %}" href="/exceptions?{{ urlencode(report_params | dict_merge({'code': 'DECISION_NOT_IN_EXPORT'})) }}"><span class="attn-n">{{ a.light_plan_disagrees }}</span><span class="attn-l">Light Plan disagrees</span><span class="attn-hint">Check Light Plan, then decide again on the job.</span></a>
   {% endif %}
-  <a class="attn" href="/reengineering{{ '?' ~ urlencode(report_params) if report_params else '' }}"><span class="attn-l">In re-engineering</span><span class="attn-n">{{ a.reengineering_open }}</span>{{ icon('rows-3') }}</a>
+  <a class="attn" href="/reengineering{{ '?' ~ urlencode(report_params) if report_params else '' }}"><span class="attn-l">In re-engineering</span><span class="attn-n">{{ a.reengineering_open }}</span><span class="attn-hint">Make sure each one has an owner and a next step.</span>{{ icon('rows-3') }}</a>
   </div>
 </section>
 
