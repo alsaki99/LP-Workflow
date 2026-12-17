@@ -10,11 +10,9 @@ BUSINESS_TZ = ZoneInfo("America/New_York")
 
 
 class Clock(Protocol):
-    def now(self) -> datetime:
-        ...  # timezone-aware, America/New_York
+    def now(self) -> datetime: ...  # timezone-aware, America/New_York
 
-    def today(self) -> date:
-        ...
+    def today(self) -> date: ...
 
 
 class SystemClock:

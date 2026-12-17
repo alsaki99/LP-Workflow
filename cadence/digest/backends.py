@@ -23,8 +23,7 @@ class SendResult:
 
 
 class EmailBackend(Protocol):
-    def send(self, message: DigestMessage) -> SendResult:
-        ...
+    def send(self, message: DigestMessage) -> SendResult: ...
 
 
 def to_email(m: DigestMessage) -> EmailMessage:

@@ -613,3 +613,80 @@ def test_same_job_lifecycle_keeps_files_and_reports_after_restart(opening, sessi
         )
         assert JOB in digest.text and "Rev C" in digest.text
     assert chain_problems(sessions)[1] == []
+
+
+def test_confirmation_becomes_superseded_and_audit_workbook_lists_every_event(opening, sessions):
+    assert upload(opening, OPENING, [row(JOB, 1), row(OTHER, 2)]).is_success
+    assert record(opening, ENGINEER, "approve").status_code == 303
+    assert record(opening, ENGINEER, "approve", key=OTHER).status_code == 303
+    page = f"/reconciliation?job={JOB}"
+    as_user(opening, MANAGER)
+    first = re.search(r'name="selections" value="([^"]+)"', opening.get(page).text).group(1)
+    confirm = dict(action="confirm", selections=first, request_id=uuid4().hex)
+    assert (
+        post(opening, MANAGER, page, "/reconciliation/verification", **confirm).status_code == 303
+    )
+    assert "Reported applied" in opening.get(page).text
+    assert "Superseded:" not in opening.get(page).text
+    assert outside(opening, ENGINEER, "submit_permit").status_code == 303  # the job changed again
+
+    as_user(opening, MANAGER)
+    text = opening.get(page).text
+    assert "Awaiting manual entry" in text and "Superseded:" in text
+    assert "then the job changed again" in text
+    overview = opening.get("/reconciliation").text
+    assert "<strong>1</strong> Superseded" in overview
+    only = opening.get("/reconciliation", params={"status": "Superseded"}).text
+    assert JOB in only and OTHER not in only
+    assert OTHER in opening.get("/reconciliation", params={"status": "Awaiting manual entry"}).text
+    states = load_workbook(
+        io.BytesIO(opening.get("/reconciliation?status=Superseded&format=xlsx").content)
+    )["Verification states"]
+    assert [list(r)[:3] for r in states.values][1:] == [[JOB, "Awaiting manual entry", "Yes"]]
+
+    audit = opening.get("/reconciliation?format=xlsx&report=audit")
+    assert audit.status_code == 200
+    book = load_workbook(io.BytesIO(audit.content))
+    assert book.sheetnames == ["Audit history"]
+    values = list(book["Audit history"].values)
+    assert values[0] == (
+        "Job",
+        "Event",
+        "Actor",
+        "Time (Eastern)",
+        "Field",
+        "Prior value",
+        "New value",
+        "Reason",
+        "Version",
+        "Reference",
+    )
+    events = {(r[0], r[1]) for r in values[1:]}
+    assert (JOB, "Verification: confirm") in events and (
+        OTHER,
+        "Engineering Approved",
+    ) not in events
+    assert any(r[0] == JOB and r[4] == "status" for r in values[1:]) or any(
+        r[0] == JOB and r[5] for r in values[1:]
+    )
+    assert any(r[1] == "Verification: confirm" and r[6] == "Reported applied" for r in values[1:])
+    assert not any("storage" in str(cell).lower() for r in values for cell in r)
+    filtered = load_workbook(
+        io.BytesIO(
+            opening.get("/reconciliation?status=Superseded&format=xlsx&report=audit").content
+        )
+    )["Audit history"]
+    assert {r[0] for r in list(filtered.values)[1:]} == {JOB}
+
+    # Read-only: the download does not write, and only the GET exists.
+    def event_count():
+        with sessions() as s:
+            return len(load_records(s).management_events)
+
+    before = event_count()
+    opening.get("/reconciliation?format=xlsx&report=audit")
+    assert event_count() == before
+    assert opening.post("/reconciliation?format=xlsx&report=audit").status_code in (403, 405)
+    as_user(opening, ENGINEER)
+    assert opening.get("/reconciliation?format=xlsx&report=audit").status_code == 403
+    assert opening.get(f"/reconciliation?job={JOB}&format=xlsx&report=audit").status_code == 200

@@ -347,7 +347,7 @@ def download_file(
         data,
         media_type=row.content_type,
         headers={
-            "Content-Disposition": f"attachment; filename=\"{fallback}\"; "
+            "Content-Disposition": f'attachment; filename="{fallback}"; '
             f"filename*=UTF-8''{quote(row.original_name, safe='')}",
             "X-Content-Type-Options": "nosniff",
             "Cache-Control": "private, no-store",

@@ -7,9 +7,12 @@
   <h1>Light Plan verification</h1>
   <p class="lead">Compare the opening export with the current values saved in LP Flow. Use the changed fields for manual entry in Light Plan.</p>
 </div><a class="btn" href="{{ download_json }}">Download Light Plan JSON</a></div>
-{% set fields = [] if specific else [('q', 'Find changes', none), ('market', 'Market', markets), ('status', 'Verification state', [('Awaiting manual entry', 'Awaiting manual entry'), ('Reported applied', 'Reported applied'), ('Needs review', 'Needs review')])] %}
+{% set fields = [] if specific else [('q', 'Find changes', none), ('market', 'Market', markets), ('status', 'Verification state', [('Awaiting manual entry', 'Awaiting manual entry'), ('Reported applied', 'Reported applied'), ('Needs review', 'Needs review'), ('Superseded', 'Superseded')])] %}
 {{ report_tools(fields, params, {'job': specific} if specific else {}, workbook_label='Download verification workbook (Excel)', path='/reconciliation') }}
-<p>{{ total }} job{{ 's' if total != 1 }}</p>
+<p>{{ total }} job{{ 's' if total != 1 }}{% if workflow_owned %}. <a class="btn btn-ghost" href="{{ audit_url }}">Download audit history (Excel)</a>{% endif %}</p>
+{% if workflow_owned and not specific %}
+<ul class="count-list" aria-label="Jobs by verification state">{% for name, n in state_counts %}<li><strong>{{ n }}</strong> {{ name }}</li>{% endfor %}</ul>
+{% endif %}
 {% if workflow_owned and rows and user.has_role('engineer', 'manager', 'admin') %}
 <form id="verify-changes" method="post" action="/reconciliation/verification" class="filters">
 <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="request_id" value="{{ request_id }}">
@@ -26,6 +29,7 @@
   <p>With {{ row.job.waiting_on or row.job.court }}</p>
   {% if workflow_owned %}
   <p>{{ row.status }}</p>
+  {% if row.superseded %}<p>Superseded: {{ names.get(row.superseded.actor, row.superseded.actor) }} reported version {{ row.superseded.context.version[:12] }} as applied on {{ row.superseded.recorded_at|datetime }}, then the job changed again. The new version is awaiting manual entry.</p>{% endif %}
   {% if user.has_role('engineer', 'manager', 'admin') %}<label for="verify-{{ row.job.objectid }}"><input form="verify-changes" id="verify-{{ row.job.objectid }}" type="checkbox" name="selections" value="{{ row.job.job_key }}|{{ row.version }}"{% if specific %} checked{% endif %}> Include in verification</label>{% endif %}
   {% endif %}
   {% if row.fields %}

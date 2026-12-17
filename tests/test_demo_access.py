@@ -115,9 +115,9 @@ def test_named_demo_scenarios_are_seeded_and_searchable(clock):
     for case in named:
         found = [job for job in view.work_items if job.job_id == case.job_id]
         assert len(found) == (2 if case.duplicates else 1), case.title
-        assert all(
-            job.project_title == case.title and job.court == case.court for job in found
-        ), case.title
+        assert all(job.project_title == case.title and job.court == case.court for job in found), (
+            case.title
+        )
     assert len({job.job_id for job in view.work_items}) == len(named) == 21
     assert len(view.work_items) == 22  # the duplicate has two source rows
     assert not any(issue.code == "BAD_JOB_ID" for issue in view.all_issues)

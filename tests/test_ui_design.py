@@ -187,12 +187,12 @@ def test_every_page_has_the_basics(client):
         p = parse(as_user(client, uid).get(url).text)
         assert p.lang == "en" and p.title.strip().endswith("LP Flow"), url
         assert p.skip and p.landmarks.count("main") == 1, url
-        assert (
-            p.headings and p.headings[0] == 1 and p.headings.count(1) == 1
-        ), f"{url}: {p.headings}"
-        assert all(
-            b - a <= 1 for a, b in zip(p.headings, p.headings[1:], strict=False)
-        ), f"{url}: heading levels skip {p.headings}"
+        assert p.headings and p.headings[0] == 1 and p.headings.count(1) == 1, (
+            f"{url}: {p.headings}"
+        )
+        assert all(b - a <= 1 for a, b in zip(p.headings, p.headings[1:], strict=False)), (
+            f"{url}: heading levels skip {p.headings}"
+        )
 
 
 def test_every_form_field_has_a_label(client):
@@ -206,9 +206,9 @@ def test_scrollable_tables_are_keyboard_reachable(client):
     for uid, url in pages(client):
         html = as_user(client, uid).get(url).text
         for wrap in re.findall(r'<div class="table-wrap[^"]*"[^>]*>', html):
-            assert (
-                'tabindex="0"' in wrap and 'role="region"' in wrap and "aria-label=" in wrap
-            ), f"{url}: {wrap}"
+            assert 'tabindex="0"' in wrap and 'role="region"' in wrap and "aria-label=" in wrap, (
+                f"{url}: {wrap}"
+            )
 
 
 def test_page_is_usable_without_scripts(client):

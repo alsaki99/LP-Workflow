@@ -153,9 +153,9 @@ def test_no_inline_script_or_style_and_nothing_external_in_pages(client):
         html = page(client, ADMIN, url).text
         for tag in re.findall(r"<script\b[^>]*>(.*?)</script>", html, re.S):
             assert tag.strip() == "", f"inline script on {url}"
-        assert not re.search(
-            r"<script\b(?![^>]*\bsrc=\"/static/)", html
-        ), f"non-local script on {url}"
+        assert not re.search(r"<script\b(?![^>]*\bsrc=\"/static/)", html), (
+            f"non-local script on {url}"
+        )
         assert "<style" not in html and " style=" not in html, url
         assert not re.search(r"\son[a-z]+=", html), f"event-handler attribute on {url}"
         stripped = html.replace("http://testserver", "")

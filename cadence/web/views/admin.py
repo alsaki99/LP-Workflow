@@ -209,7 +209,7 @@ async def upload(
     if suffix not in SUPPORTED_SUFFIXES:
         outcome = ImportOutcome(
             "failed",
-            f"'{suffix or 'no extension'}' files are not accepted. " "Use .json, .csv or .xlsx.",
+            f"'{suffix or 'no extension'}' files are not accepted. Use .json, .csv or .xlsx.",
             source_name=original,
         )
         status = 400

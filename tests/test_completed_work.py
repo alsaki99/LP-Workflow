@@ -66,8 +66,8 @@ def test_completed_work_filters_the_signed_in_engineers_decisions_by_business_da
     assert [r["permitname"] for r in download(c, "/queue", **params)] == [sent_back.split("#")[0]]
     response = c.get("/queue", params=params)
     assert response.status_code == 200
-    assert f'/items/{quote(sent_back, safe="")}' in response.text
-    assert f'/items/{quote(approved, safe="")}' not in response.text
+    assert f"/items/{quote(sent_back, safe='')}" in response.text
+    assert f"/items/{quote(approved, safe='')}" not in response.text
     assert '<dd data-total="approved">0</dd>' in response.text
     assert '<dd data-total="sent-back">1</dd>' in response.text
     assert '<dd data-total="reviews">1</dd>' in response.text
@@ -111,7 +111,7 @@ def test_repeat_reviews_count_separately_when_current_job_access_has_ended(clien
     page = engineer.get("/queue?tab=completed")
     assert '<dd data-total="reviews">2</dd>' in page.text
     assert '<dd data-total="jobs">1</dd>' in page.text
-    assert f'/items/{quote(key, safe="")}' not in page.text
+    assert f"/items/{quote(key, safe='')}" not in page.text
 
 
 @pytest.mark.parametrize("start,end", [("2026-02-30", ""), ("2026-11-25", "2026-11-24")])
@@ -199,8 +199,8 @@ def test_manager_can_filter_engineering_decisions_and_export_the_details_and_tot
     assert page.status_code == 200
     assert '<dd data-total="approved">1</dd>' in page.text
     assert '<dd data-total="sent-back">0</dd>' in page.text
-    assert f'/items/{quote(first, safe="")}' in page.text
-    assert f'/items/{quote(other, safe="")}' not in page.text
+    assert f"/items/{quote(first, safe='')}" in page.text
+    assert f"/items/{quote(other, safe='')}" not in page.text
     history = c.get(
         f"/items/{quote(first, safe='')}", params={"from": path + "?" + urlencode(params)}
     )

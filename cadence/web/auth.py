@@ -14,8 +14,7 @@ TEST_USER_HEADER = "x-cadence-test-user"
 
 
 class AuthProvider(Protocol):
-    def current_user(self, request: Request) -> User | None:
-        ...
+    def current_user(self, request: Request) -> User | None: ...
 
 
 class DirectoryAuthProvider:

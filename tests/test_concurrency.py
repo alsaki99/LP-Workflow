@@ -144,9 +144,9 @@ def test_every_web_worker_notices_an_import_made_by_another_process(workers, pro
     assert len(before) == 1
     assert first_word(finish([cli(procenv, "import", str(days["d2"]))])[0]) == "OK"
     after = seen_by_every_worker(workers)
-    assert len(after) == 1 and set(after) != set(
-        before
-    ), f"some worker still serves old data: {after}"
+    assert len(after) == 1 and set(after) != set(before), (
+        f"some worker still serves old data: {after}"
+    )
 
 
 def test_an_upload_to_one_worker_is_seen_by_all_of_them(workers, days):
