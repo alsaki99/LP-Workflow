@@ -331,7 +331,7 @@ def test_every_work_item_carries_the_flag_and_the_filters_work(client):
     assert key not in {i["job_key"] for i in hidden["items"]} and hidden["total"] == len(every) - 1
     board = mgr.get("/api/manager/board", params={"priority_only": "true"}).json()
     assert board["total"] == 1 and board["priority"] == 1
-    page = mgr.get("/board", params={"priority": "1", "view": "columns"}).text
+    page = mgr.get("/board", params={"priority": "1"}).text
     assert "Priority One only" in page and page.count('class="priority-tag"') == 1
     csv = mgr.get("/export/queue.csv", params={"court": "any", "priority": "only"}).text
     assert csv.count("\n") == 2  # header and exactly the one flagged job
@@ -409,10 +409,10 @@ def test_bad_input_is_refused_and_back_cannot_redirect_off_site(client):
 
 def test_board_has_a_visible_toggle_and_label(client):
     key = engineer_jobs(client)[-1]["job_key"]
-    page = as_user(client, MANAGER).get("/board", params={"view": "columns"}).text
+    page = as_user(client, MANAGER).get("/board").text
     assert "Set Priority One" in page
     set_flag(client, MANAGER, key)
-    page = as_user(client, MANAGER).get("/board", params={"view": "columns"}).text
+    page = as_user(client, MANAGER).get("/board").text
     assert "Clear Priority One" in page and 'class="priority-tag"' in page
     # shared-market jobs sit in one column only, flagged or not
     flat = [k for ks in board_cards(client).values() for k in ks]

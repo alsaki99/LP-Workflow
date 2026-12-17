@@ -126,7 +126,9 @@ def test_a_zero_work_engineer_still_has_a_row_and_a_list(team):  # noqa: F811
     idle = next(r for r in wl["rows"] if r["id"] == "idle.engineer@example.com")
     assert idle["open"] == idle["review"] == idle["late"] == 0 and idle["oldest_review"] is None
     html = as_user(c, MANAGER).get("/board").text
-    assert "Idle Engineer" in html and "None waiting" in html
+    assert "Idle Engineer" in html and "Nothing to review right now" in html
+    table = as_user(c, MANAGER).get("/board", params={"view": "comparison"}).text
+    assert "Idle Engineer" in table and "None waiting" in table
     page = as_user(c, MANAGER).get("/board", params={"engineer": "idle.engineer@example.com"}).text
     assert "No jobs match this count" in page
 
@@ -161,7 +163,7 @@ def test_every_count_equals_the_list_the_csv_the_workbook_and_the_api(
 def test_the_count_link_in_the_page_is_the_exact_list(app, client):
     html = mgr(client).get("/board", params={"market": "MKTB1"}).text
     links = re.findall(
-        r'<a href="(/board\?[^"#]+)#jobs" aria-label="(\d+) ([^"]+?) for ([^"]+)"', html
+        r'<a href="(/board\?[^"#]+)#jobs" aria-label="[^"\d]*?(\d+)([^"]*?) for ([^"]+)"', html
     )
     assert len(links) >= 3
     for href, n, _label, _who in links:
@@ -416,16 +418,18 @@ def test_old_board_addresses_still_work_and_columns_stay_available(client):
     for qs in ("?court=vendor&late=1", "?market=MKTA1", "?priority=1", ""):
         assert mgr(client).get("/board" + qs).status_code == 200
     cols = mgr(client).get("/board", params={"view": "columns", "court": "vendor"}).text
-    assert 'class="board-col"' in cols and "Engineer board" in cols
-    assert 'aria-current="page">Columns' in cols
-    assert 'aria-current="page">Comparison' in mgr(client).get("/board").text
+    assert 'class="board-col lane' in cols and "Reviewing now" in cols
+    assert 'aria-current="page">Board' in cols
+    comparison = mgr(client).get("/board", params={"view": "comparison"}).text
+    assert 'aria-current="page">Comparison' in comparison
+    assert 'aria-current="page">Board' in mgr(client).get("/board").text
     assert mgr(client).get("/api/manager/board").status_code == 200
 
 
 def test_column_links_open_the_same_exact_lists(app, client):
-    html = mgr(client).get("/board", params={"view": "columns", "market": "MKTA1"}).text
+    html = mgr(client).get("/board", params={"market": "MKTA1"}).text
     href = (
-        re.search(r'<h2 id="col-1"><a href="(/board\?[^"#]+)#jobs"', html)
+        re.search(r'<h2 id="lane-h-1"><a href="(/board\?[^"#]+)#jobs"', html)
         .group(1)
         .replace("&amp;", "&")
     )

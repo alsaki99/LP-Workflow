@@ -301,4 +301,20 @@
       if (d && d.showModal) { d.showModal(); e.preventDefault(); }
     }
   });
+
+  // Workload board on a phone: choosing an engineer switches the lane at once. Without scripts
+  // the Go button does the same with a page load.
+  var laneSelect = document.querySelector("[data-lane-select]");
+  if (laneSelect) {
+    laneSelect.addEventListener("change", function () {
+      document.querySelectorAll("section[data-lane]").forEach(function (lane) {
+        lane.classList.toggle("lane-off", lane.getAttribute("data-lane") !== laneSelect.value);
+      });
+      try {
+        var u = new URL(window.location.href);
+        u.searchParams.set("lane", laneSelect.value);
+        window.history.replaceState(null, "", u.pathname + u.search);
+      } catch (err) { /* the picker still works */ }
+    });
+  }
 })();

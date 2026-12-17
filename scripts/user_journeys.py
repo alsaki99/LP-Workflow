@@ -266,13 +266,23 @@ async def manager_journeys(browser, base, out: Path):
         f"{len(rows_csv) - 1} vs {rows}",
     )
 
-    # 3b. the workload comparison: a count opens exactly those jobs
+    # 3b. the workload board: lanes by engineer, each showing what they review now
     await page.goto(f"{base}/board")
+    lanes = await page.locator(".board .lane").count()
     check(
-        "the board opens on the workload comparison",
-        "Workload" in await page.inner_text("h1") and await page.locator("table.workload").count() == 1,
-        page.url,
+        "the workload page opens on a board of engineer lanes",
+        "Workload" in await page.inner_text("h1") and lanes >= 2,
+        f"{lanes} lanes",
     )
+    check(
+        "each lane has a Reviewing now section",
+        await page.get_by_role("heading", name="Reviewing now").count() == lanes,
+    )
+
+    # 3c. the comparison keeps the counts side by side; a count opens exactly those jobs
+    await page.get_by_role("link", name="Comparison").first.click()
+    await page.wait_for_load_state("networkidle")
+    check("the comparison table is one click away", await page.locator("table.workload").count() == 1, page.url)
     wl_link = page.locator("table.workload tbody td.num a").first
     if await wl_link.count():
         wl_n = (await wl_link.inner_text()).strip()
@@ -287,11 +297,14 @@ async def manager_journeys(browser, base, out: Path):
     else:
         check("a workload count opens the matching jobs", False, "no counts in the comparison")
 
-    # 3c. the engineer board: columns side by side; a card opens its job
-    await page.goto(f"{base}/board?view=columns")
-    columns = await page.locator(".board .board-col").count()
-    check("the engineer board shows engineer columns", columns >= 1, f"{columns} columns")
-    card = page.locator(".board-card a.jid").first
+    # 3d. a card opens its job; the waiting section is folded
+    await page.goto(f"{base}/board")
+    check(
+        "waiting on others starts folded",
+        await page.locator("details.lane-waiting[open]").count() == 0
+        and await page.locator("details.lane-waiting").count() >= 1,
+    )
+    card = page.locator(".lane .board-card a.jid").first
     if await card.count():
         await click_navigation(page, card)
         await page.wait_for_load_state("networkidle")
@@ -299,21 +312,23 @@ async def manager_journeys(browser, base, out: Path):
     else:
         check("a board card opens its job page", False, "no cards on the board")
 
-    # 3d. Priority One: set on a job and it comes first in its column
-    await page.goto(f"{base}/board?view=columns")
-    col = page.locator(".board-col:has(.board-card:nth-child(2))").first
-    cards = col.locator(".board-card")
+    # 3e. Priority One: set from a card's More menu and it comes first in its lane
+    await page.goto(f"{base}/board")
+    lane = page.locator(".lane:has(.lane-body > ul .board-card:nth-child(2))").first
+    cards = lane.locator(".lane-body > ul:first-of-type > .board-card")
     target = cards.nth(1)
     target_key = (await target.locator("a.jid").first.get_attribute("href")).split("?")[0]
+    await target.locator("details.card-more summary").click()
     await target.locator("input[name=reason]").fill("Journey check")
     await click_navigation(page, target.get_by_role("button", name="Set Priority One"))
-    first_card = page.locator(f".board-col:has(a.jid[href^='{target_key}']) .board-card").first
+    first_card = page.locator(f".lane:has(a.jid[href^='{target_key}']) .lane-body > ul:first-of-type > .board-card").first
     first_href = (await first_card.locator("a.jid").first.get_attribute("href")).split("?")[0]
     check(
-        "a Priority One job is first in its column and tagged",
+        "a Priority One job is first in its lane and tagged",
         first_href == target_key and await first_card.locator(".priority-tag").count() >= 1,
         f"{first_href} vs {target_key}",
     )
+    await first_card.locator("details.card-more summary").click()
     await click_navigation(page, first_card.get_by_role("button", name="Clear Priority One"))
     check(
         "Priority One can be cleared again",

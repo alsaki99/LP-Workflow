@@ -58,6 +58,8 @@ PLAN = [
             ("todo", "/todo"),
             ("board", "/board"),
             ("board-late-vendor", "/board?court=vendor&late=1"),
+            ("board-comparison", "/board?view=comparison"),
+            ("board-one-lane", "/board?lane=engineer.two%40example.com"),
             ("performance", "/performance?days=365"),
             ("more-filters", "/?court=any&older=3&status=Engineering+Received"),
         ],

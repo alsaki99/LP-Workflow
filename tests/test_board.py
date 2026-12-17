@@ -2,6 +2,7 @@
 
 import re
 from datetime import date, datetime
+from urllib.parse import unquote
 
 from cadence.core.clock import FixedClock
 from cadence.rules.aging import add_business_days
@@ -185,36 +186,113 @@ def test_filters_narrow_cards_and_tallies(client):
 # ---- the page --------------------------------------------------------------------------------
 
 
-def test_page_and_api_agree(client, app):
-    c = as_user(client, MANAGER)
-    for qs, params in (("", {}), ("?court=vendor&late=1", {"court": "vendor", "late": "1"})):
-        html = c.get("/board", params=params | {"view": "columns"}).text
-        b = board(client, qs.replace("late=1", "late_only=true"))
-        assert f"{b['total']} open job" in html
-        for col in b["columns"]:
-            assert f">{col['name']}</a>" in html
-            shown = [k for k in col["cards"][:40]]
-            for k in shown:
-                assert f'/items/{k["job_key"].replace("#", "%23")}?from=' in html
-        assert len(re.findall(r'<li class="board-card[ "]', html)) == sum(
-            min(len(col["cards"]), 40) for col in b["columns"]
+def lane_html(html: str) -> dict[str, str]:
+    """Each lane's markup, by engineer id."""
+    out = {}
+    for m in re.finditer(
+        r'<section class="board-col lane[^"]*" id="lane-\d+" data-lane="([^"]+)".*?</section>',
+        html,
+        re.S,
+    ):
+        out[m.group(1)] = m.group(0)
+    return out
+
+
+def reviewing_keys(lane: str) -> list[str]:
+    reviewing = lane.split('class="lane-waiting"')[0]
+    return [
+        unquote(k)
+        for k in re.findall(
+            r'<li class="board-card[ "].*?href="/items/([^"?]+)\?from=', reviewing, re.S
         )
+    ]
 
 
-def test_page_has_filters_region_and_late_marking(client):
-    html = as_user(client, MANAGER).get("/board", params={"view": "columns"}).text
-    assert 'role="region"' in html and 'tabindex="0"' in html
-    for label in ("Whose move", "Market", "Search", "Late only"):
-        assert label in html
-    assert "<h1>Engineer board</h1>" in html
-    assert "Late" in html and "board-card is-stale" in html
+def test_the_board_has_a_lane_per_engineer_and_unassigned_with_the_same_jobs_as_the_api(client):
+    html = as_user(client, MANAGER).get("/board").text
+    lanes = lane_html(html)
+    cols = {c["id"]: c for c in board(client)["columns"]}
+    engineers = [u for u in lanes if u != "unassigned"]
+    assert list(lanes)[-1] == "unassigned" and {ENGINEER, ENGINEER2} <= set(engineers)
+    assert "<h1>Workload</h1>" in html and "Reviewing now" in html
+    for lane_id, lane in lanes.items():
+        want = [
+            k["job_key"]
+            for k in cols.get(lane_id, {"cards": []})["cards"]
+            if k["court"] == "engineer"
+        ]
+        # Priority One first, then earliest due: the same order as the API
+        assert reviewing_keys(lane) == want[:12], lane_id
+        if len(want) > 12:
+            assert f"Show all {len(want)}" in lane
+        if not want:
+            assert "Nothing to review right now" in lane
+        waiting = [
+            k["job_key"]
+            for k in cols.get(lane_id, {"cards": []})["cards"]
+            if k["court"] != "engineer"
+        ]
+        assert f'<span class="count">{len(waiting)}</span></summary>' in lane if waiting else True
 
 
-def test_page_pending_decision_and_empty_column_text(client):
-    html = as_user(client, MANAGER).get("/board", params={"market": "NOPE", "view": "columns"}).text
-    assert "No open jobs match" in html or "Nothing pending." in html
-    html = as_user(client, MANAGER).get("/board", params={"court": "junk", "view": "columns"}).text
-    assert "Engineer board" in html  # an unknown filter value is ignored, not an error
+def test_lane_cards_show_the_job_what_is_needed_and_when_it_is_due(client):
+    lane = lane_html(as_user(client, MANAGER).get("/board").text)
+    card = next(
+        re.search(r'<li class="board-card[ "].*?</li>', html, re.S).group(0)
+        for html in lane.values()
+        if reviewing_keys(html)
+    )
+    assert 'class="job-name"' in card and "board-card-action" in card
+    assert "Due " in card and "Received" in card and "Vendor" in card
+    assert "Set Priority One" in card and ("Transfer" in card or "Assign" in card)
+    assert '<details class="card-more"' in card
+
+
+def test_waiting_on_others_is_folded_and_the_lane_counts_are_the_comparison_numbers(client):
+    html = as_user(client, MANAGER).get("/board").text
+    assert '<details class="lane-waiting" open' not in html and 'class="lane-waiting"' in html
+    wl = {r["id"]: r for r in as_user(client, MANAGER).get("/api/manager/workload").json()["rows"]}
+    for lane_id, lane in lane_html(html).items():
+        head = lane.split('class="lane-body"')[0]
+        assert f"Reviewing {wl[lane_id]['review']}" in head
+        if wl[lane_id]["waiting"]:
+            assert f"Waiting on others {wl[lane_id]['waiting']}" in head
+
+
+def test_comparison_and_the_old_columns_address_still_work(client):
+    c = as_user(client, MANAGER)
+    comparison = c.get("/board", params={"view": "comparison"}).text
+    assert (
+        "<table" in comparison
+        and "Oldest review" in comparison
+        and 'class="board-col' not in comparison
+    )
+    columns = c.get("/board", params={"view": "columns"}).text
+    assert 'class="board-col lane' in columns and "Reviewing now" in columns
+
+
+def test_board_filters_narrow_the_lanes(client):
+    c = as_user(client, MANAGER)
+    late = c.get("/board", params={"late": "1"}).text
+    cards = re.findall(r'<li class="board-card[ "]', late)
+    assert cards and all(
+        "stale-tag" in m for m in re.findall(r'<li class="board-card.*?</li>', late, re.S)
+    )
+    none = c.get("/board", params={"market": "NOPE"}).text
+    assert "Nothing to review right now" in none and "Reviewing 0" in none
+    assert re.findall(r'<li class="board-card[ "]', none) == []
+
+
+def test_the_phone_picker_shows_one_lane_and_ignores_a_bad_lane(client):
+    c = as_user(client, MANAGER)
+    html = c.get("/board", params={"lane": ENGINEER2}).text
+    on = re.findall(
+        r'<section class="board-col lane( lane-off)?" id="lane-\d+" data-lane="([^"]+)"', html
+    )
+    assert [lane for off, lane in on if not off] == [ENGINEER2]
+    assert 'for="lane-select"' in html and ">Go</button>" in html
+    bad = c.get("/board", params={"lane": "nope"}).text
+    assert bad.count("lane-off") == len(on) - 1
 
 
 def test_board_helper_reads_the_same_view(app, client):
