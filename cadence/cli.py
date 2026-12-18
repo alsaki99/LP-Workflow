@@ -37,11 +37,13 @@ def _sessions():
 
 def _reader():
     from cadence.services import ConfigProvider, Reader
+    from cadence.store.people import DbPeople
 
     s = get_settings()
-    cfg = ConfigProvider(s.config_dir)
+    sessions = _sessions()
+    cfg = ConfigProvider(s.config_dir, DbPeople(sessions))
     return Reader(
-        _sessions(),
+        sessions,
         cfg,
         SystemClock(s.timezone),
         s.stale_data_hours,
@@ -309,6 +311,49 @@ def stages_cmd():
     typer.echo(construction_markdown(cfg.rules), nl=False)
 
 
+def _refuse_real_data(what: str) -> None:
+    if get_settings().real_data:
+        typer.echo(f"Refusing `{what}`: CADENCE_DATA_MODE=real, and this adds invented data.")
+        raise typer.Exit(1)
+
+
+data_app = typer.Typer(help="Back up, clear and restore the database.", no_args_is_help=True)
+app.add_typer(data_app, name="data")
+
+
+@data_app.command("backup-and-clear")
+def data_backup_and_clear(
+    confirm: str = typer.Option("", help="Type CLEAR to go ahead"),
+):
+    """Copy every table into a backup inside the database, then empty them (migrations are kept)."""
+    from cadence.store import backup
+    from cadence.store.db import make_engine, make_session_factory
+
+    if confirm != "CLEAR":
+        typer.echo("Nothing done. Add --confirm CLEAR to back up and clear the database.")
+        raise typer.Exit(1)
+    s = get_settings()
+    engine = make_engine(s.database_url)
+    sessions = make_session_factory(engine)
+    done = backup.backup_and_clear(
+        engine,
+        sessions,
+        actor="cli",
+        now=SystemClock(s.timezone).now(),
+        backup_dir=s.data_dir / "backups",
+    )
+    typer.echo(f"Backed up {done.total} rows as {done.name}; the database is now empty.")
+
+
+@data_app.command("backups")
+def data_backups():
+    """List the backups that can be restored."""
+    from cadence.store import backup
+
+    for b in backup.list_backups(_sessions()):
+        typer.echo(f"{b.name}  {b.created_at:%Y-%m-%d %H:%M}  {b.kind}  {b.total} rows")
+
+
 seed_app = typer.Typer(help="A realistic invented backlog for demos.", no_args_is_help=True)
 app.add_typer(seed_app, name="seed")
 
@@ -339,6 +384,7 @@ def seed_records(seed: int = typer.Option(7)):
     """Add a few LP Flow records (vendor forecasts, notes) to the loaded database."""
     from cadence import seed as seeder
 
+    _refuse_real_data("seed records")
     reader, cfg = _reader()
     n_f, n_n = seeder.add_workflow_records(
         _sessions(), reader.view(), cfg.get(), SystemClock(get_settings().timezone), seed

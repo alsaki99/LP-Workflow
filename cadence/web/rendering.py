@@ -138,9 +138,10 @@ def render(request: Request, name: str, context: dict | None = None, status: int
         "data_is_stale": view.data_is_stale if view else False,
         "has_data": bool(view and view.import_id),
         "feature_lessons": app_context.settings.feature_lessons,
-        "demo_mode": app_context.settings.auth_mode == "demo",
-        "demo_scenarios": app_context.settings.auth_mode == "demo"
+        "demo_mode": app_context.settings.demo_workspace,
+        "demo_scenarios": app_context.settings.demo_workspace
         and not app_context.settings.hosted_seed_demo,
+        "real_data": app_context.settings.real_data,
         "workflow_owned": app_context.settings.import_mode == "initial",
         "analysis_url": app_context.settings.ai_analysis_url,
         "stale_hours": app_context.settings.stale_data_hours,

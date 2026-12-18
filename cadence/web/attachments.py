@@ -54,7 +54,7 @@ def stage(
     uploads = chosen(uploads)
     label = job_files.EMAILED if emailed else job_files.RECORDED
     try:
-        if c.settings.auth_mode == "demo":
+        if c.settings.demo_workspace:
             if uploads:
                 raise AttachmentError(
                     "The hosted demo does not keep uploaded files. Tick a sample file instead."

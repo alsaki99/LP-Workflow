@@ -99,7 +99,7 @@ def my_list(
     user: User | None = Depends(optional_user),
     c: AppContext = Depends(ctx),
 ):
-    if c.settings.auth_mode == "demo" and request.url.path == "/" and not request.query_params:
+    if c.settings.demo_workspace and request.url.path == "/" and not request.query_params:
         return render(request, "portal.html", {"analysis_url": c.settings.ai_analysis_url})
     user = current_user(user)
     if request.query_params.get("tab") == "completed":

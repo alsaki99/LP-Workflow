@@ -59,6 +59,13 @@ p { margin: 0; }
 .topbar-inner { max-width: var(--page-max); margin: 0 auto; padding: 0 var(--gutter); min-height: var(--top-height); display: flex; align-items: center; justify-content: space-between; gap: 1.2rem; }
 .entry-shell .topbar { position: static; }
 .entry-context { color: var(--pencil); font-weight: 550; font-size: var(--fs-sm); }
+.live-marker { display: inline-flex; gap: .4rem; align-items: center; color: var(--pencil); font-weight: 550; font-size: var(--fs-sm); }
+.live-marker::before { content: ""; width: .45rem; height: .45rem; background: var(--ok); border-radius: 50%; }
+.inline-form { display: flex; gap: .4rem; align-items: center; margin: 0; }
+.inline-form input { min-width: 8rem; }
+.role-set { display: flex; flex-wrap: wrap; gap: .4rem .9rem; border: 1px solid var(--rule); border-radius: var(--r-control); padding: .4rem .7rem; }
+.role-set label.check { flex-direction: row; align-items: center; gap: .45rem; color: var(--ink); font-weight: 400; }
+.role-set label.check input { width: auto; flex: none; margin: 0; }
 .who { display: flex; align-items: center; gap: .7rem; margin-left: auto; }
 .who-identity { display: grid; line-height: 1.2; min-width: 0; }
 .who-name { font-weight: 650; white-space: nowrap; }

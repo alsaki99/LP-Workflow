@@ -42,7 +42,7 @@ def _history(c: AppContext) -> list[ImportRow]:
 
 
 def _practice_receipt(request: Request, c: AppContext):
-    if c.settings.auth_mode == "demo" and c.settings.secret_key:
+    if c.settings.demo_workspace and c.settings.secret_key:
         return demo_import.load_receipt(
             request.cookies.get(demo_import.RECEIPT_COOKIE), c.settings.secret_key
         )
@@ -129,7 +129,7 @@ def practice_sample(
     user: User = Depends(require_role("admin")),
     c: AppContext = Depends(ctx),
 ):
-    if c.settings.auth_mode != "demo":
+    if not c.settings.demo_workspace:
         raise HTTPException(404)
     filename, body = demo_import.SAMPLES[kind]
     return Response(
@@ -172,7 +172,7 @@ async def run_practice_sample(
     c: AppContext = Depends(ctx),
 ):
     check_csrf(request, csrf)
-    if c.settings.auth_mode != "demo":
+    if not c.settings.demo_workspace:
         raise HTTPException(404)
     return await _practice_import(request, demo_import.SAMPLES[kind][1], user, c)
 
@@ -186,7 +186,7 @@ async def upload(
     c: AppContext = Depends(ctx),
 ):
     check_csrf(request, csrf)
-    if c.settings.auth_mode == "demo":
+    if c.settings.demo_workspace:
         return await _practice_import(
             request, await file.read(demo_import.SAMPLE_LIMIT + 1), user, c
         )
