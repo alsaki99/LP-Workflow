@@ -1,0 +1,95 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icon %}
+{% block title %}People{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>People</h1><p class="lead">Who can sign in, what they do and which markets they cover. Once anyone is added here, this list replaces the people in the configuration files.</p></div></div>
+{% if saved %}<div class="alert alert-ok" role="status">{{ icon('circle-check') }}<div><strong>Saved.</strong> {{ {'csv': 'The people file was applied.', 'person': 'The person was saved.', 'active': 'The change was saved.'}.get(saved, 'Saved.') }}</div></div>{% endif %}
+{% if from_config %}
+<div class="alert alert-info" role="status">{{ icon('info') }}<div><strong>The list comes from the configuration files ({{ config_people }} people).</strong> Upload a people file or add the first person to switch to a list kept in the database. Include at least one admin, or nobody could sign in as one.</div></div>
+{% endif %}
+{% if form_error %}
+<div class="alert alert-error" role="alert">{{ icon('triangle-alert') }}<div><strong>Not saved.</strong><ul>{% for e in form_error %}<li>{{ e }}</li>{% endfor %}</ul></div></div>
+{% endif %}
+
+{% if preview %}
+<section class="section" aria-labelledby="preview-h">
+  <h2 id="preview-h">Check the file</h2>
+  {% if preview.errors %}
+  <div class="alert alert-error" role="alert">{{ icon('triangle-alert') }}<div><strong>The file has problems. Nothing was saved.</strong> Fix them and upload it again.</div></div>
+  <div class="table-wrap" tabindex="0" role="region" aria-label="Problems in the file"><table class="grid dense">
+    <thead><tr><th scope="col" class="num">Line</th><th scope="col">Problem</th></tr></thead>
+    <tbody>{% for line, message in preview.errors %}<tr><td class="num">{{ line }}</td><td>{{ message }}</td></tr>{% endfor %}</tbody>
+  </table></div>
+  {% elif blocked %}
+  <div class="alert alert-error" role="alert">{{ icon('triangle-alert') }}<div><strong>{{ blocked }}</strong> Nothing was saved.</div></div>
+  {% else %}
+  <p><strong>{{ preview.count('new') }}</strong> new, <strong>{{ preview.count('update') }}</strong> changed, <strong>{{ preview.count('unchanged') }}</strong> unchanged. Market links in the file are added; none are removed.</p>
+  <div class="table-wrap" tabindex="0" role="region" aria-label="What the file will do"><table class="grid dense">
+    <thead><tr><th scope="col" class="num">Line</th><th scope="col">Name</th><th scope="col">Email</th><th scope="col">Roles</th><th scope="col">Markets</th><th scope="col">What happens</th></tr></thead>
+    <tbody>{% for r in preview.rows %}<tr>
+      <td class="num">{{ r.number }}</td><td>{{ r.person.name }}{% if r.person.title %}<div class="sub">{{ r.person.title }}</div>{% endif %}</td><td class="small">{{ r.person.email }}</td>
+      <td>{{ r.person.roles|join(', ') }}{% if r.person.vendor %}<div class="sub">{{ r.person.vendor }}</div>{% endif %}</td>
+      <td>{% for code, tag in r.markets %}{{ code }}{% if tag %} ({{ tag }}){% endif %}{% if not loop.last %}, {% endif %}{% endfor %}</td>
+      <td>{{ {'new': 'Add', 'update': 'Update', 'unchanged': 'No change'}[r.status] }}</td>
+    </tr>{% endfor %}</tbody>
+  </table></div>
+  <form method="post" action="/admin/people/confirm" class="page-actions">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="payload" value="{{ payload }}">
+    <input type="hidden" name="digest" value="{{ digest }}">
+    <button class="btn btn-primary" type="submit">{{ icon('check') }}Save these people</button>
+    <a class="btn" href="/admin/people">Cancel</a>
+  </form>
+  {% endif %}
+</section>
+{% endif %}
+
+<section class="section" aria-labelledby="upload-h">
+  <h2 id="upload-h">Upload a people file</h2>
+  <p class="muted small">A CSV with the columns <code>email,name,title,roles,markets,vendor</code> (title, markets and vendor can be empty). Roles: {{ roles|join(', ') }}. Separate several roles or markets with a semicolon. A market is its code, and an engineer's can end with <code>:primary</code> or <code>:backup</code>, for example <code>MKTA1:primary;MKTB1:backup</code>. You see what it will do before anything is saved.</p>
+  <form method="post" action="/admin/people/upload" enctype="multipart/form-data" class="upload">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label class="file-label" for="people-file">People file (.csv)
+      <input id="people-file" type="file" name="file" accept=".csv,text/csv" required></label>
+    <button class="btn btn-primary" type="submit">{{ icon('upload') }}Check file</button>
+  </form>
+</section>
+
+<section class="section" aria-labelledby="person-h">
+  {% set d = draft if draft is defined else none %}
+  {% set e = edit %}
+  <h2 id="person-h">{{ 'Edit ' ~ e.name if e else 'Add a person' }}</h2>
+  <form class="filters form-row" method="post" action="/admin/people/save">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    {% if not e %}<input type="hidden" name="adding" value="1">{% endif %}
+    <label for="pf-email">Email{% if e %}<input id="pf-email" name="email" value="{{ e.email }}" readonly>{% else %}<input id="pf-email" name="email" type="email" value="{{ d.email if d else '' }}" required maxlength="255" autocomplete="off">{% endif %}</label>
+    <label for="pf-name">Name<input id="pf-name" name="name" value="{{ (e.name if e else (d.name if d else '')) }}" required maxlength="200" autocomplete="off"></label>
+    <label for="pf-title">Title (optional)<input id="pf-title" name="title" value="{{ (e.title if e else (d.title if d else '')) or '' }}" maxlength="200" autocomplete="off"></label>
+    <label for="pf-vendor">Vendor name (vendor role only)<input id="pf-vendor" name="vendor" value="{{ (e.vendor if e else (d.vendor if d else '')) or '' }}" maxlength="200" autocomplete="off"></label>
+    <fieldset class="role-set"><legend>Roles</legend>
+      {% for r in roles %}<label class="check" for="pf-role-{{ r }}"><input id="pf-role-{{ r }}" type="checkbox" name="roles" value="{{ r }}"{% if (e and r in e.roles) or (not e and d and r in d.roles) %} checked{% endif %}> {{ r|capitalize }}</label>{% endfor %}
+    </fieldset>
+    <div class="filter-actions"><button class="btn btn-primary" type="submit">{{ 'Save as a new version' if e else 'Add person' }}</button>{% if e %} <a class="btn" href="/admin/people">Cancel</a>{% endif %}</div>
+  </form>
+  <p class="muted small">Markets are set in the file above or on the <a href="/markets">Markets page</a>.</p>
+</section>
+
+<section class="section" aria-labelledby="list-h">
+  <h2 id="list-h">The list{% if not from_config %} ({{ rows|length }}){% endif %}</h2>
+  {% if rows %}
+  <div class="table-wrap" tabindex="0" role="region" aria-label="People"><table class="grid dense">
+    <thead><tr><th scope="col">Name</th><th scope="col">Email</th><th scope="col">Roles</th><th scope="col">Markets</th><th scope="col">Status</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead>
+    <tbody>{% for r in rows %}{% set p = r.p %}<tr>
+      <td>{{ p.name }}{% if p.title %}<div class="sub">{{ p.title }}</div>{% endif %}</td><td class="small">{{ p.email }}</td>
+      <td>{{ p.roles|join(', ') }}{% if p.vendor %}<div class="sub">{{ p.vendor }}</div>{% endif %}</td>
+      <td>{{ r.markets|join(', ') }}</td>
+      <td>{{ 'Active' if p.active else 'Inactive' }}</td>
+      <td class="nowrap">
+        <a class="btn btn-sm" href="/admin/people/edit?{{ {'email': p.email}|urlencode }}" aria-label="Edit {{ p.name }}">Edit</a>
+        <form method="post" action="/admin/people/active" class="inline"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="email" value="{{ p.email }}"><input type="hidden" name="active" value="{{ '0' if p.active else '1' }}"><button class="btn btn-sm" type="submit" aria-label="{{ 'Deactivate' if p.active else 'Reactivate' }} {{ p.name }}">{{ 'Deactivate' if p.active else 'Reactivate' }}</button></form>
+      </td>
+    </tr>{% endfor %}</tbody>
+  </table></div>
+  {% else %}<p class="muted">Nobody has been added here yet.</p>{% endif %}
+</section>
+{% endblock %}

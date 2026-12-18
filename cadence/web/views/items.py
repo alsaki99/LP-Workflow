@@ -424,9 +424,7 @@ def render_job_page(
             raise AccessDenied(
                 "This job is in a market you are not assigned to. Ask a manager if you need access."
             ) from None
-    back = back_link(
-        request, "/queue" if c.settings.auth_mode == "demo" else "/", return_to=return_to
-    )
+    back = back_link(request, "/queue" if c.settings.demo_workspace else "/", return_to=return_to)
     params = report_params(request, "q", "section", "start", "end")
     d.update(_history_data(d, params))
     if form_error and form_error.panel:
@@ -485,7 +483,7 @@ def render_job_page(
         "flag_saved": request.query_params.get("flagged") == "1",
         "file_groups": group_files(attached, removed, _markup_note_rounds(view, job_key)),
         "file_labels": job_files.SENT_LABELS,
-        "demo_files": c.settings.auth_mode == "demo",
+        "demo_files": c.settings.demo_workspace,
         "sample_labels": SAMPLE_LABELS,
         "file_accept": ".pdf,.png,.jpg,.jpeg",
         "file_limit_mb": c.settings.max_file_mb,

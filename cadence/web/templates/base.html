@@ -59,6 +59,7 @@
           {{ nav_link('/performance', 'Performance', 'rows-4', 'location' if nav.startswith('/performance/') else nav == '/performance') }}
           {% if user.has_role('manager', 'admin') %}{{ nav_link('/markets', 'Markets', 'users', nav == '/markets') }}{% endif %}
           {% if user.has_role('admin') %}{{ nav_link('/admin/imports', 'Imports', 'upload', nav == '/admin/imports') }}{% endif %}
+          {% if user.has_role('admin') and not demo_mode %}{{ nav_link('/admin/people', 'People', 'users', nav == '/admin/people' or nav.startswith('/admin/people/')) }}{{ nav_link('/admin/data', 'Data', 'shield-check', nav == '/admin/data') }}{% endif %}
         </div>
         {% endif %}
         {% if feature_lessons or demo_mode %}
@@ -73,7 +74,7 @@
         {% endif %}
       </nav>
     </details>
-    {% if demo_mode %}<div class="rail-note"><span class="rail-dot"></span> Demo workspace</div>{% endif %}
+    {% if demo_mode %}<div class="rail-note"><span class="rail-dot"></span> Demo workspace</div>{% elif real_data %}<div class="rail-note"><span class="rail-dot"></span> Live data</div>{% endif %}
   </aside>
   <div class="app-content">
 {% endif %}
@@ -81,7 +82,7 @@
   <div class="topbar-inner">
     {% if not user %}
     {{ brand() }}
-    {% if demo_mode %}<span class="entry-context">Demo workspace</span>{% endif %}
+    {% if demo_mode %}<span class="entry-context">Demo workspace</span>{% elif real_data %}<span class="entry-context">Live data</span>{% endif %}
     {% else %}
     {% if nav != '/find' %}
     <form class="findbox" role="search" aria-label="Jobs" method="get" action="/find">
@@ -90,6 +91,7 @@
     </form>
     {% endif %}
     <div class="who">
+      {% if real_data %}<span class="live-marker">Live data</span>{% endif %}
       <span class="profile-mark" aria-hidden="true">{{ user.name[:1] }}</span>
       <span class="who-identity"><span class="who-name">{{ user.name }}</span><span class="who-role">{{ user.role_label }}</span></span>
       <form method="post" action="/logout" class="inline">

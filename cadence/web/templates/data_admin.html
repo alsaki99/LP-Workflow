@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icon %}
+{% block title %}Data{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Data</h1><p class="lead">Back up everything LP Flow holds, empty it, and start again with an opening import. Backups stay inside the same database.</p></div></div>
+{% if done %}<div class="alert alert-ok" role="status">{{ icon('circle-check') }}<div><strong>{{ 'Backed up and cleared.' if done == 'cleared' else 'Restored.' }}</strong> {% if done == 'cleared' %}The database is empty. Add people, then load the Light Plan export on <a href="/admin/imports">Imports</a>.{% else %}The backup is back in place.{% endif %}</div></div>{% endif %}
+{% if error %}<div class="alert alert-error" role="alert">{{ icon('triangle-alert') }}<div>{{ error }}</div></div>{% endif %}
+
+<section class="section" aria-labelledby="clear-h">
+  <h2 id="clear-h">Back up and clear</h2>
+  <p>Every table (jobs, decisions, notes, people, markets, imports) is copied into a new backup, then emptied. The database structure stays. People fall back to the configuration files, so you can sign in again with the setup admin.</p>
+  <form class="filters form-row" method="post" action="/admin/data/clear">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label for="clear-confirm">Type CLEAR to confirm
+      <input id="clear-confirm" name="confirm" autocomplete="off" required></label>
+    <div class="filter-actions"><button class="btn btn-primary" type="submit">Back up and clear</button></div>
+  </form>
+</section>
+
+<section class="section" aria-labelledby="backups-h">
+  <h2 id="backups-h">Backups</h2>
+  {% if backups %}
+  <div class="table-wrap" tabindex="0" role="region" aria-label="Backups"><table class="grid dense">
+    <thead><tr><th scope="col">Backup</th><th scope="col">Taken</th><th scope="col">Kind</th><th scope="col" class="num">Rows</th><th scope="col">Largest tables</th><th scope="col">Restore</th></tr></thead>
+    <tbody>{% for b in backups %}<tr>
+      <td class="small">{{ b.name }}</td><td class="nowrap">{{ b.created_at|datetime }}</td>
+      <td>{{ 'Before a restore' if b.kind == 'pre-restore' else 'Back up and clear' }}</td>
+      <td class="num">{{ b.total }}</td>
+      <td class="small">{% for t, n in b.counts.items()|sort(attribute='1', reverse=true) if n %}{% if loop.index <= 4 %}{{ t }} {{ n }}{% if loop.index < 4 and not loop.last %}, {% endif %}{% endif %}{% endfor %}</td>
+      <td><form method="post" action="/admin/data/restore" class="inline-form">
+        <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="name" value="{{ b.name }}">
+        <label for="restore-{{ b.name }}" class="sr-only">Type RESTORE to restore {{ b.name }}</label>
+        <input id="restore-{{ b.name }}" name="confirm" placeholder="Type RESTORE" autocomplete="off" required>
+        <button class="btn btn-sm" type="submit">Restore this backup</button></form></td>
+    </tr>{% endfor %}</tbody>
+  </table></div>
+  <p class="muted small">Restoring replaces what is in the database now. The current data is saved as its own backup first, so a restore can be undone.</p>
+  {% else %}<p class="muted">No backups yet.</p>{% endif %}
+</section>
+{% endblock %}

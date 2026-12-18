@@ -470,6 +470,39 @@ class SavedViewRow(Base):
     created_at: Mapped[datetime] = mapped_column(UTCDateTime())
 
 
+class PersonRow(Base):
+    """A person in the user directory, kept as versions: an edit or a deactivation adds a row, and
+    the newest row per email is the person. Market membership stays in `market_changes`.
+    When this table has any rows it is THE directory; otherwise the config files are used."""
+
+    __tablename__ = "people"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    email: Mapped[str] = mapped_column(String(255), index=True)
+    name: Mapped[str] = mapped_column(Text)
+    title: Mapped[str | None] = mapped_column(Text, nullable=True)
+    roles: Mapped[str] = mapped_column(Text)  # comma separated
+    vendor: Mapped[str | None] = mapped_column(Text, nullable=True)
+    active: Mapped[bool] = mapped_column(Boolean)
+    source: Mapped[str] = mapped_column(String(16))  # csv | manual
+    changed_by: Mapped[str] = mapped_column(String(255))
+    changed_at: Mapped[datetime] = mapped_column(UTCDateTime())
+
+
+class DataBackupRow(Base):
+    """One "Back up and clear" (or the automatic copy taken before a restore). Not append-only and
+    never cleared: it is the list of what can be restored. The copy itself is a Postgres schema
+    named `name`, or the SQLite file data/backups/<name>.db."""
+
+    __tablename__ = "data_backups"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    name: Mapped[str] = mapped_column(String(40), unique=True)
+    kind: Mapped[str] = mapped_column(String(16))  # clear | pre-restore
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime())
+    actor: Mapped[str] = mapped_column(String(255))
+    counts: Mapped[str] = mapped_column(Text)  # JSON {table: rows}
+    schema_revision: Mapped[str | None] = mapped_column(String(64), nullable=True)
+
+
 APPEND_ONLY_TABLES = (
     "decisions",
     "vendor_forecasts",
@@ -486,6 +519,7 @@ APPEND_ONLY_TABLES = (
     "job_file_removals",
     "construction_events",
     "management_events",
+    "people",
 )
 
 

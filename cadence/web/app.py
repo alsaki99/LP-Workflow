@@ -24,6 +24,7 @@ from cadence.files import make_file_store
 from cadence.services import ConfigProvider, Reader
 from cadence.settings import Settings, get_settings
 from cadence.store.db import create_all, make_engine, make_session_factory, schema_is_behind
+from cadence.store.people import DbPeople
 from cadence.web import rendering as _rendering
 from cadence.web.auth import (
     AuthProvider,
@@ -129,9 +130,16 @@ def check_startup(settings: Settings, *, auth_provider: AuthProvider | None = No
         raise StartupError("Refusing to start: CADENCE_SECRET_KEY must be 16+ characters.")
     if (settings.auth_mode == "sso") != (auth_provider is not None):
         raise StartupError("CADENCE_AUTH_MODE=sso requires a company identity provider.")
+    if settings.real_data and settings.memory_database:
+        raise StartupError(
+            "Refusing to start: CADENCE_DATA_MODE=real needs a database that keeps its data "
+            "(Postgres or a SQLite file), not an in-memory one."
+        )
     if settings.auth_mode == "demo":
-        if settings.database_url not in {"sqlite://", "sqlite:///:memory:"} and not (
-            settings.hosted_seed_demo
+        if (
+            not settings.memory_database
+            and not settings.hosted_seed_demo
+            and not settings.real_data
         ):
             raise StartupError("Demo mode requires in-memory SQLite or a hosted Postgres database.")
         if settings.email_backend != "disabled":
@@ -159,10 +167,16 @@ def create_app(
     sessions = make_session_factory(engine)
     if schema_is_behind(engine):
         log.error("database schema is behind the migrations; run `cadence db upgrade`")
-    config = ConfigProvider(settings.config_dir)
+    if settings.real_data:
+        from cadence.demo import migrate_only
+
+        migrate_only(settings.database_url)  # real data is never seeded, only migrated
+    config = ConfigProvider(settings.config_dir, DbPeople(sessions))
     config.get()  # fail fast on bad config
     project_titles = None
-    if settings.hosted_seed_demo:
+    if settings.real_data:
+        pass  # nothing is ever loaded for the person; people and the export come in through the app
+    elif settings.hosted_seed_demo:
         from cadence.demo import prepare_hosted_seed
 
         prepare_hosted_seed(sessions, settings, clock)
@@ -239,6 +253,7 @@ def create_app(
         items,
         lessons,
         manager,
+        people_admin,
         queue,
         recap,
         reconciliation,
@@ -267,6 +282,7 @@ def create_app(
         transfers.router,
         weekly.router,
         admin.router,
+        people_admin.router,
         lessons.router,
     ):
         app.include_router(r)
@@ -282,7 +298,7 @@ def create_app(
             "config_ok": reader.config.error is None,
         }
 
-    if settings.auth_mode == "demo" and not settings.hosted_seed_demo:
+    if settings.demo_workspace and not settings.hosted_seed_demo:
         from cadence.demo_scenarios import SCENARIOS
 
         @app.get("/demo-scenarios", include_in_schema=False)

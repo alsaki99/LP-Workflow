@@ -17,6 +17,7 @@ from cadence.store.importer import import_file
 
 def seed_demo_state(sessions, settings: Settings, clock: Clock) -> None:
     """Seed the process-local database with synthetic jobs at startup."""
+    refuse_real(settings)
     from cadence.store.tables import ImportRow
 
     with sessions() as session:
@@ -66,6 +67,21 @@ def _migrate(url: str) -> None:
         engine.dispose()
 
 
+def migrate_only(url: str) -> None:
+    """Bring a real-data database up to date. Never loads anything."""
+    if url.startswith("postgresql"):
+        _migrate(url)
+    else:
+        from cadence.store import db
+
+        db.upgrade(url)
+
+
+def refuse_real(settings: Settings) -> None:
+    if settings.real_data:
+        raise RuntimeError("Synthetic data is never loaded when CADENCE_DATA_MODE=real.")
+
+
 def prepare_hosted_seed(sessions, settings: Settings, clock: Clock) -> int:
     """Bring a hosted Postgres database up to date and load the invented backlog (seed/) once.
 
@@ -75,6 +91,7 @@ def prepare_hosted_seed(sessions, settings: Settings, clock: Clock) -> int:
     imports is left alone. Returns the number of daily files imported by this call."""
     from datetime import date
 
+    refuse_real(settings)
     from cadence import seed as seeder
     from cadence.services import ConfigProvider, Reader
     from cadence.store.tables import ImportRow

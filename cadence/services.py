@@ -84,8 +84,11 @@ class DataView:
 class ConfigProvider:
     """Reloads config when any file in the directory changes."""
 
-    def __init__(self, config_dir: Path):
+    def __init__(self, config_dir: Path, people=None):
+        """`people` (cadence.store.people.DbPeople) supplies the user directory kept in the
+        database; while it has people they replace users.yaml and markets.yaml entirely."""
         self.dir = Path(config_dir)
+        self.people = people
         self._sig: tuple | None = None
         self._cfg: AppConfig | None = None
         self._lock = threading.Lock()
@@ -98,7 +101,14 @@ class ConfigProvider:
                 out.append((p.name, p.stat().st_mtime_ns))
             except OSError:  # removed between listing and reading
                 out.append((p.name, 0))
+        if self.people is not None:
+            out.append(("people", *self.people.signature()))
         return tuple(out)
+
+    def invalidate(self) -> None:
+        """Read the files and the people again on the next call (after a clear or a restore)."""
+        with self._lock:
+            self._sig = None
 
     def get(self) -> AppConfig:
         """The first load must succeed (fail fast at startup). After that, a bad edit keeps the last
@@ -117,6 +127,9 @@ class ConfigProvider:
                         len(e.problems),
                     )
                     return self._cfg
+                directory = self.people.directory() if self.people is not None else None
+                if directory is not None:
+                    cfg = replace(cfg, users=directory, markets=MarketMap())
                 self._cfg, self._sig, self.error = cfg, sig, None
             return self._cfg
 
@@ -206,8 +219,18 @@ class Reader:
         ending_cover: int | None = None,
     ) -> DataView:
         if latest is None:
+            # Before the opening import the Markets page and people already exist (real data setup).
+            records = wf_store.load_records(s)
+            base = wf.market_state(cfg.markets, records.market_changes)
             return DataView(
-                None, None, None, True, workflow_owned=self.workflow_owned, markets=cfg.markets
+                None,
+                None,
+                None,
+                True,
+                workflow_owned=self.workflow_owned,
+                markets=base,
+                base_markets=base,
+                records=records,
             )
         items = load_current_items(s)
         records = wf_store.load_records(s)

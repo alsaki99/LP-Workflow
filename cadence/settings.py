@@ -35,6 +35,9 @@ class Settings(BaseSettings):
     data_dir: Path = Path("data")
     outbox_dir: Path = Path("outbox")
     auth_mode: Literal["dev", "none", "sso", "demo"] = "dev"
+    # `real`: the database holds real Light Plan data. Nothing is ever auto-seeded, the synthetic
+    # test scenarios and sample files are hidden, and a "Live data" marker shows (docs/REAL_DATA.md).
+    data_mode: Literal["synthetic", "real"] = "synthetic"
     demo_username: str = ""
     demo_password: SecretStr | None = None
     base_url: str = "http://localhost:8000"
@@ -78,7 +81,7 @@ class Settings(BaseSettings):
     def _hosted_seed_defaults(self) -> Settings:
         """A hosted demo on Postgres shows the invented 600-project backlog (seed/): it needs the
         seed team and daily imports, unless those were set on purpose."""
-        if self.hosted_seed_demo:
+        if self.hosted_seed_demo:  # never true in real mode
             if "config_dir" not in self.model_fields_set:
                 self.config_dir = Path("seed/config")
             if "import_mode" not in self.model_fields_set:
@@ -105,9 +108,27 @@ class Settings(BaseSettings):
         return tuple(k.strip().lower() for k in self.file_types.split(",") if k.strip())
 
     @property
+    def real_data(self) -> bool:
+        return self.data_mode == "real"
+
+    @property
     def hosted_seed_demo(self) -> bool:
-        """The shared demo kept in a hosted Postgres database (for example Neon through Vercel)."""
-        return self.auth_mode == "demo" and self.database_url.startswith("postgresql")
+        """The shared demo kept in a hosted Postgres database (for example Neon through Vercel).
+        Never in real data mode: real databases are never seeded."""
+        return (
+            not self.real_data
+            and self.auth_mode == "demo"
+            and self.database_url.startswith("postgresql")
+        )
+
+    @property
+    def demo_workspace(self) -> bool:
+        """The synthetic demo experience (role picker, practice import, sample files, scenarios)."""
+        return self.auth_mode == "demo" and not self.real_data
+
+    @property
+    def memory_database(self) -> bool:
+        return self.database_url in {"sqlite://", "sqlite:///:memory:"}
 
     @property
     def is_production(self) -> bool:

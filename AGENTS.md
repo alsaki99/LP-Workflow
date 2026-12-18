@@ -10,9 +10,13 @@ sections 2 (rules), 6 (data contract), 7 (rules format) and 9 (interfaces) still
    stays until IT approves it and a person changes the rule on purpose.
 2. **No real data in the repository.** Not a row, name, job ID or email address. `data/`, `outbox/`,
    `*.db` and `.env` are git-ignored; `tests/test_repo_hygiene.py` enforces the rest. Use the synthetic
-   generator (`cadence fixtures make`) and the placeholder config.
+   generator (`cadence fixtures make`) and the placeholder config. *(Amended 2026-12-18: the business
+   authorized real Light Plan data in two places only: the hosted database and local private
+   databases, with `CADENCE_DATA_MODE=real`. It never goes into git, issues, PRs, logs, screenshots
+   committed to git, or AI prompts. See `docs/REAL_DATA.md`.)*
 3. **Never paste real exports, names or job IDs into any AI tool, prompt, issue or PR.** If you are
-   an AI model, you will only ever see synthetic data. If you need real data to debug something, say
+   an AI model, you will only ever see synthetic data (code, tests and fixtures stay synthetic even
+   though the hosted database now holds real data). If you need real data to debug something, say
    what you need and let a person run it locally.
 4. **No outbound network calls** except the email backend, and only when configured. No telemetry,
    analytics, CDN assets or fonts. All CSS is local.
@@ -68,7 +72,9 @@ weeks old when changing them, and record why in `docs/DECISIONS.md`.
 | To do this | Edit |
 |---|---|
 | Change who owns a status combination, an action label, a stale threshold | `config/rules.yaml` (then `cadence config check`) |
-| Add a market or engineer | `config/markets.yaml`, `config/users.yaml` |
+| Add a market or engineer (files) | `config/markets.yaml`, `config/users.yaml` (placeholders and tests only) |
+| Add people for real data | Admin, People (CSV or form). Once the database has people, they replace both files (`ConfigProvider` + `store/people.py`) |
+| Back up, clear or restore the database | Admin, Data, or `cadence data backup-and-clear --confirm CLEAR` (`store/backup.py`) |
 | Support a new file format or source | New class in `cadence/ingest/` implementing `SourceAdapter`; register it in `ingest/__init__.py` |
 | Add an email transport | New class in `cadence/digest/backends.py` implementing `EmailBackend`; wire in `make_backend` |
 | Add real sign-in (SSO) | New `AuthProvider` in `cadence/web/auth.py`; allow it in `check_startup` and `create_app` in `web/app.py` |
@@ -78,6 +84,15 @@ weeks old when changing them, and record why in `docs/DECISIONS.md`.
 | Change the database | Edit `store/tables.py`, then `alembic revision --autogenerate`; `tests/test_store.py::test_models_match_the_migration` fails if they drift |
 
 ## Pitfalls already hit (do not rediscover them)
+
+* **`CADENCE_DATA_MODE=real` is the one switch for real data.** It never auto-seeds, hides the demo scenarios,
+  sample files and practice import, refuses the synthetic generators, and shows "Live data". Use
+  `settings.demo_workspace` (not `auth_mode == "demo"`) for anything that is only the synthetic demo.
+* **The people directory is versioned in `people`** (append-only; newest row per email wins). While that table
+  has any row it replaces `users.yaml` AND `markets.yaml` (the Markets page tables are the only market source).
+  Never read `config/users.yaml` directly; go through `ConfigProvider`.
+* **Postgres TRUNCATE fires the append-only statement triggers too.** `store/backup.py` disables user triggers
+  per table inside the transaction (`ALTER TABLE ... DISABLE TRIGGER USER`), truncates, then enables them.
 
 * **Use Python 3.12.** On 3.13 the pinned `pydantic-core` has no wheel and `make install` fails. Ruff is pinned to
   0.1.11; a newer Ruff flags the `Optional[X]` annotations in `cli.py` (see the Typer note below), so do not "fix" them.
