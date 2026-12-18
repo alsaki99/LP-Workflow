@@ -328,3 +328,61 @@ def test_polish_items(opening):
     assert "This job is done." in done and "More actions" in done
     assert "Source (who reported it, e.g. field crew, inspector)" in done
     assert "Drawing revision affected" in done and "Where it came from" not in done
+
+
+def followup_events(sessions):
+    from cadence.store.tables import ManagementEventRow
+    from sqlalchemy import select
+
+    with sessions() as s:
+        return [
+            (e.subject, e.action, e.actor, e.context)
+            for e in s.scalars(
+                select(ManagementEventRow)
+                .where(ManagementEventRow.category == "followup")
+                .order_by(ManagementEventRow.id)
+            )
+        ]
+
+
+def test_refile_closes_the_permit_followup_with_an_explicit_resolution(opening, sessions):
+    import json
+
+    rejected_job(opening)
+    url = "/performance/weekly"
+    assert "Respond to permit rejection" in as_user(opening, MANAGER).get(url).text
+    assert (
+        decide(opening, ENGINEER, "refile_permit", reason_text="Moved the pole").status_code == 303
+    )
+    events = followup_events(sessions)
+    assert [e[1] for e in events] == ["create", "resolve"]  # history keeps both
+    subject, _, actor, context = events[1]
+    assert subject == events[0][0] and actor == ENGINEER
+    data = json.loads(context)
+    assert data["state"] == "closed" and data["note"] == "Refiled in house: Moved the pole"
+    assert json.loads(events[0][3])["state"] == "open"
+    assert "Respond to permit rejection" not in as_user(opening, MANAGER).get(url).text
+    todo = as_user(opening, ENGINEER).get("/follow-ups").text
+    assert "Respond to permit rejection" not in todo
+    shown = as_user(opening, ENGINEER).get("/follow-ups", params={"status": "all"}).text
+    assert "Respond to permit rejection" in shown
+
+
+def test_refile_retry_does_not_add_a_second_resolution(opening, sessions):
+    rejected_job(opening)
+    assert decide(opening, ENGINEER, "refile_permit", reason_text="Fixed").status_code == 303
+    assert decide(opening, ENGINEER, "refile_permit", reason_text="Fixed").status_code in (303, 409)
+    assert [e[1] for e in followup_events(sessions)] == ["create", "resolve"]
+
+
+def test_resubmit_and_reapproval_also_resolve_the_permit_followup(opening, sessions):
+    approved = in_progress(status="Engineering Approved")
+    approved["permitstatus"] = "Not Started"
+    assert upload(opening, OPENING, [approved]).is_success
+    assert outside(opening, ENGINEER, "submit_permit", "SUB-1").status_code == 303
+    assert outside(opening, ENGINEER, "reject_permit", "REJ-1", reason_text="x").status_code == 303
+    assert decide(opening, ENGINEER, "send_back", reason_text="Synthetic").status_code == 303
+    assert [e[1] for e in followup_events(sessions)] == ["create"]
+    assert deliver(opening, ENGINEER, "Rev C", at="2026-11-24T09:15").status_code == 303
+    assert decide(opening, ENGINEER, "approve").status_code == 303
+    assert [e[1] for e in followup_events(sessions)] == ["create", "resolve"]

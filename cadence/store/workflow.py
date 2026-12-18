@@ -38,6 +38,7 @@ from cadence.store.tables import (
 from cadence.workflow.construction import check_event
 from cadence.workflow.logic import GENESIS, decision_hash, normal_reference, verify_chain
 from cadence.workflow.model import (
+    APPROVE,
     AS_BUILTS,
     AS_BUILTS_LOGGED,
     C_FIELD_CHANGE,
@@ -47,6 +48,7 @@ from cadence.workflow.model import (
     PRIORITY_RESOLVED,
     PRIORITY_SET,
     RECEIVE_AS_BUILTS,
+    REFILE_PERMIT,
     REJECT_PERMIT,
     REOPEN,
     RESOLVED_REOPENED,
@@ -444,7 +446,51 @@ def _append_decision(s: Session, new: NewDecision) -> DecisionRow:
             new.decided_at,
             f"permit-followup-{row.id}",
         )
+    elif new.action in (REFILE_PERMIT, APPROVE):
+        # a refile, or a re-approval after a send-back, answers the authority's rejection
+        reason = (
+            f"Refiled in house: {new.reason_text}"
+            if new.action == REFILE_PERMIT
+            else "Re-approved after the rejection; ready to refile."
+        )
+        _resolve_permit_followups(s, new, row.id, reason)
     return row
+
+
+def _resolve_permit_followups(s: Session, new: NewDecision, decision_id: int, reason: str) -> None:
+    """Close this job's open "Respond to permit rejection" follow-ups with an explicit resolve
+    event (the original obligation stays in history)."""
+    from cadence.store.management import append
+
+    latest = (
+        select(func.max(ManagementEventRow.id))
+        .where(ManagementEventRow.category == "followup")
+        .group_by(ManagementEventRow.subject)
+    )
+    at = new.decided_at.replace(microsecond=0)
+    for event in s.scalars(
+        select(ManagementEventRow).where(ManagementEventRow.id.in_(latest))
+    ).all():
+        data = json.loads(event.context)
+        if (
+            data.get("job") != new.job_key
+            or data.get("objectid") != new.objectid
+            or data.get("kind") != "permit"
+            or data.get("outcome") != "Respond to permit rejection"
+            or data.get("state") == "closed"
+        ):
+            continue
+        data.update(state="closed", note=reason, decision_id=decision_id)
+        append(
+            s,
+            "followup",
+            event.subject,
+            "resolve",
+            data,
+            new.decided_by,
+            at,
+            f"permit-resolve-{event.id}-{decision_id}",
+        )
 
 
 def record_decision(
