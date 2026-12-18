@@ -68,10 +68,11 @@ def test_route_does_not_mark_construction_done_at_issuance(opening):
     from cadence.rules.stages import StageInfo, route_for
 
     gdbs = {r["id"]: r["state"] for r in route_for(StageInfo("gdbs"))}
-    assert gdbs["construction"] == "upcoming" and gdbs["issued"] == "done"
-    assert gdbs["gdbs"] == "current"
+    # Issued but not started: Construction is the current stop (the old order showed GDBs here)
+    assert gdbs["issued"] == "done" and gdbs["construction"] == "current"
+    assert gdbs["gdbs"] == "upcoming"
     closed = {r["id"]: r["state"] for r in route_for(StageInfo("gdbs"), "closed")}
-    assert closed["construction"] == "done"
+    assert closed["construction"] == "done" and closed["gdbs"] == "current"
     open_ = {r["id"]: r["state"] for r in route_for(StageInfo("construction"), "in_construction")}
     assert open_["construction"] == "current" and open_["gdbs"] == "upcoming"
     complete = {r["id"]: r["state"] for r in route_for(StageInfo("complete"), "closed")}
@@ -331,8 +332,9 @@ def test_polish_items(opening):
 
 
 def followup_events(sessions):
-    from cadence.store.tables import ManagementEventRow
     from sqlalchemy import select
+
+    from cadence.store.tables import ManagementEventRow
 
     with sessions() as s:
         return [

@@ -161,3 +161,41 @@ def test_the_stages_document_matches_the_rules():
     assert stages_markdown(RULES) in doc, "docs/STAGES.md is out of date: paste `cadence stages`"
     assert construction_markdown(RULES) in doc, "docs/STAGES.md: paste the construction table"
     assert exceptions_markdown() in doc
+
+
+def route_states(info, construction=None):
+    return {s["id"]: (s["state"], s["flag"]) for s in route_for(info, construction)}
+
+
+def test_route_between_permit_issue_and_construction_start():
+    r = route_states(StageInfo("gdbs"))  # issued, no construction record
+    assert r["issued"][0] == "done"
+    assert r["construction"] == ("current", "Ready to start")
+    assert r["gdbs"] == ("upcoming", None)
+
+
+def test_route_while_construction_is_open():
+    r = route_states(StageInfo("construction"), "in_construction")
+    assert r["construction"] == ("current", "In construction")
+    assert r["gdbs"][0] == "upcoming" and r["issued"][0] == "done"
+
+
+def test_route_with_a_field_change_open():
+    r = route_states(StageInfo("review", "field_change"), "field_review")
+    assert r["review"] == ("current", FLAG_TEXT["field_change"])
+    assert r["construction"][0] == "upcoming" and r["gdbs"][0] == "upcoming"
+
+
+def test_route_when_as_builts_arrived_during_construction():
+    r = route_states(StageInfo("construction", "closeout_ready"), "closeout_ready")
+    assert r["construction"] == ("current", FLAG_TEXT["closeout_ready"])
+    assert r["gdbs"][0] == "done"
+
+
+def test_route_after_closeout_and_when_complete():
+    r = route_states(StageInfo("gdbs"), "closed")
+    assert r["construction"][0] == "done" and r["gdbs"][0] == "current"
+    done = route_states(StageInfo(COMPLETE), "closed")
+    assert {v[0] for v in done.values()} == {"done"}
+    older = route_states(StageInfo(COMPLETE))  # no construction record at all
+    assert {v[0] for v in older.values()} == {"done"}

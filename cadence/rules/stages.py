@@ -83,31 +83,52 @@ def stage_for(it: Record) -> StageInfo:
     return StageInfo(None)
 
 
+READY_TO_START = "Ready to start"
+IN_CONSTRUCTION = "In construction"
+
+
 def route_for(info: StageInfo, construction_state: str | None = None) -> list[dict] | None:
     """The seven stops with done / current / upcoming state, or None if the job is off the route.
 
-    Construction sits before GDBs on the route, but a just-issued job has not been built. Its stop is
-    done only once the construction record is closed out ("closed"; the state comes from
-    workflow/construction.py), current while construction is open, and upcoming before it starts. A job
-    complete with no construction record at all (older jobs) shows it done."""
+    Read as a person would: after Permit issued comes Construction, then GDBs and as-builts. The work
+    item's own stop stays what the rules say (an issued job with as-builts blank is the vendor's move,
+    stop "gdbs"), but the route shows where the job really is:
+    * issued, no construction record: Construction is current ("Ready to start"), GDBs upcoming;
+    * construction open: Construction is current ("In construction"); GDBs stay upcoming unless
+      as-builts were already received this cycle (ready to close out), when they show done;
+    * construction closed out, as-builts still blank in Light Plan: GDBs is current;
+    * complete: everything done (an older job with no construction record shows Construction done)."""
     if info.stage is None:
         return None
-    current = len(STAGES) if info.stage == COMPLETE else STAGE_IDS.index(info.stage)
+    done_ids: set[str] = set()
+    current_id: str | None = info.stage if info.stage != COMPLETE else None
+    flag = FLAG_TEXT.get(info.flag or "")
+    if info.stage == COMPLETE:
+        done_ids = set(STAGE_IDS)
+        if not (construction_state == "closed" or construction_state is None):
+            done_ids.discard("construction")
+    else:
+        done_ids = set(STAGE_IDS[: STAGE_IDS.index(info.stage)])
+        if info.stage == "gdbs":
+            if construction_state is None:
+                current_id, flag = "construction", READY_TO_START
+                done_ids.discard("construction")
+            else:
+                done_ids.add("construction")
+        elif info.stage == "construction":
+            flag = flag or IN_CONSTRUCTION
+            if info.flag == "closeout_ready":
+                done_ids.add("gdbs")
     out = []
-    for i, s in enumerate(STAGES):
-        state = "done" if i < current else "current" if i == current else "upcoming"
-        if s.id == "construction" and state == "done":
-            closed = construction_state == "closed" or (
-                info.stage == COMPLETE and construction_state is None
-            )
-            state = "done" if closed else "upcoming"
+    for s in STAGES:
+        state = "done" if s.id in done_ids else "current" if s.id == current_id else "upcoming"
         out.append(
             {
                 "id": s.id,
                 "label": s.label,
                 "owner": s.owner,
                 "state": state,
-                "flag": FLAG_TEXT.get(info.flag or "") if state == "current" else None,
+                "flag": flag if state == "current" else None,
             }
         )
     return out
