@@ -204,10 +204,13 @@ async def engineer_journeys(browser, base, out: Path):
         len(rows_csv) - 1 == listed,
         f"{len(rows_csv) - 1} vs {listed}",
     )
+    osp_col = rows_csv[0].index("osp_engineer")
+    mine = {r[market_col] for r in rows_csv[1:]}
     check(
-        "the CSV only contains this engineer's market",
-        {r[market_col] for r in rows_csv[1:]} == {"MKTB1"},
-        str({r[market_col] for r in rows_csv[1:]}),
+        "the CSV holds this engineer's market, and other markets only where Light Plan names them",
+        "MKTB1" in mine
+        and all(r[market_col] == "MKTB1" or r[osp_col] == "Engineer Two" for r in rows_csv[1:]),
+        str(mine),
     )
     await context.close()
 

@@ -145,7 +145,7 @@ def test_hosted_demo_on_postgres_supports_every_role_and_the_selected_workflow(
                 assert logout.is_success and "Choose a role" in logout.text
 
         rows = list(csv.reader(io.StringIO(client.get("/manager?format=csv").text)))
-        assert len(rows[0]) == 46 and len(rows) >= 61
+        assert len(rows[0]) == 45 and len(rows) >= 61
         # Recurring mode shows a friendly "not available" page; the API still refuses with 409.
         assert client.get("/performance/weekly").status_code == 200
         assert client.get("/api/manager/weekly").status_code == (200 if mode == "initial" else 409)
