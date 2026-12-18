@@ -40,6 +40,7 @@ from cadence.workflow.model import (
     ACTION_PAST,
     APPROVE,
     APPROVE_PERMIT,
+    AS_BUILTS,
     C_FIELD_CHANGE,
     CONSTRUCTION_LABELS,
     CONSTRUCTION_PAST,
@@ -66,6 +67,7 @@ from cadence.workflow.model import (
     SYNC_LABELS,
     TARGET_STATUS,
     UPDATES_WITH_REASON,
+    split_as_builts_note,
 )
 
 PAGE_SIZE = 50
@@ -776,11 +778,23 @@ def recorder_word(cfg: AppConfig, user_id: str) -> str:
 
 def delivery_text(d) -> str:
     """One line for a delivery: what, from whom, when it arrived and when it was entered."""
-    what = ", ".join(x for x in (d.vendor, d.reference) if x)
+    contents, note = split_as_builts_note(d.note) if d.kind == AS_BUILTS else (None, d.note)
+    what = ", ".join(x for x in (d.vendor, d.reference if d.reference != contents else None) if x)
+    if contents:
+        what = f"{contents} from {what}" if what else contents
     out = f"{what}. Arrived {stamp(d.received_at)}; entered {stamp(d.recorded_at)}."
-    if d.note:
-        out += f" {d.note}"
+    if note:
+        out += f" {note}"
     return out
+
+
+def received_label(d, delivery) -> str:
+    """The history title of a decision: "As-builts received", "GDB received" and so on."""
+    if d.action == RECEIVE_AS_BUILTS and delivery is not None:
+        contents, _ = split_as_builts_note(delivery.note)
+        if contents:
+            return f"{contents} received"
+    return ACTION_PAST[d.action]
 
 
 def decision_detail(d, delivery, w: WorkItem) -> str:
@@ -842,7 +856,8 @@ def workflow_detail(user: User, view: DataView, cfg: AppConfig, w: WorkItem, eff
     timeline = [
         {
             "at": d.decided_at,
-            "what": ACTION_PAST[d.action] + (" (corrected)" if d.id in voided else ""),
+            "what": received_label(d, by_decision.get(d.id))
+            + (" (corrected)" if d.id in voided else ""),
             "by": d.decided_by,
             "detail": decision_detail(d, by_decision.get(d.id), w),
             "sub": " ".join(
@@ -957,6 +972,7 @@ def workflow_detail(user: User, view: DataView, cfg: AppConfig, w: WorkItem, eff
         "can_act": acting,
         "actions": [(a, ACTION_LABELS[a], a in UPDATES_WITH_REASON) for a in actions],
         "action_past": ACTION_PAST,
+        "as_builts_contents": cfg.rules.intake.as_builts_contents,
         "reasons": cfg.reasons,
         "seen_decision": history[0].id if history else "",
         "decision_history": history,

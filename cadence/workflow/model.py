@@ -53,6 +53,23 @@ TARGET_PERMIT_STATUS = {
 }
 UPDATES_WITH_REASON = (SEND_BACK, REOPEN, REJECT_PERMIT, REFILE_PERMIT)
 PERMIT_EVENTS = (SUBMIT_PERMIT, APPROVE_PERMIT, REJECT_PERMIT, ISSUE_PERMIT)
+CONTENTS_PREFIX = "Contents: "
+
+
+def as_builts_note(contents: str, note: str | None) -> str:
+    """The delivery note of an as-builts receipt: what arrived first, then the person's own words.
+    Kept in the note so no new column is needed."""
+    return f"{CONTENTS_PREFIX}{contents}." + (f" {note}" if note else "")
+
+
+def split_as_builts_note(note: str | None) -> tuple[str | None, str | None]:
+    """(what arrived, the person's note) from an as-builts delivery note; (None, note) for older rows."""
+    if note and note.startswith(CONTENTS_PREFIX):
+        head, _, rest = note[len(CONTENTS_PREFIX) :].partition(". ")
+        return head.removesuffix("."), (rest or None)
+    return None, note
+
+
 DELIVERY_ACTIONS = (SUBMIT_DRAWINGS, RECEIVE_AS_BUILTS)
 RECORD_ACTIONS = DELIVERY_ACTIONS + PERMIT_EVENTS  # things that happen outside LP Flow
 VIA_OUTSIDE = "outside_event"  # an engineer recording what someone else did

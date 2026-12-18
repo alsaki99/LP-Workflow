@@ -105,6 +105,7 @@ def test_one_engineer_records_the_whole_scenario_without_impersonating_anyone(op
             "delivery",
             {
                 "action": "receive_as_builts",
+                "contents": "As-builts",
                 "vendor": "Vendor A",
                 "reference": "GDB-1",
                 "received_at": "2026-11-24T09:00",

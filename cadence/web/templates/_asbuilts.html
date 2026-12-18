@@ -1,0 +1,67 @@
+{% from "_macros.html" import icon, court, job_form_error %}
+{# The "Record as-builts / GDBs received" form. `slot` keeps ids unique when the form appears both in
+   the construction panel and in the outside-events group. #}
+{% macro file_field(action, title, draft, with_email) %}
+        <fieldset class="file-field" data-file-field>
+          <legend>{{ title }} (optional)</legend>
+          {% if demo_files %}
+          <p class="muted small">The hosted demo keeps no uploaded files. Attach a built-in synthetic sample instead.</p>
+          {% for variant, sample_label in sample_labels.items() %}
+          <label class="check"><input type="checkbox" name="sample" value="{{ variant }}"> {{ sample_label }} (sample-markup.pdf)</label>
+          {% endfor %}
+          {% else %}
+          {% if draft and draft.values.get('files') %}
+          <p class="file-reselect" data-file-reselect><strong>Reselect files.</strong> Choose these again: {{ draft.values.files|join(', ') }}</p>
+          {% endif %}
+          <label for="f-{{ action }}">Choose files
+            <input id="f-{{ action }}" type="file" name="files" multiple accept="{{ file_accept }}" data-file-input></label>
+          <p class="muted small">PDF, PNG or JPG, up to {{ file_limit_mb }} MB each. You can pick several.</p>
+          <ul class="file-list" data-file-list aria-label="Files chosen"></ul>
+          {% endif %}
+          {% if with_email %}
+          <label class="check"><input type="checkbox" name="emailed" value="1"> I also emailed these to the vendor</label>
+          {% endif %}
+        </fieldset>
+{% endmacro %}
+{% macro asbuilts_option(slot, open_draft=true) %}
+    {% set action = 'receive_as_builts' %}
+    {% set draft = form_error if open_draft and form_error and form_error.panel == action else none %}
+    {% set typed = draft.values if draft else {} %}
+    <details class="stage-option" name="job-stage-action" data-stage-action="{{ action }}"{% if draft %} open{% endif %}>
+      <summary>
+        <span class="stage-option-icon">{{ icon('list-checks') }}</span>
+        <span class="stage-option-label">
+          <strong>Record as-builts / GDBs received</strong>
+          <span>Happened outside LP Flow</span>
+        </span>
+        <span class="stage-option-chevron">{{ icon('chevron-right') }}</span>
+      </summary>
+      <form class="act-card stage-form" method="post" action="/items/{{ w.job_key|urlq }}/delivery" enctype="multipart/form-data">
+        <h3>Record as-builts / GDBs received</h3>
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <input type="hidden" name="action" value="{{ action }}">
+        <input type="hidden" name="request_id" value="{{ record.request_id }}">
+        <input type="hidden" name="seen_decision" value="{{ seen_decision }}">
+        <input type="hidden" name="back" value="{{ back.url }}">
+        {% if pane %}<input type="hidden" name="pane" value="1">{% endif %}
+        {% if draft %}{{ job_form_error(draft) }}{% endif %}
+        <p class="muted small">{{ user.name }} records this for <strong>{{ outside_party[action] }}</strong>. The history shows both. The date below is the as-builts date.</p>
+        <label for="ab-what-{{ slot }}">What arrived
+          <select id="ab-what-{{ slot }}" name="contents" required>
+            <option value="">Choose what arrived</option>
+            {% for choice in as_builts_contents %}<option{% if typed.get('contents') == choice %} selected{% endif %}>{{ choice }}</option>{% endfor %}
+          </select></label>
+        <label for="ab-at-{{ slot }}">Received
+          <input id="ab-at-{{ slot }}" type="datetime-local" name="received_at" value="{{ typed.get('received_at') or record.now_local }}" max="{{ record.now_local }}" required></label>
+        <p class="muted small">When it actually arrived, Eastern time. An earlier time is fine; a time that has not happened yet is not.</p>
+        <label for="ab-from-{{ slot }}">From (vendor or contractor)
+          <input id="ab-from-{{ slot }}" type="text" name="vendor" value="{{ typed.get('vendor', record.vendor) }}" maxlength="120" required></label>
+        <label for="ab-ref-{{ slot }}">Reference (optional)
+          <input id="ab-ref-{{ slot }}" type="text" name="reference" value="{{ typed.get('reference', '') }}" maxlength="120"></label>
+        <label for="ab-note-{{ slot }}">Note (optional)
+          <textarea id="ab-note-{{ slot }}" name="note" rows="2" maxlength="1000">{{ typed.get('note', '') }}</textarea></label>
+        {{ file_field('receive_as_builts_' ~ slot, 'Add files', draft, false) }}
+        <button class="btn btn-primary" type="submit" data-once>Record as-builts received {{ icon('chevron-right') }}</button>
+      </form>
+    </details>
+{% endmacro %}

@@ -84,6 +84,7 @@ def as_builts(client, user, key=JOB, at="2026-11-24T09:00", ref="GDB-1"):
         data={
             "csrf": page_token(client, key),
             "action": "receive_as_builts",
+            "contents": "As-builts",
             "vendor": "Vendor A",
             "reference": ref,
             "received_at": at,
@@ -564,3 +565,73 @@ def test_the_job_page_offers_the_steps_that_fit_and_only_to_those_who_may(openin
     page = as_user(opening, ENGINEER).get(f"/items/{JOB}").text
     assert "Complete engineering review" in page and "Choose where it goes" in page
     assert "Record field change" not in page  # one open change at a time
+
+
+def post_as_builts(client, user, **fields):
+    as_user(client, user)
+    data = {
+        "csrf": page_token(client),
+        "action": "receive_as_builts",
+        "vendor": "Vendor A",
+        "received_at": "2026-11-24T09:00",
+        "seen_decision": max(
+            (d.id for d in view(client).records.decisions if d.job_key == JOB), default=""
+        ),
+    } | fields
+    return client.post(f"/items/{JOB}/delivery", follow_redirects=False, data=data)
+
+
+def test_the_as_builts_form_is_its_own_titled_form_with_its_own_fields(opening, clock):
+    go(opening)
+    page = as_user(opening, ENGINEER).get(f"/items/{JOB}").text
+    assert "Record as-builts / GDBs received" in page
+    assert page.count('id="ab-what-out"') == 1 and 'id="ab-what-con"' not in page
+    for label in (
+        "What arrived",
+        "Received",
+        "From (vendor or contractor)",
+        "Reference (optional)",
+    ):
+        assert label in page
+    assert "As-builts and GDB" in page and 'type="file"' in page
+    assert construct(opening, ENGINEER, "start").status_code == 303
+    tick(clock, hours=1)
+    page = as_user(opening, ENGINEER).get(f"/items/{JOB}").text
+    assert "Waiting for as-builts" in page  # the button also sits with the closeout prerequisite
+    assert 'id="ab-what-con"' in page and 'id="ab-what-out"' in page
+
+
+def test_as_builts_need_what_arrived_but_not_a_reference(opening, sessions, clock):
+    go(opening)
+    assert construct(opening, ENGINEER, "start").status_code == 303
+    tick(clock, hours=1)
+    refused = post_as_builts(opening, ENGINEER)
+    assert refused.status_code == 400 and "Choose what arrived" in refused.text
+    assert post_as_builts(opening, ENGINEER, contents="Everything").status_code == 400
+    ok = post_as_builts(opening, ENGINEER, contents="GDB", note="By email")
+    assert ok.status_code == 303
+    assert state(opening) == "closeout_ready"  # the closeout check counts it as before
+    found = load_records_of(sessions).deliveries[-1]
+    assert (found.kind, found.reference, found.vendor) == ("as_builts", "GDB", "Vendor A")
+    page = as_user(opening, ENGINEER).get(f"/items/{JOB}").text
+    assert "GDB received" in page and "GDB from Vendor A" in page and "By email" in page
+    assert "Contents:" not in page
+
+
+def test_the_as_builts_history_names_what_arrived(opening, clock):
+    go(opening)
+    assert construct(opening, ENGINEER, "start").status_code == 303
+    tick(clock, hours=1)
+    assert (
+        post_as_builts(opening, ENGINEER, contents="As-builts", reference="AB-7").status_code == 303
+    )
+    page = as_user(opening, ENGINEER).get(f"/items/{JOB}").text
+    assert "As-builts received" in page and "As-builts from Vendor A, AB-7" in page
+
+
+def test_the_as_builts_choices_come_from_config():
+    from cadence.rules.config import IntakeRules
+
+    assert IntakeRules().as_builts_contents == ["As-builts", "GDB", "As-builts and GDB"]
+    with pytest.raises(ValueError):
+        IntakeRules(as_builts_contents=[])

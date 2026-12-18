@@ -1,4 +1,5 @@
 {% from "_macros.html" import icon, court, job_form_error %}
+{% from "_asbuilts.html" import asbuilts_option, file_field with context %}
 {% set action_icons = {'approve': 'check', 'send_back': 'chevron-left', 'reopen': 'pencil-ruler'} %}
 {% set confirm_labels = {'approve': 'Confirm approval', 'send_back': 'Send redline', 'reopen': 'Reopen job'} %}
 {# Approval and redline stay in view. Reopening, and anything else uncommon, sits behind More actions
@@ -8,28 +9,6 @@
 {% set rare_actions = ['reopen'] if decision_actions|length > 1 or w.court == 'done' else [] %}
 {% set rare = decision_actions|selectattr(0, 'in', rare_actions)|list %}
 {% set more_open = form_error and form_error.panel in rare_actions %}
-{% macro file_field(action, title, draft, with_email) %}
-        <fieldset class="file-field" data-file-field>
-          <legend>{{ title }} (optional)</legend>
-          {% if demo_files %}
-          <p class="muted small">The hosted demo keeps no uploaded files. Attach a built-in synthetic sample instead.</p>
-          {% for variant, sample_label in sample_labels.items() %}
-          <label class="check"><input type="checkbox" name="sample" value="{{ variant }}"> {{ sample_label }} (sample-markup.pdf)</label>
-          {% endfor %}
-          {% else %}
-          {% if draft and draft.values.get('files') %}
-          <p class="file-reselect" data-file-reselect><strong>Reselect files.</strong> Choose these again: {{ draft.values.files|join(', ') }}</p>
-          {% endif %}
-          <label for="f-{{ action }}">Choose files
-            <input id="f-{{ action }}" type="file" name="files" multiple accept="{{ file_accept }}" data-file-input></label>
-          <p class="muted small">PDF, PNG or JPG, up to {{ file_limit_mb }} MB each. You can pick several.</p>
-          <ul class="file-list" data-file-list aria-label="Files chosen"></ul>
-          {% endif %}
-          {% if with_email %}
-          <label class="check"><input type="checkbox" name="emailed" value="1"> I also emailed these to the vendor</label>
-          {% endif %}
-        </fieldset>
-{% endmacro %}
 {% macro stage_option(action, label, reason_required) %}
     {% set next = decision_previews[action] %}
     {% set draft = form_error if form_error and form_error.panel == action else none %}
@@ -164,7 +143,7 @@
 <section class="stage-actions" aria-labelledby="{{ 'rec-act-h' if decision_actions else 'act-h' }}">
   <h2 id="{{ 'rec-act-h' if decision_actions else 'act-h' }}" tabindex="-1">Record something that happened outside LP Flow</h2>
   <div class="stage-options">
-  {% for action, label, reason_required in record_actions %}{{ record_option(action, label) }}{% endfor %}
+  {% for action, label, reason_required in record_actions %}{% if action == 'receive_as_builts' %}{{ asbuilts_option('out', not (con_asbuilts_here|default(false))) }}{% else %}{{ record_option(action, label) }}{% endif %}{% endfor %}
   </div>
 </section>
 {% endif %}

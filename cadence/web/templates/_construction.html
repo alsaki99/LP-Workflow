@@ -1,4 +1,5 @@
 {% from "_macros.html" import icon, job_form_error %}
+{% from "_asbuilts.html" import asbuilts_option with context %}
 {# Construction and post-issuance rework: LP Flow's own record beside Light Plan's statuses. #}
 {% set con = construction %}
 {% if con.shown %}
@@ -94,7 +95,10 @@
   </div>
   {% elif con.can and not con.block and con.record and con.record.open %}<p class="muted small">Nothing to record on this job right now.</p>
   {% endif %}
-  {% if con.closeout_hint %}<p class="muted small">{{ con.closeout_hint }}</p>{% endif %}
+  {% if con.closeout_hint %}
+  <p class="muted small"><strong>Waiting for as-builts.</strong> {{ con.closeout_hint }}</p>
+  {% if con_asbuilts_here %}<div class="stage-options">{{ asbuilts_option('con') }}</div>{% endif %}
+  {% endif %}
   {% if con.cycles %}
   <div class="table-wrap" tabindex="0" role="region" aria-label="Construction cycles"><table class="grid dense">
     <caption class="sr-only">Construction cycles, newest first</caption>

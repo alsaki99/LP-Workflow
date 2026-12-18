@@ -75,6 +75,16 @@ class IntakeRules(BaseModel):
     # After an authority rejection the engineer may record "refiled, fixed in house" (a required
     # correction note) instead of a send-back, new revision and re-approval (docs/QUESTIONS.md).
     allow_inhouse_refile: bool = False
+    # What an as-builts receipt can contain (the "what arrived" choices on the as-builts form).
+    as_builts_contents: list[str] = ["As-builts", "GDB", "As-builts and GDB"]
+
+    @field_validator("as_builts_contents")
+    @classmethod
+    def _contents(cls, v: list[str]) -> list[str]:
+        v = [x.strip() for x in v if x and x.strip()]
+        if not v or len(set(v)) != len(v) or any(". " in x for x in v):
+            raise ValueError("give at least one distinct choice, without '. ' inside it")
+        return v
 
     @field_validator("permit_events_recorded_by")
     @classmethod

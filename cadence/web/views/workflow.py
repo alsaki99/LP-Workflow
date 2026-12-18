@@ -88,12 +88,14 @@ from cadence.workflow.model import (
     FLAG_LABELS,
     OTHER,
     PERMIT_EVENTS,
+    RECEIVE_AS_BUILTS,
     RECORD_ACTIONS,
     REFILE_PERMIT,
     SEND_BACK,
     SUBMIT_DRAWINGS,
     UPDATES_WITH_REASON,
     VIA_OUTSIDE,
+    as_builts_note,
 )
 
 router = APIRouter(include_in_schema=False)
@@ -462,6 +464,7 @@ def record_delivery(
     seen_decision: str = Form(""),
     back: str = Form(""),
     pane: str = Form(""),
+    contents: str = Form(""),
     sample: list[str] = Form(default=[]),
     files: list[UploadFile | str] = File(default=[]),  # an empty picker arrives as ""
     csrf: str = Form(""),
@@ -484,11 +487,23 @@ def record_delivery(
         "reference": reference[:200],
         "received_at": received_at[:40],
         "note": note[:1000],
+        "contents": contents[:60],
         "files": attachments.names_of(files),
     }
     reference = " ".join((store.clean_text(reference, 120) or "").split())
     vendor_name = store.clean_text(vendor, 120)
-    if not reference:
+    arrived = None
+    if action == RECEIVE_AS_BUILTS:
+        # the as-builts form: what arrived is required, the reference is optional
+        arrived = contents.strip()
+        if arrived not in c.cfg.rules.intake.as_builts_contents:
+            return _refuse(
+                request, c, user, job_key, back, in_pane, action,
+                "Choose what arrived: " + ", ".join(c.cfg.rules.intake.as_builts_contents) + ".",
+                400, **typed,
+            )  # fmt: skip
+        reference = reference or arrived
+    elif not reference:
         return _refuse(
             request, c, user, job_key, back, in_pane, action,
             "Enter the revision or reference that came with the delivery.", 400, **typed,
@@ -549,6 +564,9 @@ def record_delivery(
         reference=reference,
         via=outside,
     )
+    delivery_note = store.clean_text(note)
+    if arrived:
+        delivery_note = as_builts_note(arrived, delivery_note)
     delivery = store.NewDelivery(
         job_key=w.job_key,
         objectid=w.objectid,
@@ -559,7 +577,7 @@ def record_delivery(
         received_at=received.replace(microsecond=0),
         recorded_at=now.replace(microsecond=0),
         recorded_by=user.id,
-        note=store.clean_text(note),
+        note=delivery_note,
         request_id=request_key,
         flags=flags,
     )
