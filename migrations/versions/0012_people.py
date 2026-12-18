@@ -1,7 +1,6 @@
 """People directory versions and the list of data backups.
 
 Follows 0011_lightplan_layout.
-when both branches are merged.
 
 Revision ID: 0012_people
 Revises: 0011_lightplan_layout
