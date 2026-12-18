@@ -244,6 +244,7 @@ async def upload(
                 capture_lessons=c.settings.feature_lessons,
                 imported_by=user.id,
                 initial_only=initial_only,
+                layout=c.cfg.layout,
             )
             c.reader.invalidate()
             c.reader.view()  # build it now, so the admin waits rather than the next engineer

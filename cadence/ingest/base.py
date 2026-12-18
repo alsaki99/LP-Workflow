@@ -10,56 +10,9 @@ from pathlib import Path
 from typing import Protocol
 
 from cadence.core.clock import BUSINESS_TZ, file_mtime
+from cadence.rules.lightplan import DEFAULT_LAYOUT, REQUIRED_KEYS, LightPlanLayout
 
-SOURCE_COLUMNS: tuple[str, ...] = (
-    "objectid",
-    "permitname",
-    "status",
-    "permitstatus",
-    "engineering_vendor",
-    "customer_ntp",
-    "cx_pm_name",
-    "cx_cm_name",
-    "engineering_notes",
-    "redline_summary",
-    "received_conduit_package",
-    "received_conduit_package_details",
-    "engineering_in_progress",
-    "for_engineering_received",
-    "engineering_received",
-    "internal_redline",
-    "engineering_approved",
-    "as_builts_recieved",
-    "engineering_on_hold",
-    "engineering_cancelled",
-    "estimated_issued",
-    "design_change_proposed",
-    "total_distance_ft",
-    "engineering_version",
-    "build_type",
-    "ug_route_type",
-    "conduit_count",
-    "depth_in",
-    "width",
-    "market",
-    "project",
-    "municipality",
-    "segment",
-    "section",
-    "permitnumber",
-    "permit_identifier",
-    "related_section",
-    "first_route_color",
-    "second_route_color",
-    "third_route_color",
-    "fourth_route_color",
-    "fifth_route_color",
-    "creator",
-    "created_date",
-    "editor",
-    "last_edited_date",
-)
-REQUIRED_COLUMNS: tuple[str, ...] = ("objectid", "permitname", "status", "permitstatus", "market")
+REQUIRED_COLUMNS: tuple[str, ...] = REQUIRED_KEYS
 
 _NAME_RE = re.compile(r"(\d{2})-(\d{2})-(\d{4})_(\d{2})_(\d{2})_(\d{2})")
 
@@ -74,13 +27,14 @@ class RawBatch:
     source_name: str
     file_sha256: str
     taken_at: datetime
+    unknown_columns: tuple[str, ...] = ()  # headings that match no column of the layout
 
 
 class SourceAdapter(Protocol):
     def can_read(self, path: Path) -> bool:
         ...
 
-    def read(self, path: Path) -> RawBatch:
+    def read(self, path: Path, layout: LightPlanLayout | None = None) -> RawBatch:
         ...
 
 
@@ -104,6 +58,32 @@ def taken_at_for(path: Path) -> datetime:
     return file_mtime(path.stat().st_mtime)
 
 
+def canonical_rows(rows: list[dict], layout: LightPlanLayout) -> tuple[list[dict], tuple[str, ...]]:
+    """Rename every heading to its layout key (a heading may be the key or the Light Plan label).
+
+    Headings that match nothing are returned, not dropped silently and not fatal. When a row holds the
+    same column twice (say both the key and the label) the first filled value wins."""
+    mapping: dict[object, str | None] = {}
+    unknown: dict[str, None] = {}
+    out: list[dict] = []
+    for row in rows:
+        new: dict = {}
+        for heading, value in row.items():
+            if heading not in mapping:
+                key = layout.key_for(heading) if isinstance(heading, str) else None
+                mapping[heading] = key
+                if key is None and str(heading).strip():
+                    unknown[str(heading).strip()] = None
+            key = mapping[heading]
+            if key is None:
+                continue
+            blank = value is None or (isinstance(value, str) and not value.strip())
+            if key not in new or (new[key] is None and not blank):
+                new[key] = value
+        out.append(new)
+    return out, tuple(unknown)
+
+
 def check_columns(rows: list[dict], source_name: str) -> None:
     if not rows:
         raise IngestError(f"{source_name} has no rows. Check that the export was not cut short.")
@@ -115,11 +95,13 @@ def check_columns(rows: list[dict], source_name: str) -> None:
         raise IngestError(f"{source_name} is missing required columns: {', '.join(missing)}")
 
 
-def make_batch(path: Path, rows: list[dict]) -> RawBatch:
+def make_batch(path: Path, rows: list[dict], layout: LightPlanLayout | None = None) -> RawBatch:
+    rows, unknown = canonical_rows(rows, layout or DEFAULT_LAYOUT)
     check_columns(rows, path.name)
     return RawBatch(
         rows=rows,
         source_name=path.name,
         file_sha256=sha256_of(path),
         taken_at=taken_at_for(path),
+        unknown_columns=unknown,
     )

@@ -115,7 +115,9 @@ def _export(request: Request, c: AppContext, f: BoardFilters, jobs):
     workbook adds the owner and Priority One details."""
     view = c.view()
     if wants_csv(request):
-        return light_plan_csv((view.effective[w.job_key] for w in jobs), c.clock.now())
+        return light_plan_csv(
+            (view.effective[w.job_key] for w in jobs), c.clock.now(), layout=c.cfg.layout
+        )
     names = {u.id: u.name for u in c.cfg.users.users.values()}
     known = {u.id for u in c.cfg.users.with_role("engineer")}
     rows = []

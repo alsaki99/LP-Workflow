@@ -15,7 +15,6 @@ from openpyxl import load_workbook
 from sqlalchemy import func, select
 
 from cadence.core.models import Record
-from cadence.ingest.base import SOURCE_COLUMNS
 from cadence.normalize.normalizer import to_light_plan_row
 from cadence.settings import Settings
 from cadence.store import tables
@@ -23,23 +22,36 @@ from cadence.web.app import create_app
 from cadence.web.changes import MANUAL_LABEL, SAVED_LABEL
 from cadence.web.reporting import light_plan_csv, light_plan_response, safe_cell
 from tests.conftest import ENGINEER, ENGINEER2, MANAGER, PERMITTING, as_user
+from tests.lp_layout import LAYOUT, SOURCE_COLUMNS
 from tests.test_construction import construct
 from tests.test_initial_workflow import JOB, OTHER, VENDOR, record, row, upload
 
 OPENING = "opening-11-23-2026_09_00_00.json"
 
-# The engineering editor contract. Do not edit this list to make a test pass.
+# The Light Plan export layout (45 columns), as the team's Light Plan labels them. Do not edit these
+# lists to make a test pass; the layout is config/lightplan.yaml and a test compares it to them.
 HEADER = (
-    "objectid,permitname,status,permitstatus,engineering_vendor,customer_ntp,cx_pm_name,"
+    "objectid,permitname,status,permitstatus,engineering_vendor,osp_engineer,cx_pm_name,"
     "cx_cm_name,engineering_notes,redline_summary,received_conduit_package,"
     "received_conduit_package_details,engineering_in_progress,for_engineering_received,"
-    "engineering_received,internal_redline,engineering_approved,as_builts_recieved,"
+    "engineering_received,internal_redline,engineering_approved,"
     "engineering_on_hold,engineering_cancelled,estimated_issued,design_change_proposed,"
     "total_distance_ft,engineering_version,build_type,ug_route_type,conduit_count,depth_in,"
     "width,market,project,municipality,segment,section,permitnumber,permit_identifier,"
     "related_section,first_route_color,second_route_color,third_route_color,"
     "fourth_route_color,fifth_route_color,creator,created_date,editor,last_edited_date"
 ).split(",")
+LABELS = (
+    "Object ID|Permit Name|Engineering Status|Permit Status|Engineering Vendor|OSP Engineer|"
+    "CX PM Name|CX CM Name|Engineering Notes|Redline Summary|Received Conduit Package|"
+    "Received Conduit Package Details|Engineering In Progress|Forecasted Engineering Received|"
+    "Engineering Received|Internal Redline|Engineering Approved|Engineering On Hold Date|"
+    "Engineering Canceled Date|Estimated Permit Issued|Design Change Proposed|Total Distance (ft)|"
+    "Engineering Version|Build Type|UG Route Type|Conduit Count|Depth (in)|Width (in)|First Market|"
+    "First Project|Permitting Agency|First Segment|First Section|Permit Number|Permit Identifier|"
+    "Related Section (First Tenant)|First Route Color|Second Route Color|Third Route Color|"
+    "Fourth Route Color|fifth Route Color|Created User|Created Date|Last Editor|Last Edited Date"
+).split("|")
 
 
 @pytest.fixture
@@ -285,11 +297,12 @@ def test_all_assigned_json_ignores_queue_filters(opening, clock):
     assert plain == filtered
 
 
-# ---- the 46-column contract ---------------------------------------------------------------------
+# ---- the 45-column contract ---------------------------------------------------------------------
 
 
-def test_the_light_plan_header_is_the_46_column_contract():
-    assert list(SOURCE_COLUMNS) == HEADER and len(HEADER) == 46
+def test_the_light_plan_header_is_the_45_column_contract():
+    assert list(SOURCE_COLUMNS) == HEADER and len(HEADER) == 45
+    assert list(LAYOUT.labels) == LABELS and LAYOUT.engineer_column == "osp_engineer"
 
 
 def odd_record() -> Record:
@@ -332,7 +345,7 @@ def test_a_row_with_blanks_notes_and_odd_text_round_trips_in_csv_and_json():
         "",
         "Blue",
     )
-    assert got["customer_ntp"] == "" and got["objectid"] == "7"
+    assert got["osp_engineer"] == "" and got["objectid"] == "7"
     data = json.loads(light_plan_response([rec], now).body)
     assert data == [expected] and list(data[0]) == HEADER
     assert data[0]["second_route_color"] is None

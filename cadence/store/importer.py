@@ -22,6 +22,7 @@ from cadence.lessons.capture import capture_candidates
 from cadence.normalize.dedupe import dedupe
 from cadence.normalize.normalizer import normalize
 from cadence.normalize.quality import check
+from cadence.rules.lightplan import LightPlanLayout
 from cadence.store import differ
 from cadence.store.convert import record_to_row
 from cadence.store.state import latest_import, records_for
@@ -104,6 +105,7 @@ def import_file(
     capture_lessons: bool = True,
     imported_by: str | None = None,
     initial_only: bool = False,
+    layout: LightPlanLayout | None = None,
 ) -> ImportOutcome:
     path = Path(path)
     name = path.name
@@ -119,7 +121,15 @@ def import_file(
             if early is not None:
                 return early
             outcome = _run(
-                s, path, sha, clock, emit_removed, capture_lessons, imported_by, initial_only
+                s,
+                path,
+                sha,
+                clock,
+                emit_removed,
+                capture_lessons,
+                imported_by,
+                initial_only,
+                layout,
             )
         log.info(
             "import ok id=%s records=%s issues=%s events=%s",
@@ -159,9 +169,10 @@ def _run(
     capture_lessons: bool,
     imported_by: str | None,
     initial_only: bool,
+    layout: LightPlanLayout | None = None,
 ) -> ImportOutcome:
-    batch = read_any(path)
-    norm = normalize(batch, clock)
+    batch = read_any(path, layout)
+    norm = normalize(batch, clock, layout)
     if initial_only:
         if batch.taken_at > clock.now():
             raise IngestError(
@@ -253,9 +264,19 @@ def _run(
         "lessons": lessons,
     }
     label = "baseline" if imp.is_baseline else pluralise(len(events), "change")
+    ignored = ""
+    if batch.unknown_columns:
+        shown = ", ".join(batch.unknown_columns[:8]) + (
+            ", ..." if len(batch.unknown_columns) > 8 else ""
+        )
+        ignored = (
+            f" Ignored {pluralise(len(batch.unknown_columns), 'column')} that "
+            f"{'is' if len(batch.unknown_columns) == 1 else 'are'} not in the Light Plan layout: {shown}."
+        )
+        log.info("import ignored %d unknown columns", len(batch.unknown_columns))
     return ImportOutcome(
         "ok",
-        f"Imported {batch.source_name}: {pluralise(len(norm.records), 'record')}, {pluralise(len(issues), 'issue')}, {label}.",
+        f"Imported {batch.source_name}: {pluralise(len(norm.records), 'record')}, {pluralise(len(issues), 'issue')}, {label}.{ignored}",
         import_id=imp.id,
         source_name=batch.source_name,
         counts=counts,

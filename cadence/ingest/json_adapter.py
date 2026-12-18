@@ -6,13 +6,14 @@ import json
 from pathlib import Path
 
 from cadence.ingest.base import IngestError, RawBatch, make_batch
+from cadence.rules.lightplan import LightPlanLayout
 
 
 class JsonAdapter:
     def can_read(self, path: Path) -> bool:
         return path.suffix.lower() == ".json"
 
-    def read(self, path: Path) -> RawBatch:
+    def read(self, path: Path, layout: LightPlanLayout | None = None) -> RawBatch:
         try:
             data = json.loads(path.read_text(encoding="utf-8-sig"))
         except (json.JSONDecodeError, UnicodeDecodeError) as e:
@@ -28,4 +29,4 @@ class JsonAdapter:
                 data = data["records"]
         if not isinstance(data, list) or not all(isinstance(r, dict) for r in data):
             raise IngestError(f"{path.name} must contain a list of row objects")
-        return make_batch(path, data)
+        return make_batch(path, data, layout)

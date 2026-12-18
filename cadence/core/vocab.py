@@ -53,6 +53,7 @@ UNKNOWN_PERMITSTATUS = "UNKNOWN_PERMITSTATUS"
 DUPLICATE_ACTIVE_JOB_ID = "DUPLICATE_ACTIVE_JOB_ID"
 NO_RULE_MATCHED = "NO_RULE_MATCHED"
 NO_ENGINEER_FOR_MARKET = "NO_ENGINEER_FOR_MARKET"
+UNKNOWN_OSP_ENGINEER = "UNKNOWN_OSP_ENGINEER"
 MISSING_AGE_DATE = "MISSING_AGE_DATE"
 DUPLICATE_OBJECTID = "DUPLICATE_OBJECTID"
 DECISION_NOT_IN_EXPORT = "DECISION_NOT_IN_EXPORT"
@@ -66,6 +67,7 @@ EXCEPTION_CODES = (
     DUPLICATE_ACTIVE_JOB_ID,
     NO_RULE_MATCHED,
     NO_ENGINEER_FOR_MARKET,
+    UNKNOWN_OSP_ENGINEER,
     MISSING_AGE_DATE,
     DUPLICATE_OBJECTID,
     DECISION_NOT_IN_EXPORT,
@@ -85,6 +87,10 @@ EXCEPTION_HELP = {
     DUPLICATE_ACTIVE_JOB_ID: "More than one live row shares this job ID.",
     NO_RULE_MATCHED: "No rule covers this status combination.",
     NO_ENGINEER_FOR_MARKET: "The market has no engineer in markets.yaml.",
+    UNKNOWN_OSP_ENGINEER: (
+        "The OSP Engineer in Light Plan is not a known engineer in LP Flow. "
+        "The engineer for the market was used instead."
+    ),
     MISSING_AGE_DATE: "The date used for age is blank, so time in state was used instead.",
     DUPLICATE_OBJECTID: "The same object ID appears more than once in the file. The most recently edited row was kept.",
     DECISION_NOT_IN_EXPORT: (

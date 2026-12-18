@@ -16,11 +16,11 @@ from cadence.core.vocab import (
     UNKNOWN_STATUS,
 )
 from cadence.ingest import read_any
-from cadence.ingest.base import SOURCE_COLUMNS
 from cadence.normalize.dedupe import dedupe
 from cadence.normalize.normalizer import normalize
 from cadence.normalize.quality import check
 from tests.conftest import NOW, SMALL
+from tests.lp_layout import SOURCE_COLUMNS
 
 
 def test_deterministic_for_a_seed():
@@ -31,7 +31,7 @@ def test_deterministic_for_a_seed():
 
 def test_matches_the_data_contract():
     rows = fg.make(80, 1, date(2026, 11, 23))
-    assert all(set(r) == set(SOURCE_COLUMNS) for r in rows) and len(SOURCE_COLUMNS) == 46
+    assert all(set(r) == set(SOURCE_COLUMNS) for r in rows) and len(SOURCE_COLUMNS) == 45
     dates = [r["engineering_received"] for r in rows if r["engineering_received"]]
     assert dates and all(len(d) == 10 and d[2] == "/" for d in dates)  # MM/DD/YYYY
     blanks = {r["engineering_notes"] for r in rows if not (r["engineering_notes"] or "").strip()}
@@ -78,7 +78,8 @@ def test_all_planted_edge_cases_present_in_small_export():
         for r in res.records
     )
     assert any(r.market == "MKTZZ" for r in res.records)  # unmapped market
-    assert any(r["as_builts_recieved"] for r in rows)  # the misspelled column, filled
+    assert any(r["osp_engineer"] == fg.UNKNOWN_ENGINEER for r in rows)  # a stranger in OSP Engineer
+    assert any(not r["osp_engineer"] for r in rows)  # and a blank one
     assert dd.superseded  # the cancelled twin
     assert any(r.status == "Pending Executed SOW" for r in res.records)
     assert len(rows) == 60

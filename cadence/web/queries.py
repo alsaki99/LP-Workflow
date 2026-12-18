@@ -1394,7 +1394,6 @@ def current_lp_updates(view: DataView) -> list[dict]:
         "engineering_received",
         "engineering_approved",
         "internal_redline",
-        "as_builts_received",
     )
     for job in view.work_items:
         item = view.effective[job.job_key]

@@ -27,7 +27,9 @@ def export_assigned_light_plan(
         for item in queue_for(user, view.work_items, tab)
         if user.id in item.assignees or user.id in item.watchers
     }
-    return light_plan_response((view.effective[key] for key in keys), c.clock.now())
+    return light_plan_response(
+        (view.effective[key] for key in keys), c.clock.now(), layout=c.cfg.layout
+    )
 
 
 @router.get("/export/queue.csv")
@@ -41,4 +43,6 @@ def export_queue(
     f = QueueFilters.from_query(request.query_params)
     view = c.view()
     items = user_queue(user, view, c.cfg, f).items
-    return light_plan_csv((view.effective[item.job_key] for item in items), c.clock.now())
+    return light_plan_csv(
+        (view.effective[item.job_key] for item in items), c.clock.now(), layout=c.cfg.layout
+    )

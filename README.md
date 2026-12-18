@@ -157,6 +157,15 @@ Each stage reads and writes plain data, so any piece can be swapped or rerun alo
 * **One source of numbers.** The API, pages, digest, CLI and reconcile report all read through
   `cadence/services.py`, so their totals always agree (tests enforce it).
 
+## Light Plan export layout
+
+The columns LP Flow reads and writes (the 45 Light Plan exports, in order, with their Light Plan labels)
+are defined once in `config/lightplan.yaml`. Imports accept a column's key or its Light Plan label
+(`OSP Engineer` or `osp_engineer`, `First Market` or `market`), report any column they do not know, and
+exports write exactly the configured columns. The **OSP Engineer** column assigns the job: a manager's
+choice, then the OSP Engineer, then the market's engineer. To follow a change in Light Plan, edit the list
+(see "Light Plan export layout" in `docs/RUNBOOK.md`); no code change is needed for a rename or reorder.
+
 ## Layout
 
 ```
@@ -175,7 +184,7 @@ cadence/
   format.py    date and age formatting shared by pages, CLI and email
   fixtures_gen.py  the synthetic export generator
   cli.py       the command line
-config/        rules.yaml, markets.yaml, users.yaml, lesson_tags.yaml, reasons.yaml, kpis.yaml (placeholders only)
+config/        rules.yaml, markets.yaml, users.yaml, lesson_tags.yaml, reasons.yaml, kpis.yaml, lightplan.yaml (placeholders only)
 migrations/    Alembic
 tests/         pytest; synthetic data only
 scripts/       demo, browser journeys, UI audit, brute-force crawler, scale and image checks

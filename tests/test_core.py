@@ -7,8 +7,8 @@ from cadence.core.clock import BUSINESS_TZ, FixedClock, SystemClock
 from cadence.core.jobid import parse_job_id
 from cadence.core.models import RECORD_FIELDS, User
 from cadence.format import fmt_age, fmt_date, fmt_datetime
-from cadence.ingest.base import SOURCE_COLUMNS
 from cadence.settings import Settings
+from tests.lp_layout import SOURCE_COLUMNS
 
 
 def test_settings_defaults_and_env_override(monkeypatch):
@@ -68,9 +68,11 @@ def test_invalid_job_ids(s):
 
 
 def test_record_fields_cover_the_data_contract():
-    # 46 source columns collapse the five route colors into one list: 46 - 5 + 1 = 42
-    assert len(SOURCE_COLUMNS) == 46
-    assert len(RECORD_FIELDS) == 42
+    # 45 source columns collapse the five route colors into one list: 45 - 5 + 1 = 41, plus the two
+    # columns older exports carried (customer_ntp, as_builts_received) that Records still hold
+    assert len(SOURCE_COLUMNS) == 45
+    assert len(RECORD_FIELDS) == 43
+    assert "osp_engineer" in RECORD_FIELDS
     assert "as_builts_received" in RECORD_FIELDS and "as_builts_recieved" not in RECORD_FIELDS
 
 

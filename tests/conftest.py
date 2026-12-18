@@ -98,9 +98,9 @@ def cfg():
 def days(tmp_path) -> dict[str, Path]:
     """Three consecutive synthetic days on disk with realistic file names."""
     d1, d2, d3 = (tmp_path / "in" / n for n in (DAY1, DAY2, DAY3))
-    fixtures_gen.write(fixtures_gen.make(120, 11, date(2026, 11, 23)), d1)
-    fixtures_gen.evolve_file(d1, d2, 1, 12)
-    fixtures_gen.evolve_file(d2, d3, 1, 13)
+    fixtures_gen.write(fixtures_gen.make(120, 11, date(2026, 11, 23), osp=False), d1)
+    fixtures_gen.evolve_file(d1, d2, 1, 12, osp=False)
+    fixtures_gen.evolve_file(d2, d3, 1, 13, osp=False)
     return {"d1": d1, "d2": d2, "d3": d3}
 
 

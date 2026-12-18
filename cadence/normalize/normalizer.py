@@ -11,7 +11,8 @@ from zoneinfo import ZoneInfo
 from cadence.core.clock import Clock
 from cadence.core.models import DATE_FIELDS, DQIssue, Record
 from cadence.core.vocab import BAD_DATE, DUPLICATE_OBJECTID, MISSING_REQUIRED_FIELD
-from cadence.ingest.base import SOURCE_COLUMNS, RawBatch
+from cadence.ingest.base import RawBatch
+from cadence.rules.lightplan import DEFAULT_LAYOUT, LightPlanLayout
 
 _NY = ZoneInfo("America/New_York")
 
@@ -103,15 +104,20 @@ def _to_float(v: object) -> float | None:
         return None
 
 
-def to_light_plan_row(record: Record) -> dict:
-    """Serialize the normalized fields in the engineering editor's JSON format."""
+def to_light_plan_row(record: Record, layout: LightPlanLayout | None = None) -> dict:
+    """Serialize the normalized fields in the engineering editor's JSON format: exactly the layout's
+    columns (config/lightplan.yaml), in order, under their keys."""
+    layout = layout or DEFAULT_LAYOUT
     colors = dict(zip(ROUTE_COLOR_COLUMNS, record.route_colors, strict=False))
     row = {}
-    for source in SOURCE_COLUMNS:
+    for source in layout.keys:
         if source in ROUTE_COLOR_COLUMNS:
             row[source] = colors.get(source)
             continue
-        value = getattr(record, FIELD_MAP.get(source, source))
+        if source == layout.engineer_column:
+            row[source] = record.osp_engineer
+            continue
+        value = getattr(record, FIELD_MAP.get(source, source), None)
         if isinstance(value, date):
             value = value.strftime("%m/%d/%Y")
         elif isinstance(value, float) and not math.isfinite(value):
@@ -120,9 +126,12 @@ def to_light_plan_row(record: Record) -> dict:
     return row
 
 
-def normalize(batch: RawBatch, clock: Clock) -> NormalizeResult:
+def normalize(
+    batch: RawBatch, clock: Clock, layout: LightPlanLayout | None = None
+) -> NormalizeResult:
     """Map, clean and type every row. Bad rows and fields become issues, never exceptions."""
     del clock  # date-relative checks live in quality.check
+    engineer_key = (layout or DEFAULT_LAYOUT).engineer_column
     result = NormalizeResult()
     for raw in batch.rows:
         row = {k.strip() if isinstance(k, str) else k: blank_to_none(v) for k, v in raw.items()}
@@ -135,6 +144,8 @@ def normalize(batch: RawBatch, clock: Clock) -> NormalizeResult:
                 dst = "as_builts_received"
             if dst in Record.model_fields:
                 data[dst] = value
+        if engineer_key in row:
+            data["osp_engineer"] = row[engineer_key]
         colors = [
             str(value) if (value := row.get(c)) is not None else None for c in ROUTE_COLOR_COLUMNS
         ]

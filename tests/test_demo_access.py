@@ -7,11 +7,11 @@ import pytest
 from fastapi.testclient import TestClient
 
 from cadence.demo_scenarios import SCENARIOS
-from cadence.ingest.base import SOURCE_COLUMNS
 from cadence.settings import Settings
 from cadence.web.app import StartupError, check_startup, create_app
 from cadence.web.demo_access import ACCESS_COOKIE, ACCESS_PATH
 from cadence.web.demo_import import RECEIPT_COOKIE
+from tests.lp_layout import SOURCE_COLUMNS
 
 PASSWORD = secrets.token_urlsafe(24)
 

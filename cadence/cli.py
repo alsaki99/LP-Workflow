@@ -115,6 +115,7 @@ def _do_import(path: Path, force_backfill: bool) -> int:
         capture_lessons=s.feature_lessons,
         imported_by="cli",
         initial_only=s.import_mode == "initial",
+        layout=cfg.layout,
     )
     typer.echo(f"{out.status.upper()}: {out.message}")
     return 0 if out.status in ("ok", "skipped") else 1
@@ -162,8 +163,10 @@ def profile_cmd(
 ):
     """Describe an export's shape (formats, statuses, blanks, expected exceptions) without importing it."""
     from cadence.reports.profile import profile
+    from cadence.rules.config import load_config
 
-    typer.echo(profile(path, SystemClock(get_settings().timezone), shareable))
+    s = get_settings()
+    typer.echo(profile(path, SystemClock(s.timezone), shareable, load_config(s.config_dir).layout))
 
 
 @app.command("queue")

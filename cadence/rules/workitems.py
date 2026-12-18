@@ -11,11 +11,12 @@ from cadence.core.vocab import (
     NO_ENGINEER_FOR_MARKET,
     NO_RULE_MATCHED,
     QUEUE_HIDDEN_COURTS,
+    UNKNOWN_OSP_ENGINEER,
     WAITING_COURTS,
 )
 from cadence.rules.aging import business_days_between, compute_age, due_at, due_date
-from cadence.rules.assignment import assignees
-from cadence.rules.config import MarketMap
+from cadence.rules.assignment import LIGHTPLAN, MARKET, assignees, osp_engineer_for
+from cadence.rules.config import MarketMap, UserDirectory
 from cadence.rules.engine import RuleSet
 from cadence.rules.stages import stage_for
 
@@ -27,8 +28,13 @@ class WorkItemResult:
 
 
 def build_work_items(
-    items: list[ItemState], rules: RuleSet, markets: MarketMap, clock: Clock
+    items: list[ItemState],
+    rules: RuleSet,
+    markets: MarketMap,
+    clock: Clock,
+    users: UserDirectory | None = None,
 ) -> WorkItemResult:
+    """`users` lets the OSP Engineer column name the engineer; without it only the market rule applies."""
     today = clock.today()
     result = WorkItemResult()
     for it in items:
@@ -63,6 +69,20 @@ def build_work_items(
         unit = c.age_unit or rules.age_unit
         si = stage_for(it)
         people = assignees(it, markets)
+        source = MARKET
+        osp = osp_engineer_for(it, users)
+        if osp is not None and osp.person:
+            people, source = [osp.person], LIGHTPLAN
+        elif osp is not None:
+            result.issues.append(
+                DQIssue(
+                    code=UNKNOWN_OSP_ENGINEER,
+                    objectid=it.objectid,
+                    job_id=it.job_id,
+                    field="osp_engineer",
+                    message=f"{osp.problem}; the market's engineer was used",
+                )
+            )
         who: list[str] = []
         watchers: list[str] = []
         if c.court == "engineer":
@@ -117,6 +137,8 @@ def build_work_items(
                 ),
                 assignees=who,
                 primary_assignee=who[0] if who else None,
+                assignment_source=source,
+                osp_engineer_id=osp.person if osp is not None else None,
                 watchers=watchers,
                 stage=si.stage,
                 stage_flag=si.flag,

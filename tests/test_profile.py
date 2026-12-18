@@ -15,7 +15,7 @@ CLOCK = FixedClock(NOW)
 
 def test_profile_lists_the_things_you_need_to_tune_the_rules():
     text = profile(SMALL, CLOCK)
-    for section in ("Columns: 46 of 46", "Blank rate", "Status values", "Date formats seen", "Text fields",
+    for section in ("Columns: 45 of 45", "Blank rate", "Status values", "Date formats seen", "Text fields",
                     "Markets:", "What the import would do", "exceptions it would raise", "Date range seen"):  # fmt: skip
         assert section in text, section
     assert "NOT in the known list" in text  # the planted unknown status

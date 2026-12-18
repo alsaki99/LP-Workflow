@@ -29,7 +29,7 @@ from typing import Any
 import yaml
 
 from cadence.fixtures_gen import fmt, write
-from cadence.ingest.base import SOURCE_COLUMNS
+from cadence.rules.lightplan import DEFAULT_LAYOUT
 
 SEED_CONFIG_DIR = Path(__file__).resolve().parents[1] / "seed" / "config"
 
@@ -166,6 +166,7 @@ class Place:
     code: str
     primary: str  # engineer id
     vendors: tuple[str, str]
+    backup: str | None = None  # the market's second engineer, when it has one
 
 
 def load_people(config_dir: Path = SEED_CONFIG_DIR):
@@ -174,7 +175,12 @@ def load_people(config_dir: Path = SEED_CONFIG_DIR):
     users = yaml.safe_load((config_dir / "users.yaml").read_text())["users"]
     names = {u["id"]: u["name"] for u in users}
     places = [
-        Place(m["code"], m["engineers"][0], (VENDORS[i % 6], VENDORS[(i + 1) % 6]))
+        Place(
+            m["code"],
+            m["engineers"][0],
+            (VENDORS[i % 6], VENDORS[(i + 1) % 6]),
+            m["engineers"][1] if len(m["engineers"]) > 1 else None,
+        )
         for i, m in enumerate(markets)
     ]
     return places, names
@@ -201,7 +207,7 @@ class Project:
     conduits: int
     depth: int
     width: str | None
-    ntp: str | None
+    osp: str | None  # the OSP Engineer column
     pm: str
     cm: str
     colours: list[str]
@@ -457,11 +463,27 @@ def _job_parts(rng: random.Random, market: str, used: set[str]) -> tuple[str, st
             return parts
 
 
+UNKNOWN_OSP = "Nobody Listed"  # one job names a person LP Flow does not know
+
+
+def _osp_engineer(seed: int, index: int, place: Place, names: dict[str, str]) -> str | None:
+    """The OSP Engineer column: mostly the market's engineer, some the backup, a few blank, and one
+    stranger. Drawn from its own stream so no other field of the backlog moves."""
+    if index == 3:
+        return UNKNOWN_OSP
+    roll = random.Random(f"{seed}:{STREAM}:{index}:osp").random()
+    if roll < 0.04:
+        return None
+    if roll < 0.12 and place.backup:
+        return names[place.backup]
+    return names[place.primary]
+
+
 def simulate(
     as_of: date, projects: int = 120, seed: int = 7, config_dir: Path = SEED_CONFIG_DIR
 ) -> list[Project]:
     """Simulate every project's whole life. Pure and deterministic."""
-    places, _ = load_people(config_dir)
+    places, names = load_people(config_dir)
     rng = random.Random(f"{seed}:{STREAM}")
     weights = [MARKET_WEIGHTS.get(pl.code, 1) for pl in places]
     n = projects
@@ -543,7 +565,7 @@ def simulate(
             conduits=pr.randint(1, 4),
             depth=pr.choice((24, 30, 36, 42)),
             width=pr.choice(("4", "6", None)),
-            ntp=pr.choice(("Yes", "Yes", "No", None)),
+            osp=_osp_engineer(seed, i, place, names),
             pm=f"Person {pr.randint(1, 30)}",
             cm=f"Person {pr.randint(31, 60)}",
             colours=[pr.choice(ROUTE_COLOURS) for _ in range(pr.choice((0, 1, 1, 2)))],
@@ -672,7 +694,7 @@ def row_for(p: Project, day: date) -> dict | None:
         return None
     s = _state(p, day)
     status, permit = s["status"], s["permitstatus"]
-    r = {c: None for c in SOURCE_COLUMNS}
+    r = {c: None for c in DEFAULT_LAYOUT.keys}
     r_rng = random.Random(p.seed_key + ":row")
     received = s.get("engineering_received")
     if p.problem == "missing_received" and status == "Engineering Received":
@@ -687,7 +709,7 @@ def row_for(p: Project, day: date) -> dict | None:
             "status": status,
             "permitstatus": permit,
             "engineering_vendor": p.vendor,
-            "customer_ntp": p.ntp,
+            "osp_engineer": p.osp,
             "cx_pm_name": p.pm,
             "cx_cm_name": p.cm,
             "engineering_notes": s.get("engineering_notes"),
@@ -697,7 +719,6 @@ def row_for(p: Project, day: date) -> dict | None:
             "engineering_received": fmt(received),
             "internal_redline": fmt(s.get("internal_redline")),
             "engineering_approved": fmt(s.get("engineering_approved")),
-            "as_builts_recieved": fmt(s.get("as_builts_recieved")),
             "engineering_on_hold": fmt(s.get("engineering_on_hold")),
             "engineering_cancelled": fmt(s.get("engineering_cancelled")),
             "estimated_issued": fmt(s.get("estimated_issued")),
@@ -772,7 +793,7 @@ CSV_COLUMNS = (
     "engineering_received",
     "internal_redline",
     "engineering_approved",
-    "as_builts_received",
+    "osp_engineer",
     "estimated_issued",
     "last_edited",
 )
@@ -804,7 +825,7 @@ def write_projects_csv(
                     r["engineering_received"] or "",
                     r["internal_redline"] or "",
                     r["engineering_approved"] or "",
-                    r["as_builts_recieved"] or "",
+                    r["osp_engineer"] or "",
                     r["estimated_issued"] or "",
                     r["last_edited_date"] or "",
                 ]

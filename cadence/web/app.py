@@ -301,7 +301,7 @@ def create_app(
             if wants_csv(request):
                 codes = {case.job_id for cases in groups.values() for case in cases}
                 records = (item for item in reader.view().items.values() if item.job_id in codes)
-                return light_plan_csv(records, clock.now())
+                return light_plan_csv(records, clock.now(), layout=reader.config.get().layout)
             if wants_xlsx(request):
                 return xlsx_response(
                     "lp-workflow-test-scenarios.xlsx",

@@ -11,8 +11,8 @@ from datetime import date, datetime
 from fastapi import Request, Response
 
 from cadence.core.models import Record
-from cadence.ingest.base import SOURCE_COLUMNS
 from cadence.normalize.normalizer import to_light_plan_row
+from cadence.rules.lightplan import DEFAULT_LAYOUT, LightPlanLayout
 
 
 def report_params(request: Request, *names: str) -> dict[str, str]:
@@ -46,8 +46,12 @@ def wants_xlsx(request: Request) -> bool:
     return request.query_params.get("format") == "xlsx"
 
 
-def light_plan_response(items: Iterable[Record], exported_at: datetime) -> Response:
-    rows = [to_light_plan_row(item) for item in sorted(items, key=lambda item: item.objectid)]
+def light_plan_response(
+    items: Iterable[Record], exported_at: datetime, layout: LightPlanLayout | None = None
+) -> Response:
+    rows = [
+        to_light_plan_row(item, layout) for item in sorted(items, key=lambda item: item.objectid)
+    ]
     filename = exported_at.strftime("engineering_editor-%m-%d-%Y_%H_%M_%S.json")
     return Response(
         content=json.dumps(rows, indent=2, allow_nan=False) + "\n",
@@ -59,14 +63,18 @@ def light_plan_response(items: Iterable[Record], exported_at: datetime) -> Respo
     )
 
 
-def light_plan_csv(items: Iterable[Record], exported_at: datetime) -> Response:
-    rows = (to_light_plan_row(item) for item in items)
+def light_plan_csv(
+    items: Iterable[Record], exported_at: datetime, layout: LightPlanLayout | None = None
+) -> Response:
+    """The Light Plan layout: the layout's columns in order; the header is the keys unless the layout says labels."""
+    layout = layout or DEFAULT_LAYOUT
+    rows = (to_light_plan_row(item, layout) for item in items)
     filename = exported_at.strftime("engineering_editor-%m-%d-%Y_%H_%M_%S.csv")
     output = io.StringIO(newline="")
     output.write("\ufeff")
     writer = csv.writer(output)
-    writer.writerow(SOURCE_COLUMNS)
-    writer.writerows((safe_cell(row[key]) for key in SOURCE_COLUMNS) for row in rows)
+    writer.writerow(layout.header)
+    writer.writerows((safe_cell(row[key]) for key in layout.keys) for row in rows)
     return Response(
         output.getvalue(),
         media_type="text/csv",

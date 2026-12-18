@@ -10,7 +10,6 @@ import pytest
 from fastapi.testclient import TestClient
 
 from cadence.core.clock import BUSINESS_TZ
-from cadence.ingest.base import SOURCE_COLUMNS
 from cadence.ingest.json_adapter import JsonAdapter
 from cadence.ingest.tabular_adapter import TabularAdapter
 from cadence.normalize.normalizer import normalize
@@ -18,6 +17,7 @@ from cadence.settings import Settings
 from cadence.store.importer import import_file
 from cadence.web.app import create_app
 from tests.conftest import ADMIN, ENGINEER, ENGINEER2, MANAGER, PERMITTING, as_user
+from tests.lp_layout import SOURCE_COLUMNS
 from tests.test_web import csrf_of
 
 JOB = "MKTA1.A01.001.0001.A"
@@ -264,7 +264,7 @@ def test_manager_light_plan_export_downloads_current_rows_in_source_format(
     assert row_data["status"] == "Engineering Approved"
     assert row_data["permitstatus"] == "Not Started"
     assert row_data["engineering_approved"] == "11/24/2026"
-    assert row_data["as_builts_recieved"] is None
+    assert "as_builts_recieved" not in row_data  # Light Plan has no such column
     assert row_data["permitnumber"] == original["permitnumber"]
     assert row_data["engineering_notes"] == original["engineering_notes"]
     assert row_data["second_route_color"] is None
@@ -405,7 +405,7 @@ def test_job_scoped_assignment_and_all_local_handoffs(opening):
     assert mirror["permitname"] == JOB
     assert mirror["status"] == "Engineering Approved"
     assert mirror["permitstatus"] == "Permit Issued"
-    assert mirror["as_builts_recieved"] == "11/24/2026"
+    assert "as_builts_recieved" not in mirror  # the receipt stays in LP Flow, not in the LP file
 
 
 @pytest.mark.parametrize(

@@ -37,7 +37,9 @@ def find(
     stages = {s.id: s.label for s in STAGES} | {COMPLETE: "Complete"}
     active = applied_filters(params, names, stages, False)
     if wants_csv(request):
-        return light_plan_csv((view.effective[w.job_key] for w in r.items), c.clock.now())
+        return light_plan_csv(
+            (view.effective[w.job_key] for w in r.items), c.clock.now(), layout=c.cfg.layout
+        )
     if query and len(active) == 1 and len(r.items) == 1:
         return RedirectResponse(f"/items/{quote(r.items[0].job_key, safe='')}", status_code=303)
     results, page, pages = paginate(r.items, page_number(request.query_params.get("page")), SHOWN)

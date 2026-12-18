@@ -91,7 +91,9 @@ def followups(
             rows.append(dict(event=event, job=job, data=data, when=when))
     if wants_csv(request):
         keys = {row["job"].job_key for row in rows}
-        return light_plan_csv((view.effective[key] for key in sorted(keys)), c.clock.now())
+        return light_plan_csv(
+            (view.effective[key] for key in sorted(keys)), c.clock.now(), layout=c.cfg.layout
+        )
     if wants_xlsx(request):
         return xlsx_response(
             "lp-flow-follow-ups.xlsx",

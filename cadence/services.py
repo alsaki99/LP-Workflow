@@ -256,7 +256,7 @@ class Reader:
         vo = wf.vendor_overlay(
             ov.items, records.assignments, latest.id, workflow_owned=self.workflow_owned
         )
-        built = build_work_items(vo.items, cfg.rules, markets, self.clock)
+        built = build_work_items(vo.items, cfg.rules, markets, self.clock, cfg.users)
         for work_item in built.items:
             if work_item.job_id in self.project_titles:
                 work_item.project_title = self.project_titles[work_item.job_id]

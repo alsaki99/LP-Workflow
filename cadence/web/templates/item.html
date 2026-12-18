@@ -125,7 +125,7 @@
 <section class="section" aria-labelledby="who-h">
   <h2 id="who-h">Who has it</h2>
   <dl class="kv">
-    <dt>Engineer</dt><dd>{% if w.assignees or w.watchers %}{% for uid in (w.assignees or w.watchers) %}{{ names.get(uid, uid) }}{% if not loop.last %}, {% endif %}{% endfor %}{% else %}Unassigned{% endif %}{% if w.engineer_reassigned %} <span class="tag">Reassigned</span>{% endif %}</dd>
+    <dt>Engineer</dt><dd>{% if w.assignees or w.watchers %}{% for uid in (w.assignees or w.watchers) %}{{ names.get(uid, uid) }}{% if not loop.last %}, {% endif %}{% endfor %}{% else %}Unassigned{% endif %}{% if w.engineer_reassigned %} <span class="tag">Reassigned</span>{% endif %}{% if w.assignees or w.watchers %} <span class="muted small">{% if w.assignment_source == 'manager' %}Assigned by a manager{% elif w.assignment_source == 'lightplan' %}Assigned from Light Plan (OSP Engineer){% else %}Assigned from the market{% endif %}</span>{% endif %}</dd>
     <dt>Permitting</dt><dd>{% for uid in w.permitting_assignees %}{{ names.get(uid, uid) }}{% if not loop.last %}, {% endif %}{% else %}Unassigned{% endfor %}{% if w.permitting_reassigned %} <span class="tag">Reassigned</span>{% endif %}</dd>
     <dt>Vendor</dt><dd>{{ w.vendor or 'No vendor' }}{% if w.vendor_change == 'pending' %} <span class="tag">Waiting for Light Plan</span> <span class="muted small">(Light Plan says {{ lp_vendor or 'no vendor' }})</span>{% elif w.vendor_change == 'contradicted' %} <span class="tag">Light Plan shows another vendor</span>{% endif %}</dd>
   </dl>

@@ -82,9 +82,13 @@ def manager_changes(
     if selection and download:
         keys = [j.job_key for j in selection.jobs]
         if wants_csv(request):
-            return light_plan_csv((view.effective[k] for k in keys), c.clock.now())
+            return light_plan_csv(
+                (view.effective[k] for k in keys), c.clock.now(), layout=c.cfg.layout
+            )
         if request.query_params.get("format") == "json":
-            return light_plan_response((view.effective[k] for k in keys), c.clock.now())
+            return light_plan_response(
+                (view.effective[k] for k in keys), c.clock.now(), layout=c.cfg.layout
+            )
         return xlsx_sections(
             "lp-flow-changes.xlsx",
             *workbook_sections(

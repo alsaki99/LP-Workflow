@@ -16,6 +16,7 @@ from pydantic import BaseModel, ConfigDict, ValidationError, field_validator
 
 from cadence.core.models import DATE_FIELDS, User
 from cadence.core.vocab import COURTS, ROLES
+from cadence.rules.lightplan import DEFAULT_LAYOUT, LightPlanLayout, parse_layout
 
 _AGE_BASIS_RE = re.compile(r"^(none|first_seen_in_state|field:([a-z_]+))$")
 
@@ -463,6 +464,7 @@ class AppConfig:
     lesson_tags: list[str]
     reasons: dict[str, list[str]] = field(default_factory=dict)  # config/reasons.yaml
     kpis: dict = field(default_factory=dict)  # config/kpis.yaml, checked by parse_kpis
+    layout: LightPlanLayout = DEFAULT_LAYOUT  # config/lightplan.yaml: the Light Plan columns
 
 
 KPI_DEFAULTS = {"review_days": 2, "return_days": 2, "weeks": 12, "periods": [7, 30, 90, 365]}
@@ -561,7 +563,13 @@ def load_config(config_dir: Path) -> AppConfig:
     problems += p
     kpis, p = parse_kpis(kpis_data)
     problems += p
+    layout = DEFAULT_LAYOUT  # a config folder written before lightplan.yaml existed keeps working
+    layout_path = config_dir / "lightplan.yaml"
+    if layout_path.exists():
+        parsed, p = parse_layout(_load_yaml(layout_path, problems))
+        problems += p
+        layout = parsed or layout
     if problems:
         raise ConfigError(problems)
     assert header is not None
-    return AppConfig(RuleSet(header, specs), markets, users, tags, reasons, kpis)
+    return AppConfig(RuleSet(header, specs), markets, users, tags, reasons, kpis, layout)

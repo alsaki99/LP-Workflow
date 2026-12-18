@@ -5,9 +5,9 @@ from urllib.parse import quote
 import pytest
 from openpyxl import load_workbook
 
-from cadence.ingest.base import SOURCE_COLUMNS
 from cadence.web.reporting import xlsx_response
 from tests.conftest import ADMIN, ENGINEER, MANAGER, as_user
+from tests.lp_layout import SOURCE_COLUMNS
 
 
 def download(client, path, **filters):

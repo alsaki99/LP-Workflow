@@ -572,6 +572,7 @@ def finish(
             and (eligible is None or eng.person in eligible["engineer"])
         ):
             update["engineer_reassigned"] = True
+            update["assignment_source"] = "manager"
             if w.court == "engineer":
                 update.update(assignees=[eng.person], primary_assignee=eng.person)
             elif w.court in ("vendor", "permitting", "authority"):
@@ -674,6 +675,8 @@ def _with_construction(
             update={"construction_state": rec.state, "construction_cycle": rec.cycle}
         )
     people = list(markets.engineers_for(w.market)) if markets is not None else []
+    if w.osp_engineer_id and (eligible is None or w.osp_engineer_id in eligible["engineer"]):
+        people = [w.osp_engineer_id]  # the engineer Light Plan names, before the market's
     if rec.owner and (eligible is None or rec.owner in eligible["engineer"]):
         people = [rec.owner] + [p for p in people if p != rec.owner]
     return w.model_copy(

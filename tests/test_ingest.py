@@ -6,7 +6,8 @@ import pytest
 from openpyxl import Workbook
 
 from cadence.ingest import IngestError, read_any
-from cadence.ingest.base import REQUIRED_COLUMNS, SOURCE_COLUMNS, taken_at_for
+from cadence.ingest.base import REQUIRED_COLUMNS, taken_at_for
+from tests.lp_layout import SOURCE_COLUMNS
 
 
 def _write_csv(path, rows):

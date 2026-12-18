@@ -14,10 +14,10 @@ from cadence.core.clock import BUSINESS_TZ
 from cadence.core.models import User
 from cadence.digest.builder import build_digest
 from cadence.digest.runner import completed_period, recap_window
-from cadence.ingest.base import SOURCE_COLUMNS
 from cadence.store.workflow import chain_problems, load_records
 from cadence.web.app import StartupError, create_app
 from tests.conftest import ENGINEER, ENGINEER2, ENGINEER3, MANAGER, PERMITTING, as_user
+from tests.lp_layout import SOURCE_COLUMNS
 from tests.test_construction import as_builts, construct
 from tests.test_initial_workflow import JOB, OTHER, record, row, upload
 from tests.test_intake import deliver, in_progress, outside

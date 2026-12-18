@@ -117,7 +117,9 @@ def _completed_report(
     if download and not workbook:
         keys = {job.job_key for _, _, job in rows if job is not None}
         return light_plan_csv(
-            (item for key, item in view.effective.items() if key in keys), c.clock.now()
+            (item for key, item in view.effective.items() if key in keys),
+            c.clock.now(),
+            layout=c.cfg.layout,
         )
 
     if workbook:

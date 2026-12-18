@@ -4,7 +4,7 @@ import pytest
 
 from cadence.core.clock import FixedClock
 from cadence.core.vocab import BAD_DATE, MISSING_REQUIRED_FIELD
-from cadence.ingest.base import SOURCE_COLUMNS, RawBatch
+from cadence.ingest.base import RawBatch
 from cadence.normalize.normalizer import (
     ROUTE_COLOR_COLUMNS,
     normalize,
@@ -12,6 +12,7 @@ from cadence.normalize.normalizer import (
     to_light_plan_row,
 )
 from tests.conftest import NOW
+from tests.lp_layout import SOURCE_COLUMNS
 
 
 def _row(**kw):

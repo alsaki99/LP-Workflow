@@ -10,7 +10,8 @@ import random
 from datetime import date, timedelta
 from pathlib import Path
 
-from cadence.ingest.base import SOURCE_COLUMNS, taken_at_for
+from cadence.ingest.base import taken_at_for
+from cadence.rules.lightplan import DEFAULT_LAYOUT
 
 MARKETS = ("MKTA1", "MKTB1", "MKTC1", "MKTZZ")
 MARKET_WEIGHTS = (0.5, 0.27, 0.2, 0.03)
@@ -38,6 +39,15 @@ STATES: tuple[tuple[str, str, float], ...] = (
     ("Cancelled", "Canceled", 0.04),
 )
 BLANKS = (None, "", " ")
+# The engineer each market's jobs usually carry in the OSP Engineer column: the invented names in
+# config/users.yaml. A few jobs name someone else, a few nobody, and one planted job a stranger.
+MARKET_ENGINEER = {
+    "MKTA1": "Engineer One",
+    "MKTB1": "Engineer Two",
+    "MKTC1": "Engineer Three",
+}
+ENGINEER_NAMES = ("Engineer One", "Engineer Two", "Engineer Three")
+UNKNOWN_ENGINEER = "Nobody Listed"
 EDGE_CASES = (
     "cancelled_twin",
     "duplicate_active",
@@ -48,11 +58,11 @@ EDGE_CASES = (
     "unmapped_market",
     "rejected_under_approved",
     "rejected_under_redline",
-    "as_builts_misspelled",
+    "unknown_osp_engineer",
     "pending_sow",
     "missing_required",
     "missing_age_date",
-    "issued_without_as_builts",
+    "blank_osp_engineer",
 )
 
 
@@ -61,14 +71,28 @@ def fmt(d: date | None) -> str | None:
 
 
 class _Gen:
-    def __init__(self, seed: int, as_of: date):
+    def __init__(self, seed: int, as_of: date, osp: bool = True):
         self.rng = random.Random(seed)
+        self.osp = osp
         self.as_of = as_of
         self.next_oid = 1001
         self.used_ids: set[str] = set()
 
     def blank(self):
         return self.rng.choice(BLANKS)
+
+    def osp_engineer(self, oid: int, market: str) -> str | None:
+        """Mostly the market's engineer; some jobs name another engineer, some nobody. Drawn from its
+        own generator so the rest of the row is the same whatever this column holds."""
+        if not self.osp or market not in MARKET_ENGINEER:  # the unmapped market stays unassigned
+            return None
+        pick = random.Random(f"{oid}-osp-{market}")
+        roll = pick.random()
+        if roll < 0.06:
+            return None
+        if roll < 0.18:
+            return pick.choice([n for n in ENGINEER_NAMES if n != MARKET_ENGINEER[market]])
+        return MARKET_ENGINEER[market]
 
     def ago(self, lo: int, hi: int) -> date:
         return self.as_of - timedelta(days=self.rng.randint(lo, hi))
@@ -95,7 +119,7 @@ class _Gen:
         self.next_oid += 1
         start = self.ago(20, 420)
         d_in_progress = start
-        d_received = d_redline = d_approved = d_on_hold = d_cancelled = d_as_built = None
+        d_received = d_redline = d_approved = d_on_hold = d_cancelled = None
         if status != "Engineering in Progress":
             d_received = min(self.as_of, start + timedelta(days=rng.randint(10, 90)))
         if status == "Engineering Received":  # fresh submissions: days to weeks, a few old
@@ -114,20 +138,27 @@ class _Gen:
         if status == "Cancelled":
             d_cancelled = self.ago(5, 300)
         if permit in ("Permit Issued", "Closed") and rng.random() < 0.6 and d_approved:
-            d_as_built = min(self.as_of, d_approved + timedelta(days=rng.randint(20, 120)))
+            rng.randint(20, 120)  # the as-builts date's draws: its column is gone from Light Plan,
+            # but the draws stay so every other value matches the fixtures made before the change
         est = (d_approved or self.as_of) + timedelta(days=rng.randint(-30, 90))
         last_edit = max(d for d in (d_in_progress, d_received, d_redline, d_approved) if d)
         notes = rng.choice(NOTES) if (permit == "Permit Rejected" or rng.random() < 0.5) else None
         colors = [rng.choice(("Orange", "Blue", "Green", "Red"))] if rng.random() < 0.7 else []
-        r = {c: self.blank() for c in SOURCE_COLUMNS}
+        r = {}
+        for i, c in enumerate(DEFAULT_LAYOUT.keys):
+            if i == 17:
+                self.blank()  # the retired as-builts column's draw (see above)
+            r[c] = self.blank()
+        vendor = rng.choice(VENDORS)
+        rng.choice(("Yes", "No", None))  # the retired customer_ntp draw (see above)
         r.update(
             {
                 "objectid": oid,
                 "permitname": ".".join(parts),
                 "status": status,
                 "permitstatus": permit,
-                "engineering_vendor": rng.choice(VENDORS),
-                "customer_ntp": rng.choice(("Yes", "No", None)),
+                "engineering_vendor": vendor,
+                "osp_engineer": self.osp_engineer(oid, market),
                 "cx_pm_name": f"Person {rng.randint(1, 30)}",
                 "cx_cm_name": f"Person {rng.randint(31, 60)}",
                 "engineering_notes": notes,
@@ -137,7 +168,6 @@ class _Gen:
                 "engineering_received": fmt(d_received),
                 "internal_redline": fmt(d_redline),
                 "engineering_approved": fmt(d_approved),
-                "as_builts_recieved": fmt(d_as_built),
                 "engineering_on_hold": fmt(d_on_hold),
                 "engineering_cancelled": fmt(d_cancelled),
                 "estimated_issued": fmt(est),
@@ -169,9 +199,10 @@ class _Gen:
         return r
 
 
-def make(rows: int, seed: int, as_of: date) -> list[dict]:
-    """Make `rows` rows (at least the planted edge cases) as of a given date."""
-    g = _Gen(seed, as_of)
+def make(rows: int, seed: int, as_of: date, osp: bool = True) -> list[dict]:
+    """Make `rows` rows (at least the planted edge cases) as of a given date. With osp=False the OSP
+    Engineer column is blank except on the two planted jobs, so the market alone assigns the work."""
+    g = _Gen(seed, as_of, osp)
     out: list[dict] = []
 
     twin = g.row("Cancelled", "Canceled", "MKTA1")
@@ -211,8 +242,8 @@ def make(rows: int, seed: int, as_of: date) -> list[dict]:
     out.append(rej_r)  # rejected_under_redline
 
     ab = g.row("Engineering Approved", "Permit Issued", "MKTC1")
-    ab["as_builts_recieved"] = fmt(as_of - timedelta(days=3))
-    out.append(ab)  # as_builts_misspelled
+    ab["osp_engineer"] = UNKNOWN_ENGINEER
+    out.append(ab)  # unknown_osp_engineer
 
     out.append(g.row("Pending Executed SOW", "Not Started", "MKTC1"))  # pending_sow
 
@@ -225,8 +256,8 @@ def make(rows: int, seed: int, as_of: date) -> list[dict]:
     out.append(mad)  # missing_age_date
 
     gdb = g.row("Engineering Approved", "Permit Issued", "MKTA1")
-    gdb["as_builts_recieved"] = None
-    out.append(gdb)  # issued_without_as_builts
+    gdb["osp_engineer"] = None
+    out.append(gdb)  # blank_osp_engineer
 
     weights = [w for _, _, w in STATES]
     while len(out) < rows:
@@ -258,7 +289,7 @@ _NEXT = {
 }
 
 
-def evolve(rows: list[dict], days: int, seed: int, as_of: date) -> list[dict]:
+def evolve(rows: list[dict], days: int, seed: int, as_of: date, osp: bool = True) -> list[dict]:
     """Next day's export: move some items one step, add a few rows, remove one."""
     rng = random.Random(seed)
     new_day = as_of + timedelta(days=days)
@@ -279,7 +310,7 @@ def evolve(rows: list[dict], days: int, seed: int, as_of: date) -> list[dict]:
         if permit == "Permit Rejected":
             r["engineering_notes"] = rng.choice(NOTES)
         r["last_edited_date"] = fmt(new_day)
-    g = _Gen(seed + 10_000, new_day)
+    g = _Gen(seed + 10_000, new_day, osp)
     g.next_oid = max(int(r["objectid"]) for r in out if r.get("objectid") is not None) + 1
     g.used_ids = {r["permitname"] for r in out if r.get("permitname")}
     for _ in range(3):
@@ -295,8 +326,8 @@ def write(rows: list[dict], path: Path) -> None:
     path.write_text(json.dumps(rows, indent=1), encoding="utf-8")
 
 
-def evolve_file(src: Path, dst: Path, days: int, seed: int) -> list[dict]:
+def evolve_file(src: Path, dst: Path, days: int, seed: int, osp: bool = True) -> list[dict]:
     rows = json.loads(src.read_text(encoding="utf-8"))
-    out = evolve(rows, days, seed, taken_at_for(src).date())
+    out = evolve(rows, days, seed, taken_at_for(src).date(), osp)
     write(out, dst)
     return out

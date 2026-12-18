@@ -7,6 +7,7 @@ from datetime import date, datetime
 from pathlib import Path
 
 from cadence.ingest.base import IngestError, RawBatch, make_batch
+from cadence.rules.lightplan import LightPlanLayout
 
 
 def _cell_text(v: object) -> str | None:
@@ -23,12 +24,12 @@ class TabularAdapter:
     def can_read(self, path: Path) -> bool:
         return path.suffix.lower() in (".csv", ".xlsx")
 
-    def read(self, path: Path) -> RawBatch:
+    def read(self, path: Path, layout: LightPlanLayout | None = None) -> RawBatch:
         if path.suffix.lower() == ".csv":
             rows = self._read_csv(path)
         else:
             rows = self._read_xlsx(path)
-        return make_batch(path, rows)
+        return make_batch(path, rows, layout)
 
     @staticmethod
     def _read_csv(path: Path) -> list[dict]:

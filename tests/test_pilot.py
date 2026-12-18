@@ -13,13 +13,13 @@ from typer.testing import CliRunner
 from cadence import pilot
 from cadence.cli import app as cli_app
 from cadence.core.clock import BUSINESS_TZ, FixedClock
-from cadence.ingest.base import SOURCE_COLUMNS
 from cadence.rules.config import check_config
 from cadence.services import ConfigProvider, Reader
 from cadence.settings import Settings
 from cadence.store.db import make_engine, make_session_factory
 from cadence.web.app import create_app
 from tests.conftest import ROOT, as_user
+from tests.lp_layout import SOURCE_COLUMNS
 from tests.test_web import csrf_of
 
 CONFIG = ROOT / "pilot" / "config"

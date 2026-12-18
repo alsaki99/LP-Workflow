@@ -28,7 +28,8 @@ from cadence.workflow.model import (
     Decision,
 )
 
-# The Light Plan fields LP Flow can change, in the order a person would copy them.
+# The Light Plan fields LP Flow can change, in the order a person would copy them. (As-builts and GDB
+# receipts are LP Flow's own records: Light Plan has no column for them.)
 TRACKED_FIELDS = (
     ("status", "Engineering status"),
     ("permit_status", "Permit status"),
@@ -37,7 +38,6 @@ TRACKED_FIELDS = (
     ("engineering_received", "Engineering received date"),
     ("internal_redline", "Internal redline date"),
     ("engineering_approved", "Engineering approved date"),
-    ("as_builts_received", "As-builts received date"),
 )
 SAVED_LABEL = "Saved in LP Flow"
 MANUAL_LABEL = "Enter in Light Plan by hand"

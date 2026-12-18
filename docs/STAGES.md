@@ -239,6 +239,7 @@ Rows that cannot be placed cleanly are never dropped; they are listed on the Exc
 | `DUPLICATE_ACTIVE_JOB_ID` | More than one live row shares this job ID. |
 | `NO_RULE_MATCHED` | No rule covers this status combination. |
 | `NO_ENGINEER_FOR_MARKET` | The market has no engineer in markets.yaml. |
+| `UNKNOWN_OSP_ENGINEER` | The OSP Engineer in Light Plan is not a known engineer in LP Flow. The engineer for the market was used instead. |
 | `MISSING_AGE_DATE` | The date used for age is blank, so time in state was used instead. |
 | `DUPLICATE_OBJECTID` | The same object ID appears more than once in the file. The most recently edited row was kept. |
 | `DECISION_NOT_IN_EXPORT` | A decision made in LP Flow is not what the latest Light Plan export shows. Check Light Plan and decide again if needed. |

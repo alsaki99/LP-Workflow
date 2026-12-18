@@ -18,7 +18,7 @@ from pathlib import Path
 from cadence import fixtures_gen
 from cadence.core.clock import Clock
 from cadence.fixtures_gen import fmt
-from cadence.ingest.base import SOURCE_COLUMNS
+from cadence.rules.lightplan import DEFAULT_LAYOUT
 
 VENDOR = "Pilot Vendor"
 PILOT_CONFIG = Path("pilot/config")
@@ -34,6 +34,23 @@ VENDOR_WALKTHROUGH_JOB = "MKPW1.A04.001.0001.A"
 UNASSIGNED_JOB = "MKPZ9.A09.001.0001.A"
 SPECIALIST_JOB = "MKPX1.A05.001.0001.A"
 
+# The OSP Engineer column: the market's engineer by name (the most common case), with a few jobs that
+# name someone else, one a stranger, and the unassigned market left blank.
+OSP = {
+    "MKPN1": "Ava Brightwell",
+    "MKPS1": "Ben Castellano",
+    "MKPE1": "Chloe Dunmore",
+    "MKPW1": "Elena Farrow",
+    "MKPC1": "Farid Haldane",
+    "MKPX1": "Gwen Ibarra",
+    "MKPH1": "Hugo Jessop",
+}
+OSP_JOB = {
+    "MKPE1.A03.001.0002.A": "Dev Okonkwo",  # the shared market's second engineer
+    "MKPS1.A02.001.0002.A": "Unlisted Person",  # nobody in LP Flow: raises UNKNOWN_OSP_ENGINEER
+    "MKPH1.A06.001.0002.A": "Okonkwo, Dev",  # written "Last, First" in Light Plan
+}
+
 JOBS = (
     ("MKPN1.A01.001.0001.A", "Engineering Received", "Not Started", 1, 1850, "Rev 1 package received."),
     (OVERDUE_REVIEW_JOB, "Engineering Received", "Not Started", 7, 920, "Waiting on review since last week."),
@@ -48,7 +65,7 @@ JOBS = (
     ("MKPN1.A01.001.0003.A", "Engineering Approved", "Permit Rejected", 2, 1320, "Permit comments received."),
     ("MKPS1.A02.001.0002.A", "Engineering Approved", "Permit Approved", 4, 540, "Awaiting issue."),
     ("MKPE1.A03.001.0003.A", "Engineering Approved", "Permit Issued", 20, 1960, "GDBs outstanding."),
-    ("MKPW1.A04.001.0002.A", "Engineering Approved", "Permit Issued", 30, 700, "Complete."),
+    ("MKPW1.A04.001.0002.A", "Engineering Approved", "Permit Issued", 30, 700, "GDBs received."),
     (UNASSIGNED_JOB, "Engineering Received", "Not Started", 1, 980, "Market has no engineer yet."),
 )  # fmt: skip
 
@@ -72,11 +89,10 @@ def pilot_rows(today: date) -> list[dict]:
         approved = status == "Engineering Approved"
         returned = status == "Engineering Redline"
         design = status == "Engineering in Progress"
-        issued = permit in ("Permit Issued", "Closed")
         received = milestone - timedelta(days=4) if approved else milestone
         start = milestone if design else received - timedelta(days=18)
         rows.append(
-            dict.fromkeys(SOURCE_COLUMNS)
+            dict.fromkeys(DEFAULT_LAYOUT.keys)
             | {
                 "objectid": 970_000 + i * 10,
                 "permitname": job_id,
@@ -90,16 +106,13 @@ def pilot_rows(today: date) -> list[dict]:
                 "municipality": "Pilot Township",
                 "permit_identifier": letter,
                 "related_section": job_id.rsplit(".", 1)[0],
-                "customer_ntp": "Yes",
+                "osp_engineer": OSP_JOB.get(job_id, OSP.get(market)),
                 "engineering_notes": notes,
                 "engineering_in_progress": fmt(start),
                 "for_engineering_received": None if design else fmt(received),
                 "engineering_received": None if design else fmt(received),
                 "engineering_approved": fmt(milestone) if approved else None,
                 "internal_redline": fmt(milestone) if returned else None,
-                "as_builts_recieved": fmt(milestone)
-                if job_id.endswith("0002.A") and issued
-                else None,
                 "estimated_issued": fmt(today + timedelta(days=14))
                 if permit in ("Permit Submitted", "Permit Approved")
                 else None,

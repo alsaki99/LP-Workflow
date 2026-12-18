@@ -1,0 +1,55 @@
+# The Light Plan export layout: the columns of the file LP Flow reads and writes, in order.
+# key   = the name LP Flow uses inside (and in JSON exports)
+# label = the column heading Light Plan shows (CSV/XLSX exports)
+# type  = text | number | date
+# Import accepts either the key or the label (case, spaces and punctuation are ignored).
+# Exports write exactly these columns in this order. To follow a Light Plan layout change, edit this
+# list; no code changes are needed. `engineer_column` is the key LP Flow reads the engineer from.
+engineer_column: osp_engineer
+csv_header: key        # key or label: what the first row of a CSV export holds
+columns:
+  - {key: objectid, label: Object ID, type: number}
+  - {key: permitname, label: Permit Name, type: text}
+  - {key: status, label: Engineering Status, type: text}
+  - {key: permitstatus, label: Permit Status, type: text}
+  - {key: engineering_vendor, label: Engineering Vendor, type: text}
+  - {key: osp_engineer, label: OSP Engineer, type: text}
+  - {key: cx_pm_name, label: CX PM Name, type: text}
+  - {key: cx_cm_name, label: CX CM Name, type: text}
+  - {key: engineering_notes, label: Engineering Notes, type: text}
+  - {key: redline_summary, label: Redline Summary, type: text}
+  - {key: received_conduit_package, label: Received Conduit Package, type: text}
+  - {key: received_conduit_package_details, label: Received Conduit Package Details, type: text}
+  - {key: engineering_in_progress, label: Engineering In Progress, type: date}
+  - {key: for_engineering_received, label: Forecasted Engineering Received, type: date}
+  - {key: engineering_received, label: Engineering Received, type: date}
+  - {key: internal_redline, label: Internal Redline, type: date}
+  - {key: engineering_approved, label: Engineering Approved, type: date}
+  - {key: engineering_on_hold, label: Engineering On Hold Date, type: date}
+  - {key: engineering_cancelled, label: Engineering Canceled Date, type: date}
+  - {key: estimated_issued, label: Estimated Permit Issued, type: date}
+  - {key: design_change_proposed, label: Design Change Proposed, type: date}
+  - {key: total_distance_ft, label: Total Distance (ft), type: number}
+  - {key: engineering_version, label: Engineering Version, type: text}
+  - {key: build_type, label: Build Type, type: text}
+  - {key: ug_route_type, label: UG Route Type, type: text}
+  - {key: conduit_count, label: Conduit Count, type: number}
+  - {key: depth_in, label: Depth (in), type: number}
+  - {key: width, label: Width (in), type: number}
+  - {key: market, label: First Market, type: text}
+  - {key: project, label: First Project, type: text}
+  - {key: municipality, label: Permitting Agency, type: text}
+  - {key: segment, label: First Segment, type: text}
+  - {key: section, label: First Section, type: text}
+  - {key: permitnumber, label: Permit Number, type: text}
+  - {key: permit_identifier, label: Permit Identifier, type: text}
+  - {key: related_section, label: Related Section (First Tenant), type: text}
+  - {key: first_route_color, label: First Route Color, type: text}
+  - {key: second_route_color, label: Second Route Color, type: text}
+  - {key: third_route_color, label: Third Route Color, type: text}
+  - {key: fourth_route_color, label: Fourth Route Color, type: text}
+  - {key: fifth_route_color, label: fifth Route Color, type: text}
+  - {key: creator, label: Created User, type: text}
+  - {key: created_date, label: Created Date, type: date}
+  - {key: editor, label: Last Editor, type: text}
+  - {key: last_edited_date, label: Last Edited Date, type: date}

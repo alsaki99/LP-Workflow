@@ -82,7 +82,9 @@ def cases(request: Request, user: User = Depends(MANAGER), c: AppContext = Depen
             rows.append((case, status, owner, job, age))
     if wants_csv(request):
         keys = {job.job_key for _, _, _, job, _ in rows if job}
-        return light_plan_csv((view.effective[key] for key in sorted(keys)), c.clock.now())
+        return light_plan_csv(
+            (view.effective[key] for key in sorted(keys)), c.clock.now(), layout=c.cfg.layout
+        )
     if wants_xlsx(request):
         return xlsx_response(
             "lp-flow-intake-cases.xlsx",

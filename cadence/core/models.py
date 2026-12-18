@@ -33,6 +33,7 @@ class Record(BaseModel):
     permit_status: str
     market: str
     vendor: str | None = None
+    osp_engineer: str | None = None  # the engineer named in Light Plan's OSP Engineer column
     customer_ntp: str | None = None
     cx_pm_name: str | None = None
     cx_cm_name: str | None = None
@@ -176,6 +177,9 @@ class WorkItem(BaseModel):
     approved_on: date | None = None  # engineering approved
     permitting_assignees: list[str] = Field(default_factory=list)  # permitting members for the job
     engineer_reassigned: bool = False  # a manager gave this job to a named engineer
+    # Where the engineer came from: a manager's choice > Light Plan's OSP Engineer column > the market.
+    assignment_source: str = "market"  # manager | lightplan | market
+    osp_engineer_id: str | None = None  # the person the OSP Engineer column names, when it matched
     permitting_reassigned: bool = False
     # Priority One (docs/implementation/02-priority.md): a manager's override of the order of work.
     # It never changes a deadline, wait start, owner or late status.

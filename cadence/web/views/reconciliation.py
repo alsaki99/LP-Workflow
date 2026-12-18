@@ -210,11 +210,15 @@ def changes_page(
             if (d["superseded"] is not None if wanted == "Superseded" else d["status"] == wanted)
         ]
     if wants_csv(request):
-        return light_plan_csv((view.effective[d["job"].job_key] for d in data), c.clock.now())
+        return light_plan_csv(
+            (view.effective[d["job"].job_key] for d in data), c.clock.now(), layout=c.cfg.layout
+        )
     if request.query_params.get("format") == "json":
         from cadence.web.reporting import light_plan_response
 
-        return light_plan_response((view.effective[d["job"].job_key] for d in data), c.clock.now())
+        return light_plan_response(
+            (view.effective[d["job"].job_key] for d in data), c.clock.now(), layout=c.cfg.layout
+        )
     if wants_xlsx(request):
         if request.query_params.get("report") == "audit":
             return audit_workbook(data, view, c)

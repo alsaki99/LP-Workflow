@@ -76,7 +76,9 @@ def lessons_page(
                     & (SnapshotRecord.objectid == selected.c.objectid),
                 )
             ).unique()
-            return light_plan_csv((row_to_record(row) for row in snapshots), c.clock.now())
+            return light_plan_csv(
+                (row_to_record(row) for row in snapshots), c.clock.now(), layout=c.cfg.layout
+            )
         rows = list(s.scalars(stmt))
         if wants_xlsx(request):
             return xlsx_response(

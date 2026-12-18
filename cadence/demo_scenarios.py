@@ -5,8 +5,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date, timedelta
 
-from cadence.fixtures_gen import fmt
-from cadence.ingest.base import SOURCE_COLUMNS
+from cadence.fixtures_gen import MARKET_ENGINEER, UNKNOWN_ENGINEER, fmt
+from cadence.rules.lightplan import DEFAULT_LAYOUT
 
 MUNICIPALITIES = {
     ("MKTA1", "A04"): "Brookfield Township",
@@ -33,7 +33,9 @@ class Scenario:
     vendor: str | None = "Vendor A"
     days_waiting: int = 1
     duplicates: bool = False
-    as_builts: bool = False
+    osp: str | None = (
+        "market"  # the OSP Engineer column: the market's engineer, a name, or None (blank)
+    )
     method: str = "Bore"
     redline: str | None = None
 
@@ -201,14 +203,13 @@ SCENARIOS = {
             "Manager One",
             "Find a completed job by name and check its route and recorded dates.",
             "Engineering Approved",
-            "Permit Issued",
+            "Closed",
             "done",
             "A11.018.0165.A",
             1940,
             "Final GDB and as-built sheet set received. Field footage and handholes reconciled.\n"
             "The installed route is 1,940 ft, including the extra slack at HH-12.",
             days_waiting=35,
-            as_builts=True,
         ),
         Scenario(
             19,
@@ -236,7 +237,6 @@ SCENARIOS = {
             "Final paving inspection passed. The township closed the road opening permit.",
             vendor="Vendor B",
             days_waiting=42,
-            as_builts=True,
             method="Open cut",
         ),
     ),
@@ -281,6 +281,7 @@ SCENARIOS = {
             "Walkout notes are available. This design is waiting for a vendor assignment.",
             vendor=None,
             days_waiting=55,
+            osp=None,
         ),
         Scenario(
             16,
@@ -321,6 +322,7 @@ SCENARIOS = {
             4720,
             "The route limits are scoped. Awaiting the signed statement of work to start design.",
             vendor=None,
+            osp=UNKNOWN_ENGINEER,
         ),
         Scenario(
             21,
@@ -368,7 +370,7 @@ def scenario_rows(today: date) -> list[dict]:
             project, segment, section, letter = case.route.split(".")
             underground = case.method != "Aerial"
             rows.append(
-                dict.fromkeys(SOURCE_COLUMNS)
+                dict.fromkeys(DEFAULT_LAYOUT.keys)
                 | {
                     "objectid": 980_000 + case.number * 10,
                     "permitname": case.job_id,
@@ -382,7 +384,9 @@ def scenario_rows(today: date) -> list[dict]:
                     "municipality": MUNICIPALITIES[case.market, project],
                     "permit_identifier": letter,
                     "related_section": case.job_id.rsplit(".", 1)[0],
-                    "customer_ntp": "Yes" if started else "No",
+                    "osp_engineer": MARKET_ENGINEER.get(case.market)
+                    if case.osp == "market"
+                    else case.osp,
                     "engineering_notes": case.notes,
                     "redline_summary": case.redline,
                     "received_conduit_package": "Yes"
@@ -398,7 +402,6 @@ def scenario_rows(today: date) -> list[dict]:
                     "engineering_received": fmt(received) if started and not design else None,
                     "engineering_approved": fmt(approved) if reviewed else None,
                     "internal_redline": fmt(milestone) if returned else None,
-                    "as_builts_recieved": fmt(milestone) if case.as_builts else None,
                     "estimated_issued": fmt(today + timedelta(days=14))
                     if case.permit in ("Permit Submitted", "Permit Approved")
                     else None,

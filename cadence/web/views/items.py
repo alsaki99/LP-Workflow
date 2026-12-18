@@ -439,7 +439,7 @@ def render_job_page(
         if form_error.panel not in available:
             form_error = JobFormError("", form_error.message)
     if form_error is None and not pane and wants_csv(request):
-        return light_plan_csv((d["effective"],), c.clock.now())
+        return light_plan_csv((d["effective"],), c.clock.now(), layout=c.cfg.layout)
     job_changes = build_job_changes(view, c.cfg, job_key)
     if (
         form_error is None
@@ -546,7 +546,7 @@ def exceptions_page(
                     )
                 )
                 records.extend(row_to_record(row) for row in snapshots)
-        return light_plan_csv(records, c.clock.now())
+        return light_plan_csv(records, c.clock.now(), layout=c.cfg.layout)
     if wants_xlsx(request):
         return xlsx_response(
             "lp-workflow-exceptions.xlsx",

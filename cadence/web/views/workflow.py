@@ -1100,7 +1100,7 @@ def reengineering_page(
         keys = dict.fromkeys(
             [r["w"].job_key for r in rows] + [r["w"].job_key for r in field_changes]
         )
-        return light_plan_csv((view.effective[k] for k in keys), c.clock.now())
+        return light_plan_csv((view.effective[k] for k in keys), c.clock.now(), layout=c.cfg.layout)
     if wants_xlsx(request):
         return xlsx_sections(
             "lp-workflow-reengineering.xlsx",
@@ -1902,7 +1902,7 @@ LP_COLUMNS = (
     "clear_engineering_approved", "set_internal_redline", "set_engineering_in_progress",
     "expect_status", "expect_permit_status", "reason", "decided_by", "decided_at", "row_hash",
     "assignment_id", "set_vendor", "expect_vendor",
-    "set_permit_status", "set_engineering_received", "set_as_builts_received", "clear_vendor",
+    "set_permit_status", "set_engineering_received", "clear_vendor",
 )  # fmt: skip
 
 
@@ -1934,7 +1934,9 @@ def lp_updates(
         ):
             objectids.add(row["objectid"])
     return light_plan_csv(
-        (item for item in view.effective.values() if item.objectid in objectids), c.clock.now()
+        (item for item in view.effective.values() if item.objectid in objectids),
+        c.clock.now(),
+        layout=c.cfg.layout,
     )
 
 
@@ -2217,7 +2219,9 @@ def todo_page(
         objectids.update(row["w"].objectid for row in groups["intake_check"])
         objectids.update(row["objectid"] for row in groups["contradicted"])
         return light_plan_csv(
-            (item for item in view.effective.values() if item.objectid in objectids), c.clock.now()
+            (item for item in view.effective.values() if item.objectid in objectids),
+            c.clock.now(),
+            layout=c.cfg.layout,
         )
     if wants_xlsx(request):
         return xlsx_response(

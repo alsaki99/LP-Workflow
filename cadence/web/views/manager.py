@@ -35,7 +35,7 @@ def manager_light_plan_export(
 ):
     market = report_params(request, "market").get("market")
     items = (item for item in c.view().effective.values() if not market or item.market == market)
-    return light_plan_response(items, c.clock.now())
+    return light_plan_response(items, c.clock.now(), layout=c.cfg.layout)
 
 
 @router.get("/manager/completed")
@@ -58,7 +58,7 @@ def manager_page(
     market = params.get("market")
     if wants_csv(request):
         items = (item for item in view.effective.values() if not market or item.market == market)
-        return light_plan_csv(items, c.clock.now())
+        return light_plan_csv(items, c.clock.now(), layout=c.cfg.layout)
     options = choices(w.market for w in view.work_items)
     if market:
         with c.sessions() as session:

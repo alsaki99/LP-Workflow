@@ -93,7 +93,9 @@ def weekly(request: Request, _: User = Depends(MANAGER), c: AppContext = Depends
     keys = report["keys"]
     if wants_csv(request):
         return light_plan_csv(
-            (view.effective[key] for key in sorted(keys) if key in view.effective), c.clock.now()
+            (view.effective[key] for key in sorted(keys) if key in view.effective),
+            c.clock.now(),
+            layout=c.cfg.layout,
         )
     if wants_xlsx(request):
         return workbook(report)

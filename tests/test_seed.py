@@ -12,13 +12,13 @@ import pytest
 from cadence import seed
 from cadence.core.clock import BUSINESS_TZ, FixedClock
 from cadence.core.jobid import parse_job_id
-from cadence.ingest.base import SOURCE_COLUMNS
 from cadence.rules.config import check_config, load_config
 from cadence.rules.stages import COMPLETE, STAGE_IDS
 from cadence.services import ConfigProvider, Reader
 from cadence.store.db import create_all, make_engine, make_session_factory
 from cadence.store.importer import import_file
 from tests.conftest import ROOT
+from tests.lp_layout import SOURCE_COLUMNS
 
 AS_OF = date(2026, 12, 14)
 PROJECTS = 600  # the size the demo script loads; the default of 120 is too few for busy queues
@@ -29,7 +29,6 @@ DATE_COLUMNS = (
     "engineering_received",
     "internal_redline",
     "engineering_approved",
-    "as_builts_recieved",
     "engineering_on_hold",
     "engineering_cancelled",
     "created_date",
@@ -144,11 +143,7 @@ def test_dates_are_consistent_and_never_after_the_day(built):
                 dates["for_engineering_received"],
                 dates["engineering_received"],
             )
-            appr, red, ab = (
-                dates["engineering_approved"],
-                dates["internal_redline"],
-                dates["as_builts_recieved"],
-            )
+            appr, red = dates["engineering_approved"], dates["internal_redline"]
             back_in_design = r["status"] == "Engineering in Progress" and fr  # re-engineered
             if ip and fr and not back_in_design:
                 assert ip <= fr
@@ -160,10 +155,6 @@ def test_dates_are_consistent_and_never_after_the_day(built):
                     assert rcv <= appr
                 if red and r["permitstatus"] != "Permit Rejected":
                     assert red <= appr
-            if appr and ab:
-                assert appr <= ab
-            if ab:
-                assert r["permitstatus"] in ("Permit Issued", "Closed", "Canceled", "On Hold")
             if r["status"] == "Engineering Redline":
                 assert red is not None and red >= fr
             if r["status"] == "Cancelled":
@@ -246,6 +237,7 @@ def test_exceptions_are_only_the_planted_ones(built):
         "MISSING_AGE_DATE": 1,
         "BAD_JOB_ID": 1,
         "DUPLICATE_ACTIVE_JOB_ID": 12,
+        "UNKNOWN_OSP_ENGINEER": 1,  # the one job that names someone LP Flow does not know
     }
     sow = {r["permitname"] for r in built["by_day"][AS_OF] if r["status"] == "Pending Executed SOW"}
     unmatched = {i.job_id for i in issues if i.code == "NO_RULE_MATCHED"}

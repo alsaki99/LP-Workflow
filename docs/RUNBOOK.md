@@ -352,6 +352,17 @@ in-memory view (it is built at startup and after an upload, so usually nobody wa
 **Print.** Lists print cleanly (chrome hidden, "data as of" line added). Colour bars do not print; the word
 "Stale" does.
 
+## Light Plan export layout
+
+The columns LP Flow reads and writes are defined once, in `config/lightplan.yaml` (copies in `seed/config` and `pilot/config` must be identical; a test checks). It lists the 45 columns in order as `{key, label, type}`:
+
+* `key` is the name used inside LP Flow and in JSON exports; `label` is the heading Light Plan shows.
+* An import accepts either (case, spaces and punctuation ignored: "First Market", `market` and "first_market" are one column) for JSON, CSV and XLSX. A heading that matches nothing is reported in the import message and by `cadence profile`, never silently dropped and never fatal; a missing optional column is fine. Required: `objectid`, `permitname`, `status`, `permitstatus`, `market`. Older files with `customer_ntp` and `as_builts_recieved` still import.
+* Exports (Light Plan CSV and JSON) write exactly these columns in this order. `csv_header: key` (default) puts the keys in a CSV's first row; `label` puts Light Plan's headings.
+* `engineer_column` names the column that holds the OSP Engineer (default `osp_engineer`). LP Flow gives a job to that person (matched by email, full name or "Last, First") unless a manager has assigned it; a name it cannot match, or a person who is not an engineer, is the `UNKNOWN_OSP_ENGINEER` exception and the market's engineer is used.
+
+When Light Plan changes its export: edit the list (rename a `key` or `label`, add, remove or reorder columns), run `cadence config check`, and copy the file to the other config folders. A column LP Flow does not know about (a key without a field in the data) is read as an unknown column and written blank; adding a real new field is a code change (record, snapshot column and migration).
+
 ## 12. Checking a real export before importing it
 
 On your own machine, with the export file:
@@ -386,7 +397,7 @@ Then import it and run `cadence reconcile`.
 ## 14. Private initial-import pilot release
 
 1. Rehearse with the persistent synthetic pilot. Run `cadence pilot make --target data/pilot-trial.db` once, then start the app with `CADENCE_DATABASE_URL=sqlite:///data/pilot-trial.db`, `CADENCE_CONFIG_DIR=pilot/config`, `CADENCE_IMPORT_MODE=initial` and `CADENCE_EMAIL_BACKEND=disabled`. Use two browser sessions for manager and engineer. Restart against the same file to verify persistence. Use a fresh path for a fresh trial.
-2. Give managers the Workload, Intake cases, Follow-ups, Light Plan verification and Weekly review walkthrough. Practice the opening import in a fresh trial. The first successful opening import locks uploads. Staff apply changes in Light Plan by hand using the 46-column source download and record the exact version they applied. Compare the separate Excel audit with the source rows.
+2. Give managers the Workload, Intake cases, Follow-ups, Light Plan verification and Weekly review walkthrough. Practice the opening import in a fresh trial. The first successful opening import locks uploads. Staff apply changes in Light Plan by hand using the Light Plan source download (the 45 columns in `config/lightplan.yaml`) and record the exact version they applied. Compare the separate Excel audit with the source rows.
 3. Before a private release, arrange IT-managed TLS, database and attachment storage. Have IT implement `cadence.web.auth.AuthProvider.current_user(request)` against the approved identity system and pass it into `create_app(auth_provider=...)` from the deployment entry point with `CADENCE_AUTH_MODE=sso`. The app maps the provider's verified identity to `users.yaml` for permissions. Check each role separately and test an unknown identity. Startup requires an explicitly supplied provider in SSO mode, and the role picker is disabled in that mode. Keep the shared director demo isolated with synthetic data and mail disabled.
 4. Take a consistent backup of the database and attachment storage. Record the current code SHA, migration revision and config versions. Restore the backup into an isolated environment and check that a permitted actor can download a known synthetic attachment. Stop the writers and digest schedule, run `cadence db upgrade`, then verify `/health`, sign-in, queue access, import lock and a source-format export before resuming. Set access and retention for the database, attachments and backups together. Keep the prior release and restorable backup until the trial is accepted.
 5. Preview the recap with `cadence digest run --preview --user <test-engineer> --date YYYY-MM-DD`. The weekday period starts at the previous cutoff and ends immediately before the selected cutoff. Verify the cutoff, audience and empty-day behavior with the team before IT enables delivery. Schedule delivery once per business weekday after the cutoff using the approved route, and check the run log for failures or missed periods.

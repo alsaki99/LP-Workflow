@@ -76,6 +76,7 @@ class SnapshotRecord(Base):
     permit_status: Mapped[str] = mapped_column(Text)
     market: Mapped[str] = mapped_column(Text)
     vendor: Mapped[str | None] = mapped_column(Text, nullable=True)
+    osp_engineer: Mapped[str | None] = mapped_column(Text, nullable=True)
     customer_ntp: Mapped[str | None] = mapped_column(Text, nullable=True)
     cx_pm_name: Mapped[str | None] = mapped_column(Text, nullable=True)
     cx_cm_name: Mapped[str | None] = mapped_column(Text, nullable=True)

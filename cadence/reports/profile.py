@@ -16,14 +16,14 @@ from cadence.core.clock import Clock
 from cadence.core.models import DATE_FIELDS
 from cadence.core.vocab import ENG_STATUSES, PERMIT_STATUSES
 from cadence.ingest import read_any
-from cadence.ingest.base import SOURCE_COLUMNS
 from cadence.normalize.dedupe import dedupe
 from cadence.normalize.normalizer import blank_to_none, normalize
 from cadence.normalize.quality import check
+from cadence.rules.lightplan import DEFAULT_LAYOUT, LightPlanLayout
 
 DATE_SOURCE = (
     "engineering_in_progress", "for_engineering_received", "engineering_received", "internal_redline",
-    "engineering_approved", "as_builts_recieved", "engineering_on_hold", "engineering_cancelled",
+    "engineering_approved", "engineering_on_hold", "engineering_cancelled",
     "estimated_issued", "created_date", "last_edited_date",
 )  # fmt: skip
 _PATTERNS = (
@@ -46,28 +46,34 @@ def _shape(v) -> str:
     return "other"
 
 
-def profile(path: Path, clock: Clock, shareable: bool = False) -> str:
-    batch = read_any(Path(path))
+def profile(
+    path: Path, clock: Clock, shareable: bool = False, layout: LightPlanLayout | None = None
+) -> str:
+    layout = layout or DEFAULT_LAYOUT
+    batch = read_any(Path(path), layout)
     rows = batch.rows
     out: list[str] = []
     w = out.append
     w(f"Export profile: {len(rows)} rows" + ("" if shareable else f", file {batch.source_name}"))
 
     present = set().union(*(r.keys() for r in rows)) if rows else set()
-    missing = [c for c in SOURCE_COLUMNS if c not in present]
-    extra = sorted(present - set(SOURCE_COLUMNS))
-    w(f"\nColumns: {len(present & set(SOURCE_COLUMNS))} of {len(SOURCE_COLUMNS)} expected present")
+    expected = layout.keys
+    missing = [layout.label_of(c) for c in expected if c not in present]
+    w(f"\nColumns: {len(present & set(expected))} of {len(expected)} expected present")
     if missing:
         w(f"  missing: {', '.join(missing)}")
-    if extra:
+    legacy = sorted(c for c in present if layout.is_legacy(c))
+    if legacy:
+        w(f"  older columns, read but no longer in the layout: {', '.join(legacy)}")
+    if batch.unknown_columns:
         w(
-            f"  unexpected: {len(extra)} extra columns"
-            + ("" if shareable else f" ({', '.join(extra[:10])})")
+            f"  unexpected: {len(batch.unknown_columns)} extra columns, ignored"
+            + ("" if shareable else f" ({', '.join(batch.unknown_columns[:10])})")
         )
 
     w("\nBlank rate for the columns the rules depend on:")
     for col in ("status", "permitstatus", "market", "engineering_received", "internal_redline", "engineering_approved",
-                "engineering_in_progress", "estimated_issued", "as_builts_recieved", "permitnumber", "engineering_notes", "engineering_vendor"):  # fmt: skip
+                "engineering_in_progress", "estimated_issued", "osp_engineer", "permitnumber", "engineering_notes", "engineering_vendor"):  # fmt: skip
         n = sum(1 for r in rows if blank_to_none(r.get(col)) is None)
         w(f"  {col:<26}{n:>7}  ({100 * n / max(len(rows), 1):.0f}% blank)")
 
@@ -99,7 +105,7 @@ def profile(path: Path, clock: Clock, shareable: bool = False) -> str:
     for i, (m, n) in enumerate(markets.most_common(), 1):
         w(f"  {('market ' + str(i)) if shareable else m:<14}{n:>6} rows")
 
-    res = normalize(batch, clock)
+    res = normalize(batch, clock, layout)
     issues = res.issues + check(res.records, clock)
     dd = dedupe(res.records)
     issues += dd.issues

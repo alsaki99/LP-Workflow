@@ -77,7 +77,7 @@ def recap(
         rows = recap_activity(user, view, (start, end))
     if wants_csv(request):
         keys = dict.fromkeys(r["job"].job_key for r in rows)
-        return light_plan_csv((view.effective[key] for key in keys), now)
+        return light_plan_csv((view.effective[key] for key in keys), now, layout=c.cfg.layout)
     if wants_xlsx(request):
         return xlsx_response(
             "lp-flow-recap.xlsx",

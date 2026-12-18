@@ -215,6 +215,7 @@ def transfer_history(
                 if r["key"] in view.effective and view.effective[r["key"]].objectid == r["objectid"]
             ),
             c.clock.now(),
+            layout=c.cfg.layout,
         )
     if wants_xlsx(request):
         return xlsx_response(

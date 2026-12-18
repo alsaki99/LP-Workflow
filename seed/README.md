@@ -13,7 +13,7 @@ status (which is what `cadence fixtures make` does, and why it shows 400-day wai
 * About 30% of first reviews and 15% of later ones are redlined; the vendor returns them in 1-5 business days.
 * Approved jobs are submitted for permit in 2-10 days; the authority decides in 15-60 days.
 * About 15% of permits are rejected: back to engineering, redline, vendor revises, review, approve, resubmit.
-* Approved permits are issued in 3-15 days; as-builts arrive 20-90 days later; about half then close.
+* Approved permits are issued in 3-15 days; as-builts arrive 20-90 days later (the simulation keeps the date, but Light Plan no longer exports it, so the files do not carry it); about half then close.
 * About 40% of permit numbers stay blank after approval and issuance. The others keep the same number
   through closeout.
 * Engineering notes include dated review entries and vendor replies. Redline summaries describe the
@@ -34,6 +34,10 @@ The 600 distinct jobs yield 624 source rows on the final day. Eighteen job IDs h
 predecessor and six have two active rows. Those active duplicates appear under separate object IDs in
 Exceptions. The seed also includes one Received job with no `engineering_received` date, one job whose
 `related_section` disagrees with its job ID, and two Pending Executed SOW rows.
+
+The files use the 45-column Light Plan layout (`config/lightplan.yaml`). The invented `OSP Engineer` column is
+the market's primary engineer for most jobs, the backup for about one in twelve, blank for about one in
+twenty-five, and one job names a person LP Flow does not know (raising `UNKNOWN_OSP_ENGINEER`).
 
 ## Regenerate and load
 
