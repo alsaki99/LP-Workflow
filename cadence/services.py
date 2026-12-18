@@ -24,6 +24,7 @@ from cadence.store import workflow as wf_store
 from cadence.store.state import latest_import, load_current_items
 from cadence.store.tables import DQIssueRow, ImportRow
 from cadence.workflow import construction as wc
+from cadence.workflow import gdb as wg
 from cadence.workflow import logic as wf
 from cadence.workflow.management import event_history, voided_decisions
 from cadence.workflow.model import (
@@ -64,6 +65,8 @@ class DataView:
     priority_unresolved: list[tuple[str, int, str, str]] = field(default_factory=list)
     # LP Flow's construction record for each issued job that has one (docs/implementation/07)
     construction: dict[str, ConstructionRecord] = field(default_factory=dict)
+    # The GDB clock of each job that has one: a vendor obligation beside the main route
+    gdb: dict[str, wg.GdbClock] = field(default_factory=dict)
 
     @property
     def by_key(self) -> dict[str, WorkItem]:
@@ -166,7 +169,9 @@ class Reader:
             key = (
                 latest.id if latest else None,
                 self.config.signature(),
-                self.clock.today(),
+                # business-day and GDB clocks turn late at the end of the business day, so a view built
+                # before that moment is not reused after it
+                (self.clock.today(), self.clock.now().time() >= cfg.rules.business_day_ends),
                 wf_store.signature(s),
             )
             with self._lock:
@@ -275,6 +280,29 @@ class Reader:
             now=self.clock.now(),
             business_day_ends=cfg.rules.business_day_ends,
         )
+        gdb = wg.derive_all(
+            records,
+            effective,
+            work_items,
+            cfg.rules.gdb,
+            now=self.clock.now(),
+            holidays=cfg.rules.holidays,
+            ends=cfg.rules.business_day_ends,
+            voided=voided_decisions(records),
+        )
+        if gdb:
+            work_items = [
+                w.model_copy(
+                    update={
+                        "gdb_due_at": g.due_at,
+                        "gdb_late": g.late,
+                        "gdb_received_on": g.received_on,
+                    }
+                )
+                if (g := gdb.get(w.job_key))
+                else w
+                for w in work_items
+            ]
         # a job a manager has given to someone is no longer "no engineer for this market"
         placed = {w.objectid for w in work_items if w.court == "engineer" and w.assignees}
         computed = [
@@ -308,6 +336,7 @@ class Reader:
             base_markets=base_markets,
             priority=priority,
             construction=construction,
+            gdb=gdb,
             priority_unresolved=[
                 (key, w.objectid, w.job_id, why)
                 for key, (w, why) in wf.priority_to_resolve(priority, work_items).items()

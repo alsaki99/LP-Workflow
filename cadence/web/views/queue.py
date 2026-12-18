@@ -11,6 +11,7 @@ from cadence.rules.stages import COMPLETE, STAGES
 from cadence.web.deps import AppContext, check_csrf, ctx, current_user, optional_user
 from cadence.web.queries import (
     QueueFilters,
+    gdb_rows,
     markets_of,
     page_number,
     paginate,
@@ -151,6 +152,11 @@ def my_list(
             "saved_views": saved_views_for(c, user),
             "names": names,
             "permit_line": lambda w: permit_recorder_line(user, w, c.cfg),
+            "gdb_items": (
+                gdb_rows(view, vendor=user.vendor)
+                if user.has_role("vendor") and user.vendor and f.tab == "actions"
+                else []
+            ),
         },
     )
 

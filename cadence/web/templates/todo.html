@@ -34,6 +34,19 @@
 
 {% macro sec_flagged_issues() %}{{ sec_needs_decision() }}{% endmacro %}
 
+{% macro sec_gdb_late() %}
+<section class="section" aria-labelledby="gdb-h">
+  <h2 id="gdb-h">GDBs late from vendors <span class="count">{{ gdb_late|length }}</span></h2>
+  <p class="muted">The vendor owes GDBs by the due time after permit approval, so construction can use them. This runs beside permitting and does not change who holds the job. Chase the vendor, or record the receipt when it arrives.</p>
+  <div class="table-wrap" tabindex="0" role="region" aria-label="GDBs late from vendors"><table class="grid stack">
+    <thead><tr><th scope="col">Job ID</th><th scope="col">Vendor</th><th scope="col">Was due</th><th scope="col" class="num">Days late</th><th scope="col">Action</th></tr></thead>
+    <tbody>{% for r in gdb_late[:limit] %}
+    <tr class="row-stale"><td data-label="Job ID">{{ jid(r.w.job_key, true, r.w.project_title) }}</td><td data-label="Vendor">{{ r.g.vendor or 'No vendor' }}</td><td data-label="Was due">{{ r.g.due_at|datetime }}</td><td class="num" data-label="Days late">{{ r.g.days_late }}</td><td data-label="Action">{{ open_btn(r.w) }}</td></tr>
+    {% endfor %}</tbody></table></div>
+  {{ more(gdb_late|length, limit) }}
+</section>
+{% endmacro %}
+
 {% macro sec_unassigned_engineer() %}
 <section class="section" aria-labelledby="unassigned">
   <h2 id="unassigned">Engineer jobs nobody holds <span class="count">{{ unassigned_engineer|length }}</span></h2>
@@ -147,7 +160,7 @@
 
 {% set sections = {
   'needs_decision': sec_needs_decision, 'flagged_issues': sec_flagged_issues,
-  'unassigned_engineer': sec_unassigned_engineer, 'unassigned_permitting': sec_unassigned_permitting,
+  'gdb_late': sec_gdb_late, 'unassigned_engineer': sec_unassigned_engineer, 'unassigned_permitting': sec_unassigned_permitting,
   'unlinked': sec_unlinked, 'contradicted': sec_contradicted, 'no_owner': sec_no_owner,
   'late_no_note': sec_late_no_note, 'cover_ending': sec_cover_ending, 'vendor_waiting': sec_vendor_waiting,
   'intake_unmatched': sec_intake_unmatched, 'intake_check': sec_intake_check, 'custom_reasons': sec_custom_reasons } %}

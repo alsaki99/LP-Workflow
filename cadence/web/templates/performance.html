@@ -92,10 +92,11 @@
     'sent': vendors|rejectattr('send_back_rate', 'none')|list|length > 0,
     'median': vendors|rejectattr('median_return_days', 'none')|list|length > 0,
     'ontime': vendors|rejectattr('on_time_rate', 'none')|list|length > 0,
-    'own': vendors|rejectattr('forecast_rate', 'none')|list|length > 0 } %}
+    'own': vendors|rejectattr('forecast_rate', 'none')|list|length > 0,
+    'gdb': vendors|rejectattr('gdb_rate', 'none')|list|length > 0 } %}
   {% if vendors %}
   <div class="table-wrap" tabindex="0" role="region" aria-label="Vendor KPIs"><table class="grid stack">
-    <thead><tr><th scope="col">Vendor</th><th scope="col" class="num">Jobs with them now</th><th scope="col" class="num">Submissions decided</th>{% if vhas.sent %}<th scope="col" class="num">Sent back</th>{% endif %}{% if vhas.median %}<th scope="col" class="num">Median days to return a redline</th>{% endif %}{% if vhas.ontime %}<th scope="col" class="num">Returned within {{ targets.return_days }} days</th>{% endif %}{% if vhas.own %}<th scope="col" class="num">Met their own date</th>{% endif %}</tr></thead>
+    <thead><tr><th scope="col">Vendor</th><th scope="col" class="num">Jobs with them now</th><th scope="col" class="num">Submissions decided</th>{% if vhas.sent %}<th scope="col" class="num">Sent back</th>{% endif %}{% if vhas.median %}<th scope="col" class="num">Median days to return a redline</th>{% endif %}{% if vhas.ontime %}<th scope="col" class="num">Returned within {{ targets.return_days }} days</th>{% endif %}{% if vhas.own %}<th scope="col" class="num">Met their own date</th>{% endif %}{% if vhas.gdb %}<th scope="col" class="num">GDBs on time</th>{% endif %}</tr></thead>
     <tbody>{% for v in vendors %}
     <tr>
       <td data-label="Vendor"><a href="/?{{ urlencode({'court': 'vendor', 'vendor': v.vendor}) }}">{{ v.vendor }}</a></td>
@@ -105,8 +106,10 @@
       {% if vhas.median %}<td class="num" data-label="Median return">{{ days_(v.median_return_days) }}</td>{% endif %}
       {% if vhas.ontime %}<td class="num" data-label="On time">{{ pct(v.on_time_rate) }}</td>{% endif %}
       {% if vhas.own %}<td class="num" data-label="Met own date">{{ pct(v.forecast_rate) }}</td>{% endif %}
+      {% if vhas.gdb %}<td class="num" data-label="GDBs on time">{% if v.gdb_due %}{{ pct(v.gdb_rate) }}<span class="sub">{{ v.gdb_on_time }} of {{ v.gdb_due }}</span>{% else %}—{% endif %}</td>{% endif %}
     </tr>{% endfor %}</tbody>
   </table></div>
+  {% if vhas.gdb %}<p class="muted small">GDBs on time counts GDBs that fell due in this period and were received by the deadline, on jobs still open.</p>{% endif %}
   {% if not (vhas.sent and vhas.median and vhas.ontime and vhas.own) %}<p class="muted small">Columns with no data yet in this period are left out.</p>{% endif %}
   {% else %}<p class="muted">No vendor activity in this period.</p>{% endif %}
 </section>

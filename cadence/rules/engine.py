@@ -53,6 +53,10 @@ class RuleSet:
         return self.header.construction
 
     @property
+    def gdb(self):
+        return self.header.gdb
+
+    @property
     def emit_removed_events(self) -> bool:
         return self.header.emit_removed_events
 

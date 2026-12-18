@@ -83,6 +83,7 @@
       <ul class="board-tally" aria-label="Counts for {{ l.name }}">
         <li>{% if l.review %}<a href="{{ lane_link(l, 'review') }}" aria-label="Reviewing {{ l.review }} for {{ l.name }}">Reviewing {{ l.review }}</a>{% else %}<span class="zero">Reviewing 0</span>{% endif %}</li>
         {% if l.late %}{% set split = (l.late_reviewing + l.late_waiting == l.late) %}<li class="board-late"><a href="{{ lane_link(l, 'late') }}">{{ icon('clock') }}{% if split %}Late {{ l.late }}: {{ l.late_reviewing }} reviewing, {{ l.late_waiting }} waiting{% else %}Late {{ l.late }} (incl. waiting on others){% endif %}</a></li>{% endif %}
+        {% if l.gdb %}<li class="board-late"><a href="{{ lane_link(l, 'gdb') }}" aria-label="GDBs late {{ l.gdb }} for {{ l.name }}">{{ icon('clock') }}GDBs late {{ l.gdb }}</a></li>{% endif %}
         {% if l.priority %}<li class="board-priority"><a href="{{ lane_link(l, 'priority') }}" aria-label="Priority One {{ l.priority }} for {{ l.name }}">{{ icon('flag') }}Priority One {{ l.priority }}</a></li>{% endif %}
         {% if l.waiting %}<li><a href="{{ lane_link(l, 'waiting') }}" aria-label="Waiting on others {{ l.waiting }} for {{ l.name }}">Waiting on others {{ l.waiting }}</a></li>{% endif %}
       </ul>
@@ -200,7 +201,7 @@
   <tfoot><tr>
     <th scope="row" data-label="Team">Open jobs on the team</th>
     <td class="num" data-label="Open">{% if wl.open_total %}<a href="{{ to_board({'engineer': all_id, 'metric': none, 'page': none}) }}#jobs" aria-label="{{ wl.open_total }} open jobs on the team">{{ wl.open_total }}</a>{% else %}<span class="zero">0</span>{% endif %}</td>
-    <td colspan="5" class="muted" id="wl-note">Each job is counted once here. The categories overlap, so they are not added together.</td>
+    <td colspan="{{ wl.metrics|length - 1 }}" class="muted" id="wl-note">Each job is counted once here. The categories overlap, so they are not added together.</td>
   </tr></tfoot>
 </table>
 </div>

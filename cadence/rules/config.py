@@ -226,6 +226,36 @@ class ConstructionRules(BaseModel):
         return r.route if r else "ask"
 
 
+class GdbRules(BaseModel):
+    """The GDB clock: a vendor obligation that runs beside permitting and construction. It starts when
+    the permit is approved and never changes who holds the job on the main route."""
+
+    model_config = ConfigDict(extra="forbid")
+    enabled: bool = False
+    due_after_permit_approval: int = 7
+    unit: Literal["calendar_days", "business_days"] = "calendar_days"
+    owner: Literal["vendor"] = "vendor"
+    # Which "what arrived" choices on the as-builts form clear it.
+    receipt_contents: list[str] = ["GDB", "As-builts and GDB"]
+    # Permits approved before this day start no clock (so history does not arrive as "late").
+    start_from: date | None = None
+
+    @field_validator("due_after_permit_approval")
+    @classmethod
+    def _days(cls, v: int) -> int:
+        if v < 1 or v > 365:
+            raise ValueError("give the number of days GDBs are due after approval, 1 to 365")
+        return v
+
+    @field_validator("receipt_contents")
+    @classmethod
+    def _contents(cls, v: list[str]) -> list[str]:
+        v = [x.strip() for x in v if x and x.strip()]
+        if not v:
+            raise ValueError("name at least one as-builts choice that counts as a GDB receipt")
+        return v
+
+
 class RulesHeader(BaseModel):
     model_config = ConfigDict(extra="forbid")
     version: int
@@ -238,6 +268,7 @@ class RulesHeader(BaseModel):
     emit_removed_events: bool = True
     intake: IntakeRules = IntakeRules()
     construction: ConstructionRules = ConstructionRules()
+    gdb: GdbRules = GdbRules()
     rules: list[dict]
 
     @field_validator("business_day_ends")

@@ -19,6 +19,7 @@ from itsdangerous import BadData, URLSafeTimedSerializer
 from cadence.core.clock import BUSINESS_TZ
 from cadence.core.models import User
 from cadence.files import StorageError
+from cadence.format import fmt_due_at
 from cadence.store import job_files
 from cadence.store import workflow as store
 from cadence.web import attachments
@@ -354,7 +355,7 @@ def download_file(
         data,
         media_type=row.content_type,
         headers={
-            "Content-Disposition": f"attachment; filename=\"{fallback}\"; "
+            "Content-Disposition": f'attachment; filename="{fallback}"; '
             f"filename*=UTF-8''{quote(row.original_name, safe='')}",
             "X-Content-Type-Options": "nosniff",
             "Cache-Control": "private, no-store",
@@ -1954,6 +1955,7 @@ TODO_SECTIONS = {
     "intake_unmatched": "Deliveries without a matching job",
     "intake_check": "Deliveries to check",
     "flagged_issues": "Issues flagged by engineers",
+    "gdb_late": "GDBs late from vendors",
 }
 
 
@@ -1964,6 +1966,7 @@ TODO_ORDER = (
     "flagged_issues",
     "contradicted",
     "no_owner",
+    "gdb_late",
     "unassigned_engineer",
     "unassigned_permitting",
     "intake_unmatched",
@@ -2127,6 +2130,23 @@ def _todo_entries(data, market_by_object, names):
                 e.context["outcome"],
                 None,
                 e.recorded_at,
+                None,
+            ),
+        )
+    for r in data["gdb_late"]:
+        w, g = r["w"], r["g"]
+        yield (
+            "gdb_late",
+            r,
+            (
+                w.market,
+                w.job_key,
+                w.project_title,
+                names.get(w.primary_assignee or (w.watchers[0] if w.watchers else None)),
+                g.vendor,
+                f"GDBs due {fmt_due_at(g.due_at)}, {g.days_late} day{'s' if g.days_late != 1 else ''} late",
+                g.days_late,
+                g.due_at,
                 None,
             ),
         )

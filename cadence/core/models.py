@@ -191,6 +191,11 @@ class WorkItem(BaseModel):
     construction_cycle: int = 0  # field changes so far
     construction_owner: str | None = None
     construction_paused: bool = False  # recorded, but the job is on hold or cancelled
+    # The GDB clock (docs/DECISIONS.md, 2026-12-18): a vendor obligation beside the main route. These
+    # never change the court, owner or late status above; they only describe the extra duty.
+    gdb_due_at: datetime | None = None
+    gdb_late: bool = False  # GDBs are past due and no GDB receipt is recorded
+    gdb_received_on: date | None = None
 
 
 _ROLE_LABELS = (  # highest first; an untitled manager and admin is shown as Admin

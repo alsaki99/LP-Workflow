@@ -21,6 +21,13 @@ intake:                        # recording deliveries and permit events by hand 
   allow_inhouse_refile: true              # after an authority rejection the engineer may record "refiled, fixed in house" with a correction note
   as_builts_contents: [As-builts, GDB, As-builts and GDB]   # the "what arrived" choices on the as-builts received form
 
+gdb:                           # GDBs are a vendor obligation that runs beside permitting and construction
+  enabled: true
+  due_after_permit_approval: 7    # "We usually ask vendors to get us GDBs within 7 days of permit approval so cx can use it too"
+  unit: calendar_days             # or business_days (docs/QUESTIONS.md: which does the team mean?)
+  owner: vendor
+  receipt_contents: [GDB, As-builts and GDB]   # which "what arrived" choices clear it; "As-builts" alone does not
+
 rules:
   - id: R01
     when: {status: ["Cancelled"]}

@@ -90,6 +90,7 @@ def todo_api(user: User = Depends(require_role("manager", "admin")), c: AppConte
         "reengineering_without_owner": [r["w"].job_key for r in t["no_owner"]],
         "late_without_note": [w.job_key for w in t["late_no_note"]],
         "vendor_changes_waiting": [w.job_key for w in t["vendor_waiting"]],
+        "gdbs_late": [r["w"].job_key for r in t["gdb_late"]],
     }
 
 

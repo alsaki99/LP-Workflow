@@ -291,6 +291,16 @@ def load_records(s: Session) -> WorkflowRecords:
             EventRow.objectid.in_(oids),
         )
         out.status_changes = {(o, v, i) for o, v, i in s.execute(q).all() if v}
+    q = (
+        select(EventRow.objectid, func.min(EventRow.occurred_on))
+        .where(
+            EventRow.kind == "STATUS_CHANGED",
+            EventRow.field == "permit_status",
+            EventRow.new_value == "Permit Approved",
+        )
+        .group_by(EventRow.objectid)
+    )
+    out.lp_permit_approved = {o: d for o, d in s.execute(q).all()}
     return out
 
 

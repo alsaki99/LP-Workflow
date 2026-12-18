@@ -173,6 +173,18 @@ def recap_activity(user: User, view: DataView, window: tuple[datetime, datetime]
                     recorded_at=event.recorded_at.astimezone(BUSINESS_TZ),
                 )
             )
+    for g in view.gdb.values():  # GDBs that became late in the window (still not received)
+        job = scoped(g.job_key, g.objectid, None)
+        if job and g.late and start <= g.due_at < end:
+            rows.append(
+                dict(
+                    job=job,
+                    label="GDBs late from the vendor",
+                    reference=g.vendor,
+                    received_at=None,
+                    recorded_at=g.due_at.astimezone(BUSINESS_TZ),
+                )
+            )
     return sorted(rows, key=lambda row: (row["recorded_at"], row["job"].job_key), reverse=True)
 
 

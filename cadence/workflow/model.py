@@ -503,3 +503,5 @@ class WorkflowRecords:
     management_events: list[ManagementEvent] = field(default_factory=list)
     # (objectid, new engineering status, import id) for status changes seen after decisions
     status_changes: set[tuple[int, str, int]] = field(default_factory=set)
+    # objectid -> the earliest day an export showed the permit change to "Permit Approved" (the GDB clock)
+    lp_permit_approved: dict[int, date] = field(default_factory=dict)

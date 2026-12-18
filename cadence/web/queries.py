@@ -691,6 +691,10 @@ def natural_recorder(user: User, w: WorkItem, action: str) -> bool:
     """Is this person the party the event belongs to (the vendor for a delivery, permitting for a
     permit event)? They record it as themselves, not on someone's behalf."""
     if action in DELIVERY_ACTIONS:
+        if action == RECEIVE_AS_BUILTS and w.gdb_due_at is not None and w.stage == "issued":
+            return can_vendor_update(user, w) or bool(
+                user.has_role("vendor") and user.vendor and user.vendor == w.vendor
+            )
         return can_vendor_update(user, w)
     return can_permit_update(user, w)
 
@@ -721,11 +725,15 @@ def job_actions(
         return actions
     if w.court == "on_hold":
         return []
+    # GDBs are due after permit approval, before the permit is issued: the receipt form is open then too
+    gdb_open = w.gdb_due_at is not None and w.gdb_received_on is None and w.stage == "issued"
     if can_vendor_update(user, w):
         if w.stage == "gdbs":
             actions.append(RECEIVE_AS_BUILTS)
         elif eff.status in ("Engineering in Progress", "Engineering Redline"):
             actions.append(SUBMIT_DRAWINGS)
+    elif gdb_open and user.has_role("vendor") and user.vendor and user.vendor == w.vendor:
+        actions.append(RECEIVE_AS_BUILTS)
     if can_permit_update(user, w):
         actions.extend(PERMIT_TRANSITIONS.get(eff.permit_status, ()))
     if w.court == "excluded":
@@ -733,7 +741,9 @@ def job_actions(
     # The engineer (or a manager) recording a delivery or a permit event for the party it belongs to.
     if can_record_outside(user, w, intake, markets, permit=False):
         extra = []
-        if w.stage in ("gdbs", "construction"):  # an open construction record awaits as-builts too
+        if (
+            w.stage in ("gdbs", "construction") or gdb_open
+        ):  # an open construction record awaits too
             extra.append(RECEIVE_AS_BUILTS)
         elif eff.status in DELIVERY_FROM:
             extra.append(SUBMIT_DRAWINGS)
@@ -833,6 +843,23 @@ PRIORITY_EVENT_LABELS = {
     "clear": "Priority One cleared",
     "resolved": "Priority One ended",
 }
+
+
+def gdb_panel(view: DataView, w: WorkItem) -> dict | None:
+    """The job's GDB clock in words, or None when the job has none (docs/DECISIONS.md, 2026-12-18)."""
+    g = view.gdb.get(w.job_key)
+    if g is None:
+        return None
+    vendor = g.vendor or "the vendor"
+    return {
+        "vendor": vendor,
+        "due": fmt_due_at(g.due_at),
+        "approved_on": g.approved_on,
+        "received_on": g.received_on,
+        "late": g.late,
+        "days_late": g.days_late,
+        "on_time": g.on_time,
+    }
 
 
 def workflow_detail(user: User, view: DataView, cfg: AppConfig, w: WorkItem, eff) -> dict:
@@ -1010,6 +1037,7 @@ def workflow_detail(user: User, view: DataView, cfg: AppConfig, w: WorkItem, eff
         "block_reason": record_block_reason(w, eff),
         "escalation": escalation,
         "construction": construction_panel(user, view, cfg, w, eff),
+        "gdb": gdb_panel(view, w),
         "esc_stages": ESC_STAGES,
         "esc_labels": ESC_STAGE_LABELS,
         "can_manage": user.has_role("manager", "admin"),
@@ -1522,7 +1550,24 @@ TODO_ACTIONABLE = (
     "intake_unmatched",
     "intake_check",
     "flagged_issues",
+    "gdb_late",
 )
+
+
+def gdb_rows(view: DataView, *, vendor: str | None = None, late_only: bool = False) -> list[dict]:
+    """Open GDB clocks as {"w": work item, "g": clock}: late ones first (longest late first), then by due
+    time. `vendor` keeps one vendor's jobs. The one place the vendor list and the manager To-do read."""
+    by_key = view.by_key
+    rows = [
+        {"w": by_key[g.job_key], "g": g}
+        for g in view.gdb.values()
+        if g.open
+        and g.job_key in by_key
+        and (not late_only or g.late)
+        and (vendor is None or g.vendor == vendor)
+    ]
+    rows.sort(key=lambda r: (not r["g"].late, r["g"].due_at, r["w"].job_key))
+    return rows
 
 
 def manager_todo(view: DataView, cfg: AppConfig, today: date, *, market: str | None = None) -> dict:
@@ -1598,6 +1643,9 @@ def manager_todo(view: DataView, cfg: AppConfig, today: date, *, market: str | N
         and (not market or w.market == market)
     ]
     data = {
+        "gdb_late": [
+            r for r in gdb_rows(view, late_only=True) if not market or r["w"].market == market
+        ],
         "needs_decision": needs_decision,
         "flagged_issues": flagged_issues,
         "intake_unmatched": intake_unmatched,
@@ -1632,6 +1680,7 @@ EMPTY_ENGINEER_KPI = {
 EMPTY_VENDOR_KPI = {
     "reviews": 0, "sent_back": 0, "forecast_hit": 0, "forecast_missed": 0, "returned": 0,
     "median_return_days": None, "on_time_rate": None, "send_back_rate": None, "forecast_rate": None,
+    "gdb_due": 0, "gdb_on_time": 0, "gdb_rate": None,
 }  # fmt: skip
 
 
@@ -1717,11 +1766,25 @@ def performance(s: Session, view: DataView, cfg: AppConfig, today: date, days: i
     ]
     vend = perf.vendor_kpis(revs, changes, jobs, forecasts, start, end, holidays, targets)
     holding = Counter(w.vendor for w in view.work_items if w.court == "vendor" and w.vendor)
+    # GDBs on time: of the clocks that fell due in the period (received, or late now), how many
+    # were received by the deadline. Only jobs still open carry a clock, so older ones drop out.
+    gdb_due: Counter = Counter()
+    gdb_ok: Counter = Counter()
+    for g in view.gdb.values():
+        if g.vendor and start <= g.due_at.date() <= end and (g.received_on is not None or g.late):
+            gdb_due[g.vendor] += 1
+            gdb_ok[g.vendor] += bool(g.on_time)
+
+    def vendor_row(v: str) -> dict:
+        row = {"vendor": v, "holding": holding.get(v, 0)} | (vend.get(v) or EMPTY_VENDOR_KPI)
+        return row | {
+            "gdb_due": gdb_due[v],
+            "gdb_on_time": gdb_ok[v],
+            "gdb_rate": round(gdb_ok[v] / gdb_due[v], 3) if gdb_due[v] else None,
+        }
+
     vendors = sorted(
-        (
-            {"vendor": v, "holding": holding.get(v, 0)} | (vend.get(v) or EMPTY_VENDOR_KPI)
-            for v in set(vend) | set(holding)
-        ),
+        (vendor_row(v) for v in set(vend) | set(holding) | set(gdb_due)),
         key=lambda r: (-r.get("reviews", 0), r["vendor"]),
     )
     if recorded:
@@ -1800,13 +1863,14 @@ def _board_order(w: WorkItem):
 # is and what each category means; the counts, the drill-down list, the downloads and the API all
 # call them, so a number and the list behind it cannot drift apart.
 
-WORKLOAD_METRICS = ("open", "review", "priority", "late", "waiting")
+WORKLOAD_METRICS = ("open", "review", "priority", "late", "waiting", "gdb")
 METRIC_LABELS = {
     "open": "Open",
     "review": "Needs review",
     "priority": "Priority One",
     "late": "Late",
     "waiting": "Waiting",
+    "gdb": "GDBs late",
 }
 METRIC_HELP = {
     "open": "Every open job, counted once",
@@ -1814,6 +1878,7 @@ METRIC_HELP = {
     "priority": "Flagged Priority One",
     "late": "Past their due date",
     "waiting": "With a vendor, permitting or the authority",
+    "gdb": "The vendor's GDBs are past due",
 }
 _METRIC_TESTS = {
     "open": lambda w: True,
@@ -1821,6 +1886,7 @@ _METRIC_TESTS = {
     "priority": lambda w: bool(w.priority_one),
     "late": lambda w: bool(w.is_stale),
     "waiting": lambda w: w.court in ("vendor", "permitting", "authority"),
+    "gdb": lambda w: w.gdb_late,
 }
 
 

@@ -96,6 +96,10 @@ def decision_result(
     item: ItemState, action: str, day: date, *, workflow_owned: bool = False
 ) -> ItemState:
     """The state produced by a decision, before it is shown or recorded."""
+    if action == RECEIVE_AS_BUILTS and item.permit_status != "Permit Issued":
+        # A GDB receipt before the permit is issued (GDBs are due 7 days after approval) is only a
+        # record: it must not restart the awaiting-issue clock or pre-complete the job.
+        return item
     update: dict = {
         "status": TARGET_STATUS.get(action, item.status),
         "permit_status": TARGET_PERMIT_STATUS.get(action, item.permit_status),

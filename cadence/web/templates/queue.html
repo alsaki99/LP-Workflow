@@ -45,6 +45,14 @@
 {{ work_tabs(f.tab, params, r.tab_counts, user) }}
 {% endif %}
 
+{% if gdb_items %}
+<section class="section gdb-list" aria-labelledby="gdb-h">
+  <h2 id="gdb-h">Send GDBs <span class="count">{{ gdb_items|length }}</span></h2>
+  <p class="muted small">GDBs are due after the permit is approved so construction can use them. This is in addition to the work below.</p>
+  <ul class="todo-list">{% for r in gdb_items %}<li>{{ jid(r.w.job_key, true, r.w.project_title) }}, due {{ r.g.due_at|datetime }}{% if r.g.late %} <span class="stale-tag">{{ icon('flag') }}Late</span>{% endif %} <a class="btn btn-sm" href="/items/{{ r.w.job_key|urlq }}">Open<span class="sr-only"> {{ r.w.job_id }}</span></a></li>{% endfor %}</ul>
+</section>
+{% endif %}
+
 <div class="queue-tools">
   <form class="queue-search" method="get" action="{{ request.url.path }}" role="search" aria-label="Work list">
     {% for key, value in filter_search_params.items() %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endfor %}

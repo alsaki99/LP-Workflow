@@ -72,6 +72,7 @@ def scope_text(cfg, f: BoardFilters, count: int) -> str:
         "priority": "Priority One jobs",
         "late": "late jobs",
         "waiting": "jobs waiting on others",
+        "gdb": "jobs with GDBs late from the vendor",
     }[f.metric]
     parts = [f"{count} {what} {who}"]
     narrowed = []
